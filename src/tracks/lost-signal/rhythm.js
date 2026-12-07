@@ -21,6 +21,7 @@ const ARP_BARS = [9, 10, 25, 26, 27];
 /** Choose the notes (time, pitch, role) for one difficulty. Positions come later. */
 export function selectNotes(id, chart, tempo) {
   const config = SETTINGS[id], score = buildScore(), notes = [];
+  const accents = chart.filter(e => e.hazard && (e.cue === 'impact' || e.group === 'peak'));
   for (let bar = 1; bar <= 48; bar++) {
     const section = sectionAtBar(bar).id, start = (bar - 1) * 16;
     const arp = ARP_BARS.includes(bar);
@@ -41,6 +42,9 @@ export function selectNotes(id, chart, tempo) {
         if (!arp && config.onBeat && step % 4) continue;
       }
       const beat = tempo.posToBeat(bar, step), at = tempo.beatToSec(beat);
+      // Give the signature impact to the backing track; the player reads the attack here.
+      if (id === 'normal' && bar >= 41 && bar <= 44 && !phase && at - (notes.at(-1)?.at ?? -Infinity) < tempo.spb(beat)*1.5) continue;
+      if (id === 'normal' && !phase && accents.some(e => at >= e.tHit - .18 && at < e.tEnd + .18)) continue;
       const src = inBar.find(n => n.pos - start === step);
       const n = { id: `${id}-${bar}-${step}`, type: phase ? 'phase' : arp ? 'chain' : 'node',
         cue: phase ? beam.cue : arp ? 'arp' : 'melody', beat, at, warnAt: tempo.beatToSec(beat - config.warn),
