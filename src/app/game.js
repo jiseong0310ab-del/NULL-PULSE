@@ -55,6 +55,7 @@ let raf = 0, lastFrame = 0, feedbackEnd = -Infinity, paintTime = 0, lastTone = -
 const frameStats = { averageMs: 16.7, stalls: 0 };
 let hud = {}, lesson = 0, lessonRetry = false;
 const tutorialKey = 'nullpulse.v3.tutorial';
+const guideKey = 'nullpulse.v4.guideRuns';
 
 function motion() { return settings.reduced || reducedMotion.matches; }
 
@@ -383,6 +384,10 @@ async function start(mode = 'stage', section = null) {
     session = { run, song, mode, section, begin, state: 'playing', clockReady: false, flashAt: song.presentation?.invertAt
       ? song.tempo.posToSec(...song.presentation.invertAt) : Infinity };
     session.samples = new Map();
+    // the controls guide is for the first three stage runs only (then it is HUD noise)
+    const guideRuns = Number(read(guideKey, 0)) || 0;
+    session.guide = mode === 'stage' && guideRuns < 3;
+    if (session.guide) store(guideKey, guideRuns + 1);
     // the album breaks into the stage over the first two count-in beats (TrackUi.entrance)
     session.entry = ['stage', 'practice'].includes(mode) && !motion() ? {
       art: entryArt(song.id, Math.min(arena.W, arena.H) * 0.8, arena.dpr), style: uiOf(song.theme).entrance,
@@ -687,7 +692,7 @@ function paintHUD(run, t, state) {
     hud.beat = beat;
   }
   if (state.count !== hud.count) $('count').textContent = hud.count = state.count;
-  $('guide').hidden = session.mode !== 'stage' || t > 5 || run.rhythm.combo > 0;
+  $('guide').hidden = !session.guide || t > 5 || run.rhythm.combo > 0;
   if (t >= feedbackEnd && $('feedback').textContent) $('feedback').textContent = '';
 }
 
@@ -796,6 +801,11 @@ function settingsUI() {
   }
   for (const key of ['reduced', 'low', 'flash', 'haptics', 'preview']) $(key).checked = settings[key];
   $('haptics').closest('label').hidden = typeof navigator.vibrate !== 'function';
+  $('offset-mark').style.setProperty('--offset-pos', `${(settings.offset + 200) / 4}%`);
+  const canCalibrate = scene === 'library' && !!track && !busy;
+  $('settings-calibrate').disabled = !canCalibrate;
+  $('calibrate-hint').hidden = canCalibrate || scene === 'game';
+  $('settings-calibrate').hidden = scene === 'game';
   document.documentElement.dataset.motion = motion() ? 'reduce' : 'full';
 }
 for (const key of Object.keys(defaults)) {
@@ -848,7 +858,8 @@ $('title-back').onclick = () => {
 };
 $('sample').onclick = () => togglePreview();
 $('index-open').onclick = () => library.openIndex();
-$('library-settings').onclick = () => $('settings').showModal();
+$('library-settings').onclick = () => { settingsUI(); $('settings').showModal(); };
+$('settings-calibrate').onclick = () => { $('settings').close(); start('calibration'); };
 $('next-track').onclick = () => browse(selection + 1);
 $('start').onclick = () => {
   lesson = 0;
@@ -868,14 +879,28 @@ $('tap-cal').onpointerdown = e => {
   session.samples.set(beat,error);
   $('lesson-help').textContent = session.samples.size+'회 · '+(error < 0 ? 'EARLY ' : 'LATE ')+Math.abs(Math.round(error))+' ms';
 };
+// Practice: the song's sections as a timeline — each at its real position and length.
 $('practice').onclick = () => {
   if (!track) return;
+  const end = track.clearAt ?? track.sections.at(-1).end, pct = x => `${(100 * x / end).toFixed(2)}%`;
+  $('section-map').replaceChildren(...track.sections.map((section, n) => {
+    const cell = document.createElement('i');
+    cell.style.setProperty('--w', String(section.end - section.start));
+    cell.style.setProperty('--n', String(n % 4));
+    return cell;
+  }));
   $('sections').replaceChildren(...track.sections.map(section => {
-    const button = document.createElement('button');
-    button.textContent = section.name;
+    const li = document.createElement('li'), button = document.createElement('button');
     button.type = 'button';
+    const bars = `BAR ${String(section.from).padStart(2, '0')}–${String(section.to).padStart(2, '0')} · ${duration(section.start).slice(0, 5)}–${duration(section.end).slice(0, 5)}`;
+    button.innerHTML = '<span class="name"></span><span class="bars"></span><i class="span"></i>';
+    button.querySelector('.name').textContent = section.name;
+    button.querySelector('.bars').textContent = bars;
+    button.querySelector('.span').style.cssText = `--a:${pct(section.start)};--w:${pct(section.end - section.start)}`;
+    button.setAttribute('aria-label', `${section.name}, ${section.to - section.from + 1}마디, ${bars}`);
     button.onclick = () => start('practice', section);
-    return button;
+    li.append(button);
+    return li;
   }));
   $('practice-picker').showModal();
 };
@@ -884,6 +909,7 @@ $('resume').onclick = resume;
 $('result-back').onclick = $('pause-exit').onclick = () => browse();
 $('retry').onclick = $('pause-retry').onclick = () => start(session.mode, session.section);
 $('settings-open').onclick = $('pause-settings').onclick = () => {
+  settingsUI();
   $('settings').showModal();
 };
 for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();

@@ -240,7 +240,7 @@ const SCENES = {
       // pre-drop gap: the field holds still; a single accent bar marks the cut
       ctx.save(); ctx.fillStyle = k.st.accent; ctx.globalAlpha = 0.9; ctx.fillRect(rect.l, k.cy - 2, rect.w, 4); ctx.restore();
     }
-    readout(k, [`CHARGE ${String(Math.round(clamp(barIn / 7, 0, 1) * 100)).padStart(3, '0')}%`, `REESE LP ${Math.round(260 + 1100 * clamp((barIn - 2) / 5.75, 0, 1))}Hz`, `HEART ${Math.max(0, drawn)}/32`], rect.l + 20, rect.t + 34);
+    readout(k, [`OVERLOAD ${String(Math.round(clamp(barIn / 7, 0, 1) * 100)).padStart(3, '0')}%`, `REESE LP ${Math.round(260 + 1100 * clamp((barIn - 2) / 5.75, 0, 1))}Hz`, `HEART ${Math.max(0, drawn)}/32`], rect.l + 20, rect.t + 34);
     meters(k, 0.15 + 0.6 * clamp(barIn / 7, 0, 1));
     chartType(k);
   },

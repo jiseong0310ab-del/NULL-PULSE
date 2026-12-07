@@ -276,7 +276,7 @@ canvas.poster { touch-action: auto; }
 #pause::before { content: ""; position: absolute; left: -2px; top: -2px; width: 10px; height: 10px; background: var(--accent); }
 .count { display: none; }
 .guide, .feedback { position: absolute; pointer-events: none; }
-.guide { left: 12px; right: 12px; bottom: 92px; display: grid; justify-items: start; gap: 3px; padding: 9px 12px; background: var(--paper); color: var(--ink); border-left: 6px solid var(--accent); }
+.guide { left: 12px; right: 12px; top: 21%; /* above the thumbs */ display: grid; justify-items: start; gap: 3px; padding: 9px 12px; background: var(--paper); color: var(--ink); border-left: 6px solid var(--accent); }
 .guide b { font-size: .86rem; letter-spacing: -.02em; }
 .guide span { font: 700 .66rem/1.4 var(--mono); }
 progress { display: block; appearance: none; -webkit-appearance: none; width: 100%; background: var(--line); border: none; }
@@ -306,9 +306,32 @@ dialog::backdrop { background: #09090be8; }
 .settings-list output { color: var(--muted); font: 700 .76rem var(--mono); }
 input[type="range"] { width: 100%; height: 26px; margin: 0; accent-color: var(--accent); }
 input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
-#offset-help, #pause-reason { color: var(--muted); font-size: .82rem; line-height: 1.6; margin-bottom: 10px; }
-.sections { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.sections button { font: 800 .8rem var(--mono); letter-spacing: .06em; }
+#pause-reason { color: var(--muted); font-size: .82rem; line-height: 1.6; margin-bottom: 10px; }
+/* sync offset: where the value sits on the −200…+200 scale, what each side means, a way to measure it */
+.offset-scale { position: relative; display: flex; justify-content: space-between; margin: 2px 0 8px; padding-top: 10px; border-top: 1px solid var(--line);
+  color: var(--muted); font: 700 .58rem var(--mono); letter-spacing: .04em; }
+.offset-scale::before { content: ""; position: absolute; left: 50%; top: -5px; width: 1px; height: 9px; background: var(--muted); }
+.offset-scale i { position: absolute; top: -6px; left: var(--offset-pos, 50%); width: 4px; height: 11px; margin-left: -2px; background: var(--accent); }
+.offset-help { display: grid; gap: 8px; margin-bottom: 10px; }
+.offset-help p { color: var(--muted); font-size: .8rem; line-height: 1.6; word-break: keep-all; }
+.offset-help b { color: var(--paper); }
+.practice-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 18px; }
+.practice-tools .secondary { justify-content: center; text-align: center; min-height: 48px; font-size: .9rem; padding: 0 10px; }
+.offset-help .secondary { justify-content: space-between; min-height: 46px; }
+.offset-help small { font-size: .64rem; }
+.sections-title { margin: 14px 0 6px; font: 800 .72rem var(--mono); letter-spacing: .12em; }
+.sections-title small { margin-left: 8px; letter-spacing: .02em; }
+/* the song as one strip: every section at its real position and length */
+.section-map { display: flex; height: 14px; margin-bottom: 8px; border: 1px solid var(--paper); }
+.section-map i { flex: var(--w) 1 0; min-width: 2px; background: var(--paper); opacity: calc(.2 + .14 * var(--n)); }
+.section-map i + i { border-left: 1px solid var(--ink); }
+.sections { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sections button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; grid-template-areas: "name bars" "where where"; gap: 5px 10px; width: 100%; min-height: 50px;
+  padding: 7px 10px 8px; text-align: left; }
+.sections .name { grid-area: name; font: 800 .82rem var(--mono); letter-spacing: .06em; }
+.sections .bars { grid-area: bars; color: var(--muted); font: 700 .62rem var(--mono); letter-spacing: .04em; }
+.sections .span { grid-area: where; position: relative; height: 4px; background: var(--line); }
+.sections .span::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--a); width: max(2px, var(--w)); background: var(--accent); }
 .pause-actions { display: grid; gap: 6px; }
 
 @media (max-width: 700px) and (orientation: portrait) {

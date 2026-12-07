@@ -174,7 +174,7 @@ function signalArc(k, { from, to, ox, oy, R, a0, a1, maxW, alpha = 1, keep = 1, 
   if (tip && tipAt && alpha > 0.05) {
     const age = t - tipAt.n.t, sz = 9 + 6 * Math.max(0, 1 - age / 0.25);
     ctx.save(); ctx.fillStyle = SIGNAL; ctx.globalAlpha = alpha; ctx.fillRect(tipAt.x - sz / 2, tipAt.y - sz / 2, sz, sz); ctx.restore();
-    M.micro(ctx, `${tipAt.n.name}  ${(tipAt.x / k.W).toFixed(2)},${(tipAt.y / k.H).toFixed(2)}`, tipAt.x + 12, tipAt.y - 8, { size: 8, weight: 800, alpha: alpha * 0.9, color: k.fg });
+    M.micro(ctx, tipAt.n.name, tipAt.x + 12, tipAt.y - 8, { size: 8, weight: 800, alpha: alpha * 0.9, color: k.fg }); // note only: numbers by the player read as HUD
   }
   return tipAt;
 }

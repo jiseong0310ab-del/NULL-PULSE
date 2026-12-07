@@ -675,10 +675,6 @@ export class ArenaRenderer {
       for (const d of [24, 31]) { const cx = p.x + hx * d, cy = p.y + hy * d; ctx.moveTo(cx - hx * 5 + nx * 5, cy - hy * 5 + ny * 5); ctx.lineTo(cx, cy); ctx.lineTo(cx - hx * 5 - nx * 5, cy - hy * 5 - ny * 5); }
       ctx.stroke(); ctx.restore();
     }
-    if (!st.low) {
-      const nx = (p.x - rect.l) / rect.w, ny = (p.y - rect.t) / rect.h;
-      M.micro(ctx, `${nx.toFixed(2)}·${ny.toFixed(2)}`, p.x + R + 4, p.y + R + 8, { size: 7, alpha: 0.6, color: sch.fg });
-    }
   }
 }
 
