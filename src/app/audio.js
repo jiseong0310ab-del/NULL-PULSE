@@ -2,9 +2,13 @@ import { Conductor, AudioScheduler } from '../engine/conductor.js';
 import { createAudioContext, loadTrackAudio } from '../engine/audio-loader.js';
 
 export class GameAudio {
-  constructor(settings) {
+  constructor(settings, { cacheSize = 2 } = {}) {
     this.settings = settings;
     this.tones = new Set();
+    // decoded tracks, least recently used first: the library preview and the stage share them, so
+    // moving between two albums (or from the preview into the stage) never decodes twice
+    this.cache = new Map();
+    this.cacheSize = cacheSize;
   }
 
   async unlock() {
@@ -22,17 +26,27 @@ export class GameAudio {
     if (this.ctx.state !== 'running') await this.ctx.resume();
   }
 
+  /** Decoded audio for a track bundle (cached, LRU). Concurrent calls share one download. */
   load(track) {
-    if (this.trackId === track.id) return this.loading;
-    this.download?.abort();
-    const download = this.download = new AbortController();
-    this.trackId = track.id;
-    this.loading = loadTrackAudio(this.ctx, track.audio.url, track.audio, { signal: download.signal }).catch(error => {
-      if (this.download === download) this.trackId = null;
+    const hit = this.cache.get(track.id);
+    if (hit) { this.cache.delete(track.id); this.cache.set(track.id, hit); return hit.promise; }
+    const controller = new AbortController();
+    const entry = { controller };
+    entry.promise = loadTrackAudio(this.ctx, track.audio.url, track.audio, { signal: controller.signal }).catch(error => {
+      if (this.cache.get(track.id) === entry) this.cache.delete(track.id);
       throw error;
     });
-    return this.loading;
+    this.cache.set(track.id, entry);
+    while (this.cache.size > this.cacheSize) {
+      const [id, old] = this.cache.entries().next().value;
+      old.controller.abort(); // an in-flight download for an album the user already left
+      this.cache.delete(id);
+    }
+    return entry.promise;
   }
+
+  /** Is this track's audio decoded (or decoding) already? */
+  cached(id) { return this.cache.has(id); }
 
   attach(track, decoded, options) {
     this.stop();
@@ -53,6 +67,18 @@ export class GameAudio {
     const now = this.ctx.currentTime;
     this.sfx.gain.setTargetAtTime(this.settings.sfx / 100, now, 0.02);
     this.conductor?.out.gain.setTargetAtTime(this.settings.music / 100, now, 0.02);
+    this.previewBus?.gain.setTargetAtTime(this.settings.music / 100, now, 0.02);
+  }
+
+  /** Music bus for library previews: follows the music volume, feeds the analyser for the art. */
+  preview() {
+    if (!this.previewBus) {
+      this.previewBus = this.ctx.createGain();
+      this.previewBus.gain.value = this.settings.music / 100;
+      this.previewBus.connect(this.ctx.destination);
+      this.previewBus.connect(this.analyser);
+    }
+    return this.previewBus;
   }
 
   bass() {

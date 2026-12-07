@@ -153,8 +153,14 @@ export const records = {
     const prev = this.get(id, difficulty);
     const order = ['F', 'C', 'B', 'A', 'S'];
     const better = !prev || result.score > prev.score;
+    // Phase IV fields (accuracy, maxCombo, noHit) come only from stage results played since they
+    // were added: an older record keeps them absent rather than receiving invented values.
+    const best = (key, value) => (Number.isFinite(value) ? Math.max(value, Number.isFinite(prev?.[key]) ? prev[key] : -Infinity) : prev?.[key]);
     const next = { score: Math.max(result.score, prev?.score || 0), rank: !prev || order.indexOf(result.rank) > order.indexOf(prev.rank) ? result.rank : prev.rank,
-      cleared: result.cleared || !!prev?.cleared, progress: Math.max(result.progress || 0, prev?.progress || 0), at: Date.now() };
+      cleared: result.cleared || !!prev?.cleared, progress: Math.max(result.progress || 0, prev?.progress || 0), at: Date.now(),
+      accuracy: best('accuracy', result.accuracy), maxCombo: best('maxCombo', result.maxCombo),
+      noHit: typeof result.noHit === 'boolean' ? result.noHit || prev?.noHit === true : prev?.noHit };
+    for (const key of ['accuracy', 'maxCombo', 'noHit']) if (next[key] === undefined) delete next[key];
     try { localStorage.setItem(this.key(id, difficulty), JSON.stringify(next)); } catch { /* private mode */ }
     return { record: next, newBest: better };
   },
