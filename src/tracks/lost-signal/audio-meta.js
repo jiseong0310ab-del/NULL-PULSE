@@ -11,8 +11,8 @@ export const AUDIO_META = {
   "songSec": 88.615385,
   "fileSec": 93.315397,
   "syncOnsetSec": 0.501451,
-  "pcmSha256_16": "1786703435019ecf",
-  "mp3Sha256_16": "e14139d86eacc1f2",
+  "pcmSha256_16": "45fdceb054694cab",
+  "mp3Sha256_16": "5fa3f49e86a14308",
   "mp3Bytes": 2241350,
   "sections": [
     {

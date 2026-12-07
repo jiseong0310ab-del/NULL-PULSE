@@ -36,6 +36,11 @@ export async function loadTrackAudio(ctx, url, meta, { onProgress, signal } = {}
     data = u8.buffer;
   } else data = await res.arrayBuffer();
   onProgress?.(1);
+  return decodeTrackAudio(ctx, data, meta);
+}
+
+/** Decode an already-fetched ArrayBuffer (lets the page prefetch before the user gesture). */
+export async function decodeTrackAudio(ctx, data, meta) {
   const buffer = await decode(ctx, data);
   const chans = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
   const measured = detectOnset(chans, buffer.sampleRate);

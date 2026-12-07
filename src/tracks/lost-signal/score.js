@@ -211,7 +211,8 @@ function pianoPart() {
   // in the drops the piano rides an octave above the supersaw lead: keep the written pitch
   out.push(...rh);
   // final impact chord (bar 45) — wide Fm(add9)
-  for (const nm of ['F2', 'C3', 'F3', 'Ab4', 'C5', 'G5', 'F6']) out.push({ pos: stepOf(45), len: 24, midi: N(nm), vel: 0.86, hand: 'L' });
+  // rolled upward (12 ms per note) like a pianist spreading a wide chord
+  ['F2', 'C3', 'F3', 'Ab4', 'C5', 'G5', 'F6'].forEach((nm, i) => out.push({ pos: stepOf(45), len: 24, midi: N(nm), vel: 0.86, hand: 'L', rollMs: i * 12 }));
 
   // Left hand
   for (const c of CHORDS) {
@@ -222,7 +223,7 @@ function pianoPart() {
       // sustained open fifth + soft mid voicing on beat 3
       out.push({ pos: c.pos, len: c.len, midi: root, vel: 0.36, hand: 'L' });
       out.push({ pos: c.pos, len: c.len, midi: root + 7, vel: 0.27, hand: 'L' });
-      if (c.len === 16) for (const m of ch.pad.slice(1)) out.push({ pos: c.pos + 8, len: 8, midi: m + (m < 55 ? 12 : 0), vel: 0.22, hand: 'L' });
+      if (c.len === 16) ch.pad.slice(1).forEach((m, k) => out.push({ pos: c.pos + 8, len: 8, midi: m + (m < 55 ? 12 : 0), vel: 0.22, hand: 'L', rollMs: k * 9 }));
     } else if ((bar >= 5 && bar <= 8) || (bar >= 31 && bar <= 36)) {
       // broken-chord 8ths (5–8) / flowing 16th-ish rolls (31–36)
       const rolling = bar >= 33 && bar <= 35;
@@ -237,7 +238,7 @@ function pianoPart() {
     } else if (bar >= 9 && bar <= 16) {
       // build: low octave + chord on 1, soft re-strike on the "and" of 2
       out.push({ pos: c.pos, len: c.len, midi: root, vel: 0.34, hand: 'L' });
-      for (const m of ch.pad.slice(1)) out.push({ pos: c.pos, len: 6, midi: m + 12, vel: 0.25, hand: 'L' });
+      ch.pad.slice(1).forEach((m, k) => out.push({ pos: c.pos, len: 6, midi: m + 12, vel: 0.25, hand: 'L', rollMs: 6 + k * 7 }));
       if (c.len === 16) for (const m of ch.pad.slice(1)) out.push({ pos: c.pos + 6, len: 10, midi: m + 12, vel: 0.2, hand: 'L' });
     } else if (bar >= 46) {
       out.push({ pos: c.pos, len: c.len + 8, midi: root, vel: bar === 48 ? 0.30 : 0.36, hand: 'L' });
