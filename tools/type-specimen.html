@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf-8><title>NP GRID specimen</title><link rel=icon href="data:,">
+<style>body{margin:0;background:#09090B}canvas{display:block}</style>
+<canvas id=c></canvas>
+<script type=module>
+import * as T from '../src/render/lettering.js';
+const c = document.getElementById('c'), W = 1000, H = 1500, dpr = 1;
+c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; const g = c.getContext('2d'); g.scale(dpr, dpr);
+g.fillStyle = '#09090B'; g.fillRect(0, 0, W, H);
+let y = 20;
+const row = (text, o, h = o.size) => { T.draw(g, text, 20, y, o); y += h + 22; };
+row('ABCDEFGHIJKLM', { size: 70 });
+row('NOPQRSTUVWXYZ', { size: 70 });
+row('0123456789 /-.:!?+%×', { size: 70 });
+row('NULL//PULSE', { size: 120, aspect: 0.62 });
+row('LOST SIGNAL', { size: 90, mode: 'stencil' });
+row('SYNC PHASE ZERO', { size: 70, mode: 'wire', lineWidth: 1.5 });
+row('ERROR 004520', { size: 70, slit: 6 });
+g.fillStyle = '#FF1E56'; g.fillRect(0, y - 8, W, 190);
+row('SIGNAL', { size: 170, aspect: 1.25, color: '#09090B', mode: 'stencil', gap: 5 });
+g.fillStyle = '#FFFFFF'; g.fillRect(0, y - 8, W, 250);
+row('DROP BREAKDOWN', { size: 90, aspect: 0.45, color: '#09090B' });
+row('×12 S A B C F', { size: 100, color: '#FF1E56', part: (gi, pi) => ({ dx: (pi % 3) * 2, dy: 0 }) });
+document.body.dataset.ready = 1;
+</script>

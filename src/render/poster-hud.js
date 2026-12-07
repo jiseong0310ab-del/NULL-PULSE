@@ -1,86 +1,108 @@
-// HUD as poster: the information still reads in a glance, but it is set like a layout —
-// oversized cut numerals, micro system lines, a cropped section word along the bottom edge.
+// HUD as poster. Numbers are set in NP GRID (tabular), labels in NP Mono, and the two HUD
+// bands follow the scene: ink or paper ground, or a full SIGNAL band when the composition
+// spends its pink outside the playfield. Information always keeps its own contrast.
 //
-//   top band     progress rail · system line · SYNC_SCORE (cut numerals) · CHAIN
-//   bottom band  INTEGRITY blocks · bar/beat cells · PHASE (diagonal cut bar) · section word
+//   top band     progress rail · system line · SYNC_SCORE · CHAIN
+//   bottom band  INTEGRITY blocks · bar/beat cells · PHASE bar · cropped section word
 //   field        count-in numeral · judgement tag attached to the player
 //
 // The top-right 54×54 px stays empty for the DOM pause button.
 import * as M from './motifs.js';
+import * as T from './lettering.js';
 
 const { INK, PAPER, SIGNAL, clamp, ease, hash } = M;
 const JUDGE = { just: 'JUST', good: 'SYNC', hit: 'HIT', graze: 'GRAZE' };
 const PAUSE_ZONE = 58;
 
+/** Tabular NP GRID digits: every character gets a 3-column cell. */
+function digits(ctx, str, x, y, size, o = {}) {
+  const { cw } = T.cells(size, o.aspect ?? 0.72), track = cw * 0.5, adv = cw * 3 + track;
+  let px = o.align === 'right' ? x - adv * str.length + track : x;
+  [...str].forEach((ch, i) => {
+    const w = T.glyph(ch).w * cw;
+    const style = typeof o.style === 'function' ? o.style(i, ch) : o;
+    T.draw(ctx, ch, px + (cw * 3 - w) / 2, y, { size, aspect: o.aspect ?? 0.72, ...style });
+    px += adv;
+  });
+  return adv * str.length - track;
+}
+
 export function drawHUD(r, t, s, st) {
   const { ctx, W, H, rect } = r, hud = s.hud, tr = s.track, memo = r.memo, motion = st.motion;
-  const top = rect.t, foot = H - rect.b, d = st.d, sec = st.section;
+  const top = rect.t, foot = H - rect.b, d = st.d, sec = st.section, sch = st.scheme;
+  const topBand = st.band?.top, botBand = st.band?.bottom;
+  const tf = topBand ? INK : sch.fg, bf = botBand ? INK : sch.fg; // text colour per band
   ctx.save();
+
+  // ---------------------------------------------------------------- band grounds
+  if (topBand) { ctx.fillStyle = topBand; ctx.fillRect(0, 0, W, top - 3); }
+  if (botBand) { ctx.fillStyle = botBand; ctx.fillRect(0, rect.b + 3, W, foot - 3); }
 
   // ---------------------------------------------------------------- progress rail
   const end = tr.endAt ?? tr.clearAt, pos = clamp(t / end, 0, 1);
-  ctx.fillStyle = PAPER;
-  ctx.globalAlpha = 0.22; ctx.fillRect(0, 2, W, 1);
+  ctx.fillStyle = tf;
+  ctx.globalAlpha = 0.25; ctx.fillRect(0, 2, W, 1);
   ctx.globalAlpha = 1; ctx.fillRect(0, 1, Math.round(W * pos), 3);
-  for (const x of tr.sections) { ctx.globalAlpha = 0.7; ctx.fillRect(Math.round(x.start / end * W), 0, 1, 8); }
-  ctx.globalAlpha = 1; ctx.fillStyle = SIGNAL; ctx.fillRect(Math.round(W * pos) - 1, 0, 3, 10);
+  for (const x of tr.sections) { ctx.globalAlpha = 0.75; ctx.fillRect(Math.round(x.start / end * W), 0, 1, 8); }
+  ctx.globalAlpha = 1; ctx.fillStyle = topBand ? INK : SIGNAL; ctx.fillRect(Math.round(W * pos) - 1, 0, 3, 10);
 
   // ---------------------------------------------------------------- system line
-  const mode = hud?.mode === 'practice' ? `PRACTICE // ${sec?.name ?? '—'}` : hud?.difficulty ?? 'PREVIEW';
-  M.micro(ctx, `NULL//PULSE ▪ TR.${tr.no} ${tr.title} ▪ ${mode}`, 12, 20, { size: 8, alpha: 0.62 });
+  const mode = hud?.mode === 'practice' ? `PRACTICE / ${sec?.name ?? '-'}` : hud?.difficulty ?? 'PREVIEW';
+  M.micro(ctx, `NULL//PULSE  TR.${tr.no} ${tr.title}  ${mode}`, 12, 20, { size: 8, alpha: 0.75, color: tf, weight: 700 });
   const bar = t < 0 ? 'SYNC' : `BAR ${String(d.bar).padStart(2, '0')}.${d.beat}`;
-  M.micro(ctx, bar, W - PAUSE_ZONE, 20, { size: 8, align: 'right', alpha: 0.62 });
+  M.micro(ctx, bar, W - PAUSE_ZONE, 20, { size: 8, align: 'right', alpha: 0.75, color: tf, weight: 700 });
 
-  const size = clamp(top * 0.52, 20, 42), base = top - 12;
+  const size = clamp(top * 0.44, 18, 38), y0 = top - 12 - size;
   if (hud) {
     // ---------------------------------------------------------------- SYNC_SCORE
     if (hud.score !== memo.score) { memo.scoreT = memo.score == null ? -Infinity : t; memo.score = hud.score; }
-    const digits = String(hud.score).padStart(6, '0'), zeros = Math.min(5, digits.match(/^0*/)[0].length);
-    const age = t - memo.scoreT, cut = motion && age < 0.28 ? 4 * (1 - age / 0.28) : 0;
-    M.micro(ctx, 'SYNC_SCORE', 12, base - size * 0.74 - 6, { size: 7, alpha: 0.5 });
-    const w0 = zeros ? M.cutText(ctx, digits.slice(0, zeros), 12, base, size, { mode: 'stroke', alpha: 0.32, lineWidth: 1 }) : 0;
-    M.cutText(ctx, digits.slice(zeros), 12 + w0, base, size, { cuts: cut ? 1 : 0, shift: cut, seed: 5 });
-    ctx.globalAlpha = 1; ctx.fillStyle = PAPER; ctx.fillRect(12, base + 4, Math.min(w0 + 8, 40), 1);
+    const str = String(hud.score).padStart(6, '0'), zeros = Math.min(5, str.match(/^0*/)[0].length);
+    const age = t - memo.scoreT, kick = motion && age < 0.22 ? 1 - age / 0.22 : 0;
+    M.micro(ctx, 'SYNC_SCORE', 12, y0 - 5, { size: 7, alpha: 0.6, color: tf });
+    digits(ctx, str, 12, y0, size, {
+      style: i => (i < zeros ? { mode: 'wire', color: tf, alpha: 0.3, lineWidth: 1 }
+        : { color: tf, part: kick ? (gi, pi, p) => ({ dx: p.row < 2.5 ? -3 * kick : 3 * kick }) : null }),
+    });
 
     // ---------------------------------------------------------------- CHAIN
     if (hud.combo !== memo.combo) { memo.comboPrev = memo.combo ?? 0; memo.combo = hud.combo; memo.comboT = memo.comboPrev === 0 && hud.combo === 0 ? -Infinity : t; }
     const cAge = t - memo.comboT, hot = hud.combo > 1, broke = hud.combo === 0 && memo.comboPrev > 1 && cAge < 0.45;
-    const cx = W - PAUSE_ZONE;
-    M.cutText(ctx, `×${hud.combo}`, cx, base, size, {
-      align: 'right', color: hot || broke ? SIGNAL : PAPER, alpha: hot ? 1 : broke ? 1 - cAge / 0.45 : 0.32,
-      split: motion && cAge < 0.14 && !broke ? { at: 0.5, dx: 10 * (1 - cAge / 0.14) } : null,
-      cuts: broke && motion ? 3 : 0, shift: 18 * cAge / 0.45, seed: 9,
+    const cx = W - PAUSE_ZONE, chainColor = topBand ? INK : SIGNAL;
+    const pop = motion && cAge < 0.16 && !broke ? 1 - cAge / 0.16 : 0;
+    T.draw(ctx, `×${hud.combo}`, cx, y0, {
+      size, align: 'right', color: hot || broke ? chainColor : tf, alpha: hot ? 1 : broke ? 1 - cAge / 0.45 : 0.4,
+      mode: broke ? 'stencil' : 'fill',
+      part: pop || broke ? (gi, pi, p) => ({ dy: pop ? (p.row < 2.5 ? -5 : 5) * pop : (hash(gi, pi) - 0.5) * 30 * cAge }) : null,
     });
     const f = hud.feedback, fAge = f ? t - f.t : Infinity;
     if (f && fAge >= 0 && fAge < 0.5) {
       const word = f.kind === 'graze' && f.dash ? 'PIERCE' : JUDGE[f.kind] ?? f.kind.toUpperCase();
-      M.micro(ctx, word, cx, base - size * 0.74 - 6, { size: 9, weight: 800, align: 'right', color: f.kind === 'just' || f.kind === 'hit' ? SIGNAL : PAPER, alpha: 1 });
-    } else M.micro(ctx, hud.combo > 1 ? 'CHAIN' : 'CHAIN // —', cx, base - size * 0.74 - 6, { size: 7, align: 'right', alpha: 0.5 });
+      M.micro(ctx, word, cx, y0 - 5, { size: 9, weight: 800, align: 'right', color: f.kind === 'just' || f.kind === 'hit' ? chainColor : tf, alpha: 1 });
+    } else M.micro(ctx, hud.combo > 1 ? 'CHAIN' : 'CHAIN / -', cx, y0 - 5, { size: 7, align: 'right', alpha: 0.6, color: tf });
   } else {
-    // watch mode: the title is the headline
-    M.cutText(ctx, tr.title, 12, base, size * 0.9, { alpha: 0.95 });
-    M.micro(ctx, `${tr.bpm} BPM / ${tr.key ?? ''}`, W - 12, base, { size: 8, align: 'right', alpha: 0.6 });
+    T.draw(ctx, tr.title, 12, y0, { size: size * 0.9, color: tf });
+    M.micro(ctx, `${tr.bpm} BPM / ${tr.key ?? ''}`, W - 12, y0 + size, { size: 8, align: 'right', alpha: 0.7, color: tf });
   }
 
   // ---------------------------------------------------------------- bottom band
+  ctx.globalAlpha = 1;
   if (sec) {
-    // section word cropped by the bottom edge, slid in on the section downbeat
-    const big = foot * 1.38, age = t - sec.start, dx = motion ? -36 * (1 - ease(age / 0.35)) : 0;
-    M.cutText(ctx, sec.name, 8 + dx, H + big * 0.15, big, { alpha: 0.1, squash: 0.78 });
+    const big = foot * 1.25, age = t - sec.start, dx = motion ? -40 * (1 - ease(age / 0.35)) : 0;
+    T.draw(ctx, sec.name, 8 + dx, H - big * 0.62, { size: big, aspect: 0.62, color: bf, alpha: botBand ? 0.22 : 0.13 });
   }
-  const fy = rect.b + 16;
+  const fy = rect.b + 17;
   if (hud) {
     // INTEGRITY — pixel blocks; a lost block shatters
     const n = hud.integrityMax ?? 4, alive = hud.integrity ?? n, b = clamp(foot * 0.22, 10, 14);
     if (alive !== memo.hp) { if (memo.hp != null && alive < memo.hp) { memo.hpT = t; memo.lost = alive; } memo.hp = alive; }
-    M.micro(ctx, `INTEGRITY ${String(alive).padStart(2, '0')}/${String(n).padStart(2, '0')}`, 12, fy, { size: 7, alpha: 0.6 });
+    M.micro(ctx, `INTEGRITY ${String(alive).padStart(2, '0')}/${String(n).padStart(2, '0')}`, 12, fy, { size: 7, alpha: 0.75, color: bf, weight: 700 });
     for (let i = 0; i < n; i++) {
       const x = 12 + i * (b + 5), y = fy + 6;
       ctx.globalAlpha = 1;
-      if (i < alive) { ctx.fillStyle = PAPER; ctx.fillRect(x, y, b, b); }
+      if (i < alive) { ctx.fillStyle = bf; ctx.fillRect(x, y, b, b); }
       else {
-        ctx.strokeStyle = PAPER; ctx.globalAlpha = 0.4; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, b - 1, b - 1);
-        ctx.globalAlpha = 1; ctx.strokeStyle = SIGNAL; ctx.beginPath(); ctx.moveTo(x + 2, y + b - 2); ctx.lineTo(x + b - 2, y + 2); ctx.stroke();
+        ctx.strokeStyle = bf; ctx.globalAlpha = 0.45; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, b - 1, b - 1);
+        ctx.globalAlpha = 1; ctx.strokeStyle = botBand ? INK : SIGNAL; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, y + b - 2); ctx.lineTo(x + b - 2, y + 2); ctx.stroke();
       }
     }
     const hAge = t - (memo.hpT ?? -Infinity);
@@ -88,41 +110,45 @@ export function drawHUD(r, t, s, st) {
       const x = 12 + memo.lost * (b + 5) + b / 2, y = fy + 6 + b / 2;
       for (let i = 0; i < 9; i++) {
         const a = hash(i, 3) * M.TAU, v = 30 + hash(i, 5) * 70;
-        ctx.globalAlpha = 1 - hAge / 0.4; ctx.fillStyle = i % 3 ? PAPER : SIGNAL;
+        ctx.globalAlpha = 1 - hAge / 0.4; ctx.fillStyle = i % 3 ? bf : SIGNAL;
         ctx.fillRect(Math.round(x + Math.cos(a) * v * hAge), Math.round(y + Math.sin(a) * v * hAge - 30 * hAge), 3, 3);
       }
     }
-
     // PHASE — diagonal cut bar
-    const ratio = clamp(hud.dash ?? 1, 0, 1), ready = ratio >= 1, w = clamp(W * 0.22, 64, 96), h = 8;
-    const px = W - 12 - w - h, py = fy + 9;
-    M.micro(ctx, ready ? 'PHASE ▪ READY' : `PHASE ▪ ${String(Math.floor(ratio * 100)).padStart(2, '0')}%`, W - 12, fy, { size: 7, align: 'right', alpha: ready ? 0.85 : 0.6 });
-    M.slashBar(ctx, px, py, w, h, { fill: null, stroke: PAPER, alpha: 0.45 });
-    M.slashBar(ctx, px, py, w * ratio, h, { fill: ready ? PAPER : M.texture(ctx, '/', PAPER, 4, 1), alpha: ready ? 1 : 0.9 });
-    if (ready) { ctx.globalAlpha = 1; ctx.fillStyle = SIGNAL; ctx.fillRect(px + w + h + 3, py, 2, h); }
+    ctx.globalAlpha = 1;
+    const ratio = clamp(hud.dash ?? 1, 0, 1), ready = ratio >= 1, w = clamp(W * 0.22, 64, 96), h = 9;
+    const px = W - 12 - w - h, py = fy + 8;
+    M.micro(ctx, ready ? 'PHASE  READY' : `PHASE  ${String(Math.floor(ratio * 100)).padStart(2, '0')}%`, W - 12, fy, { size: 7, align: 'right', alpha: ready ? 0.95 : 0.7, color: bf, weight: 700 });
+    M.slashBar(ctx, px, py, w, h, { fill: null, stroke: bf, alpha: 0.5 });
+    M.slashBar(ctx, px, py, w * ratio, h, { fill: ready ? bf : M.texture(ctx, '/', bf, 4, 1), alpha: ready ? 1 : 0.9 });
+    if (ready) { ctx.globalAlpha = 1; ctx.fillStyle = botBand ? INK : SIGNAL; ctx.fillRect(px + w + h + 3, py, 3, h); }
   }
 
   // bar / beat cells (centre)
-  const cw = 14, gap = 4, x0 = W / 2 - (cw * 4 + gap * 3) / 2, cy = fy + 9;
-  M.micro(ctx, sec ? `${sec.name} ▪ ${String(Math.max(1, d.bar)).padStart(2, '0')}` : t < 0 ? 'COUNT' : 'END', W / 2, fy, { size: 7, align: 'center', alpha: 0.6 });
+  ctx.globalAlpha = 1;
+  const cw = 14, gap = 4, x0 = W / 2 - (cw * 4 + gap * 3) / 2, cy = fy + 8;
+  M.micro(ctx, sec ? `${sec.name}  ${String(Math.max(1, d.bar)).padStart(2, '0')}` : t < 0 ? 'COUNT' : 'END', W / 2, fy, { size: 7, align: 'center', alpha: 0.75, color: bf, weight: 700 });
   for (let i = 0; i < 4; i++) {
     const on = t >= 0 && i === d.beat - 1, x = x0 + i * (cw + gap);
-    ctx.globalAlpha = on ? 1 : 0.4; ctx.fillStyle = on && i === 0 ? SIGNAL : PAPER; ctx.strokeStyle = PAPER; ctx.lineWidth = 1;
-    if (on) ctx.fillRect(x, cy, cw, 6); else ctx.strokeRect(x + 0.5, cy + 0.5, cw - 1, 5);
+    ctx.globalAlpha = on ? 1 : 0.45; ctx.fillStyle = on && i === 0 && !botBand ? SIGNAL : bf; ctx.strokeStyle = bf; ctx.lineWidth = 1;
+    if (on) ctx.fillRect(x, cy, cw, 7); else ctx.strokeRect(x + 0.5, cy + 0.5, cw - 1, 6);
   }
-  ctx.fillStyle = PAPER;
+  ctx.fillStyle = bf;
   for (let i = 0; i < 16; i++) {
     const on = t >= 0 && i === d.step, x = x0 + i * ((cw * 4 + gap * 3) / 16);
-    ctx.globalAlpha = on ? 1 : 0.28; ctx.fillRect(Math.round(x), cy + 10, 1, on ? 6 : i % 4 ? 2 : 4);
+    ctx.globalAlpha = on ? 1 : 0.3; ctx.fillRect(Math.round(x), cy + 11, 1, on ? 6 : i % 4 ? 2 : 4);
   }
 
   // ---------------------------------------------------------------- count-in numeral
+  ctx.globalAlpha = 1;
   if (hud?.count) {
-    const n = String(hud.count), big = rect.h * 0.62, y = st.cy + big * 0.37;
-    const bf = tr.tempo.secToBeat(t), ph = bf - Math.floor(bf);
-    M.micro(ctx, `SYNC IN ${n} / ${tr.bpm} BPM`, W / 2, y - big * 0.78 - 10, { align: 'center', size: 8, alpha: 0.8 });
-    M.cutText(ctx, n, W / 2 + 9, y + 6, big, { align: 'center', mode: 'hatch', color: SIGNAL, alpha: 0.75 });
-    M.cutText(ctx, n, W / 2, y, big, { align: 'center', mode: 'stroke', lineWidth: 2, alpha: 0.95, cuts: motion ? 2 : 0, shift: motion ? 22 * (1 - ease(ph / 0.22)) : 0, seed: hud.count });
+    const n = String(hud.count), big = rect.h * 0.46, bfb = tr.tempo.secToBeat(t), ph = bfb - Math.floor(bfb);
+    const cx = W / 2, yy = st.cy - big / 2, k = motion ? 1 - ease(ph / 0.25) : 0;
+    M.micro(ctx, `SYNC IN ${n} / ${tr.bpm} BPM`, cx, yy - 12, { align: 'center', size: 8, alpha: 0.85, color: sch.fg });
+    T.draw(ctx, n, cx + 12, yy + 10, { size: big, align: 'center', color: SIGNAL, alpha: 0.55 });
+    T.draw(ctx, n, cx, yy, { size: big, align: 'center', color: sch.fg,
+      part: k ? (gi, pi, p) => ({ dx: (p.col - 1) * 16 * k, dy: (p.row - 2) * 12 * k }) : null });
+    T.draw(ctx, n, cx, yy, { size: big, align: 'center', color: sch.bg, mode: 'wire', lineWidth: 2, alpha: k ? 0 : 0.9 });
   }
 
   // ---------------------------------------------------------------- judgement tag on the player
@@ -134,10 +160,10 @@ export function drawHUD(r, t, s, st) {
     const tw = M.measure(ctx, word) + 10, th = 15;
     const x = clamp(p.x + 20, 4, W - tw - 4), y = clamp(p.y - 34 - (motion ? age * 18 : 0), rect.t + 2, H - th - 4);
     ctx.globalAlpha = 1 - ease(Math.max(0, age - 0.3) / 0.2);
-    ctx.strokeStyle = hot ? SIGNAL : PAPER; ctx.lineWidth = 1;
+    ctx.strokeStyle = hot ? SIGNAL : sch.fg; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(p.x + 9, p.y - 9); ctx.lineTo(x, y + th); ctx.stroke();
-    ctx.fillStyle = INK; ctx.fillRect(x, y, tw, th); ctx.strokeRect(x + 0.5, y + 0.5, tw - 1, th - 1);
-    ctx.fillStyle = hot ? SIGNAL : PAPER; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.fillStyle = hot ? SIGNAL : sch.fg; ctx.fillRect(x, y, tw, th);
+    ctx.fillStyle = hot ? INK : sch.bg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     ctx.fillText(word, x + 5, y + th / 2 + 1);
   }
   ctx.restore();

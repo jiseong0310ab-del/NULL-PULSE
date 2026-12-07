@@ -23,13 +23,16 @@ import { ArenaRenderer } from '../src/render/arena-renderer.js';
 import { StageRun, DASH_COOLDOWN } from '../src/engine/stage.js';
 import { hazardDistance, arenaRect } from '../src/chart/geometry.js';
 
+await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search);
 const W = Number(q.get('w')) || 390, H = Number(q.get('h')) || 700, dpr = Number(q.get('dpr')) || 1;
 const variant = TRACK.difficulties.find(d => d.id === q.get('difficulty')) ?? TRACK.difficulties[0];
 const track = { ...TRACK, chart: variant.chart };
 const spb = track.tempo.spb(0);
-const times = (q.get('t') ?? '-0.8,0.04,4.4,9.3,15.2,22,29.55,33.3,37.8,41.6,48.3,52,55.5,60,64,68.2,71.6,75,79.65,82.5,86').split(',').map(Number).sort((a, b) => a - b);
-const dashes = new Set((q.get('dash') ?? '22,52').split(',').filter(Boolean).map(Number));
+// default sheet: the review moments of docs/VISUAL_SYSTEM.md (intro, build, drop entry, drop middle,
+// paper void entry + body, final entry, climax, outro, last poster)
+const times = (q.get('t') ?? '-0.8,12.2,22.4,29.6,40.5,52.2,56.5,66.7,78.35,84.6,88.2').split(',').map(Number).sort((a, b) => a - b);
+const dashes = new Set((q.get('dash') ?? '22.4').split(',').filter(Boolean).map(Number));
 const flags = { reduced: q.has('reduced'), low: q.has('low'), flash: q.has('flash') };
 const rect = arenaRect(W, H);
 

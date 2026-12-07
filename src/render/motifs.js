@@ -17,7 +17,17 @@ export const INK = '#09090B';
 export const PAPER = '#FFFFFF';
 export const SIGNAL = '#FF1E56';
 export const DISPLAY = 'Roboto, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif';
-export const MONO = 'ui-monospace, "SF Mono", Menlo, "Roboto Mono", "DejaVu Sans Mono", Consolas, monospace';
+export const MONO = '"NP Mono", ui-monospace, "SF Mono", Menlo, "Roboto Mono", "DejaVu Sans Mono", Consolas, monospace';
+
+// NP Mono (Anonymous Pro subset, OFL) is self-hosted; register it for canvas use as early as possible.
+if (typeof FontFace !== 'undefined' && typeof document !== 'undefined' && document.fonts) {
+  for (const [file, weight] of [['np-mono-regular.woff', '300 500'], ['np-mono-bold.woff', '600 900']]) {
+    try {
+      const face = new FontFace('NP Mono', `url(${new URL(`../../assets/fonts/${file}`, import.meta.url)})`, { weight });
+      document.fonts.add(face); face.load().catch(() => {});
+    } catch { /* fall back to system monospace */ }
+  }
+}
 export const TAU = Math.PI * 2;
 export const DEG = Math.PI / 180;
 

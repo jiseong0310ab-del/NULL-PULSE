@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NULL//PULSE — brand posters</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; padding: 14px; background: #1b1b1f; color: #bbb; font: 600 11px ui-monospace, Menlo, monospace; display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  figure { margin: 0; } canvas { display: block; outline: 1px solid #333; } figcaption { padding: 5px 0 0; }
+</style>
+</head>
+<body>
+<script type="module">
+// Visual QA for the brand posters drawn with the pen back-ends:
+//   tools/posters.html?t=0.4   (mid-animation)   default = settled frames
+import { CanvasPen } from '../src/render/pen.js';
+import { albumArt, titlePoster, resultPoster } from '../src/render/posters.js';
+
+await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
+const q = new URLSearchParams(location.search), t = q.has('t') ? Number(q.get('t')) : 1e9, dpr = Number(q.get('dpr')) || 2;
+function figure(label, W, H, paint) {
+  const fig = document.createElement('figure'), c = document.createElement('canvas');
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px';
+  const g = c.getContext('2d'); g.scale(dpr, dpr); paint(new CanvasPen(g, dpr), W, H);
+  const cap = document.createElement('figcaption'); cap.textContent = label;
+  fig.append(c, cap); document.body.append(fig);
+}
+for (const W of [320, 390, 430]) figure(`TITLE ${W}`, W, Math.round(W * 1.72), (p, w, h) => titlePoster(p, w, h, t));
+figure('ALBUM ART', 390, 390, (p, w) => albumArt(p, w, t));
+const base = { score: 87420, title: 'LOST SIGNAL', difficulty: 'NORMAL', progress: 1 };
+for (const [rank, extra] of [['S', { newBest: true, noHit: true }], ['A', { newBest: true }], ['B', {}], ['C', {}], ['F', { score: 1520, progress: 0.31 }], ['P', { practice: true }]]) {
+  figure(`RESULT ${rank}`, 320, 400, (p, w, h) => resultPoster(p, w, h, t, { ...base, rank, ...extra }));
+}
+document.body.dataset.ready = 'true';
+</script>
+</body>
+</html>

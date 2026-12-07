@@ -4,6 +4,9 @@ import { StageRun, DASH_COOLDOWN, MAX_CLOCK_GAP } from '../engine/stage.js';
 import { records } from '../engine/scoring.js';
 import { bindControls } from '../engine/controls.js';
 import { GameAudio } from './audio.js';
+import { PosterStage } from './poster-stage.js';
+import { letter } from './lettering-dom.js';
+import { albumArt, titlePoster, resultPoster } from '../render/posters.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -38,9 +41,20 @@ let hud = {};
 
 function motion() { return settings.reduced || reducedMotion.matches; }
 
+// Brand posters: the title, the album art (reacts to the preview) and the result card.
+let resultState = {};
+const posters = {
+  title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t), { reduced: motion }),
+  library: new PosterStage($('album-art'), (p, W, H, t) => p.group({ clip: [0, 0, W, H], translate: [0, (H - W) / 2] },
+    q => albumArt(q, W, t, { bass: samplePlaying ? audio.bass() : 0 })), { reduced: motion }),
+  result: new PosterStage($('result-poster'), (p, W, H, t) => resultPoster(p, W, H, t, resultState), { reduced: motion, settleAfter: 2.4 }),
+};
+
 function show(next) {
   scene = next;
   for (const name of ['title', 'library', 'game', 'result']) $(name).hidden = name !== next;
+  for (const [name, stage] of Object.entries(posters)) if (name !== next) stage.stop();
+  if (posters[next] && !posters[next].running) posters[next].play();
   $('navigation').hidden = next === 'game';
   document.body.classList.toggle('playing', next === 'game');
   window.scrollTo(0, 0);
@@ -83,10 +97,11 @@ async function browse(index = selection) {
   libraryButtons();
   $('track-nav').hidden = entries.length <= 1;
   $('track-number').textContent = `TRACK ${entry.no}`;
-  $('song').textContent = entry.title;
+  letter($('song'), entry.title, { mode: 'fill' });
   $('genre').textContent = entry.genre;
   $('bpm').textContent = `${entry.bpm} BPM`;
-  $('album-art').src = entry.art;
+  $('album-art').setAttribute('aria-label', `${entry.title} 앨범 아트`);
+  posters.library.play(); // geometric re-entry on every track change
   loading('곡 정보를 불러오는 중…');
   const album = $('album-art').closest('.album');
   album.classList.remove('changing');
@@ -122,8 +137,10 @@ function choose(chart) {
   if (hadFocus) $('difficulties').querySelector('[aria-pressed="true"]').focus();
   $('challenge').textContent = chart.description;
   const best = records.get(track.id, chart.id);
-  $('best-rank').textContent = best?.rank ?? '—';
-  $('best-score').textContent = best?.score?.toLocaleString('ko-KR') ?? '—';
+  if (best) {
+    letter($('best-rank'), best.rank, { label: `${best.rank} 랭크` });
+    letter($('best-score'), String(best.score).padStart(6, '0'), { label: `${best.score.toLocaleString('ko-KR')}점` });
+  } else { $('best-rank').textContent = '—'; $('best-score').textContent = '—'; }
 }
 
 function watchContext() {
@@ -462,6 +479,9 @@ function complete() {
     return row;
   }));
   $('next-track').hidden = mode !== 'stage' || !result.cleared || selection >= entries.length - 1;
+  resultState = { rank: result.rank, score: result.score, title: song.title, difficulty: difficulty.label,
+    newBest: mode === 'stage' && newBest, noHit: mode === 'stage' && result.noHit, practice: mode !== 'stage', progress: result.progress };
+  posters.result.stop();
   show('result');
 }
 
@@ -488,6 +508,7 @@ for (const key of Object.keys(defaults)) {
   });
 }
 settingsUI();
+posters.title.play();
 
 $('enter').onclick = () => browse();
 $('title-back').onclick = () => {
