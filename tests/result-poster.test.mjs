@@ -41,3 +41,14 @@ test('chain links are numbered along their path; note names follow MIDI', () => 
   assert.equal(noteName(61), 'C#4');
   assert.equal(noteName(77), 'F5');
 });
+
+test('TRACK 02 brings its own result composition: the heart is completed as far as the run stayed in sync', () => {
+  const se = { ...record, title: 'SYNAPTIC ERROR', no: '02', track: 'synaptic-error' };
+  const draw = o => { const pen = new SvgPen(); resultPoster(pen, 1080, 1350, 1e9, o); return pen.svg(1080, 1350); };
+  const shared = draw(record), own = draw(se);
+  assert.ok(own.includes('SYNAPSE 25/28'), 'SYNC RATE 90.2% → 25 of 28 heart segments');
+  assert.ok(!shared.includes('SYNAPSE'), 'other tracks keep the shared rank figures');
+  assert.ok(own.includes('TR.02 SYNAPTIC ERROR / HARD LV7') && own.includes('ACCURACY 92.0%'), 'the record block is shared');
+  for (const rank of ['S', 'B', 'C', 'F']) assert.ok(draw({ ...se, rank }).includes('SYNAPSE'), rank);
+  assert.ok(draw({ ...se, practice: true }).includes('SYNAPSE 00/28'));
+});

@@ -3,7 +3,7 @@
 import { INK, PAPER, SIGNAL, TAU, clamp, ease, hash, lerp } from './motifs.js';
 import * as T from './lettering.js';
 import * as V from './motion.js';
-import { THEMES } from './theme.js';
+import { THEMES, contrast } from './theme.js';
 
 const PI = Math.PI;
 
@@ -121,6 +121,65 @@ export function synapticArt(p, S, t = 1e9, o = {}) {
 /** Album art per track id (square, drawn with a pen; animated by t). */
 export const ALBUM_ART = { 'lost-signal': albumArt, 'synaptic-error': synapticArt };
 
+/**
+ * TRACK 02 result composition (replaces the shared rank figure): the neural mesh and the
+ * Vectorheart, completed as far as the run stayed in sync — one segment per 1/28 of SYNC RATE.
+ * S: a solid heart in the acid field. A: the overload slab. B: wire heart over halftone.
+ * C: a heart that stops half way. F/practice: the mesh severed, heart segments falling out.
+ */
+function synapticResult(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
+  const h01 = (...x) => Math.abs(hash(...x)), segs = 28;
+  const sync = o.practice ? 0.5 : clamp(o.syncRate ?? 0, 0, 1), drawn = Math.max(rank === 'F' ? 0 : 3, Math.round(segs * sync));
+  const broken = rank === 'F' || rank === 'P';
+  // the overload slab (A) sits behind everything
+  if (rank === 'A') {
+    const sy = H * 0.36, sh = H * 0.12;
+    p.poly([[-W * 0.05, sy + sh * 0.3], [W * 1.05 * k, sy], [W * 1.05 * k, sy + sh], [-W * 0.05, sy + sh * 1.25]], { fill: acc });
+    p.group({ clip: [0, sy - 2, W, sh * 1.4] }, q => q.dots(W * 0.5, sy - 2, W * 0.5, sh * 1.4, { cell: W * 0.02, fill: INK, from: 1, alpha: 0.45 }));
+  }
+  if (rank === 'B') p.dots(0, H * 0.3, W * 0.55, H * 0.3, { cell: W * 0.02, fill: INK, from: 3, alpha: 0.4 });
+  // neural mesh over the upper field: 5 × 5 jittered nodes, edges to the nearest two
+  const nodes = [];
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) nodes.push([W * (0.1 + 0.2 * i + (h01(i, j, 41) - 0.5) * 0.1), H * (0.08 + 0.12 * j + (h01(i, j, 42) - 0.5) * 0.06)]);
+  const lw = Math.max(1, W / 540);
+  nodes.forEach(([x, y], n) => {
+    const near = nodes.map((b, m) => [Math.hypot(b[0] - x, b[1] - y), m]).filter(([, m]) => m !== n).sort((a, b) => a[0] - b[0]).slice(0, 2);
+    for (const [, m] of near) {
+      if (h01(n, m, 7) > k) continue;
+      const [bx, by] = nodes[m];
+      if (broken && h01(n, m, 9) < 0.45) { // severed: only the first third, slipped
+        p.line(x, y, lerp(x, bx, 0.33), lerp(y, by, 0.33) + lw * 3, { stroke: fg, width: lw, alpha: 0.3 });
+        continue;
+      }
+      p.line(x, y, bx, by, { stroke: fg, width: lw, alpha: rank === 'S' ? 0.4 : 0.28 });
+    }
+    const lit = h01(n, 5) < sync, r = lw * 2.5;
+    p.rect(x - r, y - r, r * 2, r * 2, { fill: lit && rank !== 'S' ? acc : fg, alpha: lit ? 1 : 0.55 });
+    if (lit && bg === PAPER) p.rect(x - r, y - r, r * 2, r * 2, { stroke: INK, width: lw }); // acid needs an ink edge on paper
+  });
+  // the Vectorheart
+  const hx = W * 0.6, hy = H * 0.33, hs = W * 0.3, width = Math.max(2, W * (rank === 'S' ? 0.016 : rank === 'B' || rank === 'C' ? 0.006 : 0.011));
+  const shown = settle ? drawn : drawn * k;
+  if (!broken) {
+    const pt = vectorHeart(p, hx, hy, hs, { segs, drawn: shown, width, fill: fg, nodes: rank !== 'C', gap: rank === 'C' ? 0.45 : 0.2 });
+    const [dx, dy] = pt(0), sq = W * 0.034;
+    p.rect(dx - sq / 2, dy - sq / 2, sq, sq, { fill: rank === 'S' ? INK : acc });
+    if (bg === PAPER) p.rect(dx - sq / 2, dy - sq / 2, sq, sq, { stroke: INK, width: lw * 1.5 });
+    if (drawn < segs) { const [ex, ey] = pt(drawn / segs); p.rect(ex - sq * 0.3, ey - sq * 0.3, sq * 0.6, sq * 0.6, { stroke: fg, width: lw }); }
+  } else {
+    const pt = vectorHeart(p, hx, hy, hs, { segs, drawn: 0 });
+    for (let i = 0; i < segs; i++) { // every segment drops by its own amount; the misses fall furthest
+      const fall = (h01(i, 13) * 0.5 + (i % 4 === 1 ? 0.5 : 0)) * H * 0.16 * (settle ? 1 : k), slip = (h01(i, 14) - 0.5) * W * 0.03;
+      const [x0, y0] = pt((i + 0.1) / segs), [x1, y1] = pt((i + 0.9) / segs);
+      p.line(x0 + slip, y0 + fall, x1 + slip, y1 + fall + (h01(i, 15) - 0.5) * W * 0.02, { stroke: i % 4 === 1 ? acc : fg, width, alpha: 0.85 });
+    }
+  }
+  p.micro(`SYNAPSE ${String(o.practice ? 0 : drawn).padStart(2, '0')}/${segs}`, hx + hs * 0.95, hy + hs * 0.95, { size: Math.max(8, H * 0.014), fill: fg, align: 'right', alpha: 0.8 });
+}
+
+/** Result composition per track id; tracks without one use the shared rank figures. */
+const RESULT_ART = { 'synaptic-error': synapticResult };
+
 // ------------------------------------------------------------------ title poster
 export function titlePoster(p, W, H, t = 1e9, o = {}) {
   const beat = 60 / 130, b = t / beat, enter = clamp(t / 1.2, 0, 1);
@@ -170,12 +229,15 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
   const rank = o.practice ? 'P' : o.rank ?? 'F', ACC = o.accent ?? SIGNAL;
   const scheme = { S: [ACC, INK, PAPER], A: [INK, PAPER, ACC], B: [PAPER, INK, ACC], C: [INK, PAPER, PAPER], F: [INK, PAPER, ACC], P: [INK, PAPER, ACC] }[rank] ?? [INK, PAPER, ACC];
   const [bg, fg, acc] = scheme;
+  // accent text must stay legible on its ground (ACID GREEN on paper is 1.2:1): fall back to ink
+  const weak = contrast(acc, bg) < 3, accText = weak ? fg : acc;
   const settle = t > 1e8, k = settle ? 1 : V.expoOut(clamp(t / 0.9, 0, 1));
   const mx = W * 0.06, cw = W - mx * 2, ms = Math.max(8, H * 0.0165);  // margin, column, micro size
   p.rect(0, 0, W, H, { fill: bg });
   for (let i = 1; i < 6; i++) p.rect(W * i / 6, 0, 1, H, { fill: fg, alpha: 0.07 });
-  // composition per rank
-  if (rank === 'S') {
+  // composition per rank (a track can bring its own)
+  if (RESULT_ART[o.track]) RESULT_ART[o.track](p, W, H, t, o, scheme, rank, k, settle);
+  else if (rank === 'S') {
     p.band(W * 0.05, H * 1.02, W * 0.82, W * 0.2 * k, -PI / 2, -PI * 0.02, { fill: PAPER });
     p.disc(W * 0.85, H * 0.2, W * 0.12, { fill: INK });
   } else if (rank === 'A') {
@@ -233,7 +295,7 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
     for (const [name, col, style] of grades) {
       const w = cw * counts[name] / total * reveal;
       if (w >= 0.5) {
-        if (style === 'solid') p.rect(x, y, w, bh, { fill: col });
+        if (style === 'solid') { p.rect(x, y, w, bh, { fill: col }); if (weak && col === acc) p.rect(x, y, w, bh, { stroke: fg, width: 1.5 }); }
         else if (style === 'stencil') { p.rect(x, y, w, bh, { fill: col, alpha: 0.55 }); }
         else p.rect(x + 0.75, y + 0.75, Math.max(0, w - 1.5), bh - 1.5, { stroke: col, width: 1.5 });
       }
@@ -242,7 +304,7 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
     p.rect(mx, y + bh + 2, cw, 1, { fill: fg, alpha: 0.4 });
     y += bh + ms * 1.55;
     const cols = grades.map(([name]) => `${name} ${counts[name]}`);
-    cols.forEach((label, i) => p.micro(label, mx + cw * i / 4, y, { size: ms, fill: i === 3 && counts.MISS ? acc : fg }));
+    cols.forEach((label, i) => p.micro(label, mx + cw * i / 4, y, { size: ms, fill: i === 3 && counts.MISS ? accText : fg }));
     // EARLY | LATE balance
     y += ms * 1.4;
     const early = o.early ?? 0, late = o.late ?? 0, timed = Math.max(1, early + late), mid = mx + cw / 2, half = cw * 0.32;
@@ -250,13 +312,14 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
     p.rect(mid - 0.75, y - ms * 0.45, 1.5, ms * 0.9, { fill: fg });
     p.rect(mid - half * early / timed * reveal, y - ms * 0.25, half * early / timed * reveal, ms * 0.5, { fill: fg });
     p.rect(mid, y - ms * 0.25, half * late / timed * reveal, ms * 0.5, { fill: acc });
+    if (weak && late) p.rect(mid, y - ms * 0.25, half * late / timed * reveal, ms * 0.5, { stroke: fg, width: 1 });
     p.micro(`EARLY ${early}`, mx, y + ms * 0.35, { size: ms, fill: fg });
     p.micro(`LATE ${late}`, mx + cw, y + ms * 0.35, { size: ms, fill: fg, align: 'right' });
     y += ms * 1.9;
     const phases = o.phases ? `${o.phaseBreaks ?? 0}/${o.phases}` : String(o.phaseBreaks ?? 0);
     p.micro(`MAX COMBO ${o.maxCombo ?? 0}`, mx, y, { size: ms, fill: fg });
     p.micro(`PHASE BREAK ${phases}`, mx + cw / 2, y, { size: ms, fill: fg, align: 'center' });
-    p.micro(`HIT ${o.hits ?? 0}`, mx + cw, y, { size: ms, fill: o.hits ? acc : fg, align: 'right' });
+    p.micro(`HIT ${o.hits ?? 0}`, mx + cw, y, { size: ms, fill: o.hits ? accText : fg, align: 'right' });
   }
   // score + meta
   const digits = String(o.score ?? 0).padStart(7, '0'), zeros = Math.min(6, digits.match(/^0*/)[0].length), ds = H * 0.075;

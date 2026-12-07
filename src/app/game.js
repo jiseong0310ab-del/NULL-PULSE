@@ -605,7 +605,7 @@ function complete() {
   }));
   $('next-track').hidden = mode !== 'stage' || !result.cleared || selection >= entries.length - 1;
   const phases = song.difficulties.find(d => d.id === difficulty.id)?.rhythm?.filter(n => n.type === 'phase').length;
-  resultState = { rank: result.rank, score: result.score, title: song.title, no: song.no, difficulty: difficulty.label, level: difficulty.level,
+  resultState = { rank: result.rank, score: result.score, title: song.title, no: song.no, track: song.id, difficulty: difficulty.label, level: difficulty.level,
     newBest: mode === 'stage' && newBest, noHit: mode === 'stage' && result.noHit, practice: mode !== 'stage', progress: result.progress,
     syncRate: result.syncRate, accuracy: result.accuracy, counts: result.counts, early: result.early, late: result.late,
     maxCombo: result.maxCombo, phaseBreaks: result.phaseBreaks, phases: mode === 'stage' ? phases : undefined, hits: result.hits, accent: song.theme?.accent,

@@ -40,6 +40,8 @@ const ranks = [
   ['P', { practice: true, score: 0 }],
 ];
 for (const [rank, extra] of ranks) figure(`RESULT ${rank}`, 320, 400, (p, w, h) => resultPoster(p, w, h, t, { ...base, rank, ...extra }));
+const se = { title: 'SYNAPTIC ERROR', no: '02', track: 'synaptic-error', accent: '#B6FF2E', difficulty: 'EXPERT', level: 11, phases: 9 };
+for (const [rank, extra] of ranks) figure(`TR.02 RESULT ${rank}`, 320, 400, (p, w, h) => resultPoster(p, w, h, t, { ...base, ...se, rank, ...extra }));
 figure('RESULT A · EXPORT 1080×1350 (shown at 1/3)', 360, 450, (p, w, h) => p.group({ scale: 1 / 3 }, q => resultPoster(q, 1080, 1350, t, { ...base, ...ranks[1][1], rank: 'A' })));
 document.body.dataset.ready = 'true';
 </script>
