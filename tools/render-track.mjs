@@ -4,7 +4,7 @@
 //   node tools/render-track.mjs lost-signal [--no-mp3] [--stems]
 //
 // Deterministic: the same score always renders the same samples (all randomness is seeded).
-import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
@@ -21,8 +21,10 @@ const args = new Set(process.argv.slice(2));
 const trackId = process.argv[2] || 'lost-signal';
 // Each later track has its own render module (its own instruments and mix); TRACK 01 stays here
 // unchanged so its committed MP3 keeps its hash.
-const RENDERERS = { 'synaptic-error': './render-synaptic-error.mjs', afterlight: './render-afterlight.mjs' };
-if (RENDERERS[trackId]) { await import(RENDERERS[trackId]); process.exit(0); }
+// Every later track renders with its own tools/render-<id>.mjs (found by name, so adding a track
+// never edits this file); LOST SIGNAL's renderer is the code below.
+const ownRenderer = new URL(`./render-${trackId}.mjs`, import.meta.url);
+if (trackId !== 'lost-signal' && existsSync(ownRenderer)) { await import(ownRenderer.href); process.exit(0); }
 if (trackId !== 'lost-signal') { console.error(`no renderer for ${trackId}`); process.exit(1); }
 
 const LEAD_IN = 0.5;   // seconds of digital silence before bar 1 (sync anchor + codec priming room)

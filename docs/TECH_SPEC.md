@@ -4,7 +4,7 @@
 
 `index.html`은 타이틀 → 곡 선택·난이도·미리 듣기 → 3박 카운트다운 → 플레이 → 결과를 연결한다. 섹션 연습은 그 섹션 3박 전에 재생을 시작하고 해당 섹션에서만 판정한다. `preview.html`은 같은 Conductor, StageRun, Canvas 렌더러, 터치 입력을 사용한다. 프리뷰에는 파형 탐색과 메트로놈, 타이밍 및 디코드 진단을 제공한다.
 
-`src/tracks/registry.js`의 `playable` 항목만 곡 선택에 노출된다. 곡을 추가하려면 앨범 아트와 배포 음원, 메타데이터, 채보를 등록하고 지연 로딩 항목을 추가한다. 트랙 번들은 `tempo`, `audio`(URL, 파일 리드인, 기준 어택), `sample`(시간, 길이), `sections`, `difficulties`(ID, 레벨, 설명, 컴파일된 채보), `clearAt`, `endAt`을 제공한다. `presentation.draw`는 곡별 포스터 구성(MID 레이어)을 그리는 선택 훅이며 장면 상태 `st`와 그릴 섹션 `sec`를 받는다. `scheme`, `transitions`, `furniture`, `ownsText`로 바탕 전환과 섹션 마스크 전환을 선언한다. 채보 좌표와 충돌 판정은 이 훅의 Canvas 변환과 독립적이다. 레이어, 색 문법, 모티프는 [비주얼 시스템](VISUAL_SYSTEM.md)을 따른다. HUD는 캔버스에 그리고 같은 값을 화면 밖 DOM에도 갱신한다. 곡마다 세 채보는 같은 악보와 음원을 공유한다. `sfxRoot(t)`는 판정 효과음의 근음 MIDI를 시각별로 돌려준다(SYNAPTIC ERROR는 49마디 전조에서 61 → 62). 결과 포스터는 `RESULT_ART[trackId]`가 있으면 곡 전용 구성을 그리고, 없으면 공통 랭크 도형을 쓴다. `preview.html?track=<id>&difficulty=<id>`는 레지스트리의 아무 `playable` 곡이나 연다.
+`src/tracks/registry.js`의 `playable` 항목만 곡 선택에 노출된다(13곡 체계는 아래 "13곡 제작 인프라"). 곡을 추가하는 절차는 [TRACK_PRODUCTION_STANDARD](TRACK_PRODUCTION_STANDARD.md)를 따른다. 트랙 번들은 `tempo`, `audio`(URL, 파일 리드인, 기준 어택), `sample`(시간, 길이), `sections`, `difficulties`(ID, 레벨, 설명, 컴파일된 채보), `clearAt`, `endAt`을 제공한다. `presentation.draw`는 곡별 포스터 구성(MID 레이어)을 그리는 선택 훅이며 장면 상태 `st`와 그릴 섹션 `sec`를 받는다. `scheme`, `transitions`, `furniture`, `ownsText`로 바탕 전환과 섹션 마스크 전환을 선언한다. 채보 좌표와 충돌 판정은 이 훅의 Canvas 변환과 독립적이다. 레이어, 색 문법, 모티프는 [비주얼 시스템](VISUAL_SYSTEM.md)을 따른다. HUD는 캔버스에 그리고 같은 값을 화면 밖 DOM에도 갱신한다. 곡마다 세 채보는 같은 악보와 음원을 공유한다. `sfxRoot(t)`는 판정 효과음의 근음 MIDI를 시각별로 돌려준다(SYNAPTIC ERROR는 49마디 전조에서 61 → 62). 결과 포스터는 `RESULT_ART[trackId]`가 있으면 곡 전용 구성을 그리고, 없으면 공통 랭크 도형을 쓴다. `preview.html?track=<id>&difficulty=<id>`는 레지스트리의 아무 `playable` 곡이나 연다.
 
 ## 시간 모델
 
@@ -75,10 +75,21 @@ SYNC RATE = 0.60 × 정확도 + 0.30 × 생존(남은 체력 비율 × 진행률
 
 - **선반** (`src/app/library.js`): 선택의 기준은 scroll-snap 선반 가운데 앨범 하나. 스크롤 중에는 `onFocus`(텍스트·테마), 멈추면(`scrollend` 또는 160 ms) `onCommit`(번들 로드·미리 듣기). 키·탭·INDEX 이동은 목표로 조향하며 지나치는 앨범을 선택하지 않는다. 선택 ±2 밖의 앨범은 캔버스 백킹 스토어를 해제하고, `PosterStage`의 ResizeObserver는 해제된 캔버스를 다시 측정하지 않는다. 번호 줄은 자체 가로 스크롤.
 - **곡 목록** (`library-model.js`): 레지스트리의 `status: 'playable'`만 선반에, 나머지는 IN PRODUCTION(로드 불가). 길이 = 마디 × 4 × 60 / BPM을 테스트로 고정.
-- **미리 듣기** (`src/app/preview.js`): 17마디부터 온마디 창을 반복, 앨범 교차 페이드 0.42 s, 음성은 예약된 시각에 정지·연결 해제. `GameAudio`의 디코드 LRU 2곡을 스테이지와 공유. 사용자 제스처에서 `unlock()` 뒤에만 시작하고, 라이브러리를 떠나거나 숨겨지면 정지.
+- **미리 듣기** (`src/app/preview.js`): 17마디부터 온마디 창을 반복, 앨범 교차 페이드 0.42 s, 음성은 예약된 시각에 정지·연결 해제. `GameAudio`의 디코드 캐시(최근 사용 순, 추정 PCM 메모리 예산 160 MB · 저사양 72 MB · 최대 3곡, 가장 최근 곡은 항상 유지)를 스테이지와 공유. 사용자 제스처에서 `unlock()` 뒤에만 시작하고, 라이브러리를 떠나거나 숨겨지면 정지.
 - **저장 키**: `nullpulse.v4.library` {track, difficulty}(마지막 선택), `nullpulse.v4.visited`(타이틀 강도), `nullpulse.v4.guideRuns`(조작 안내 3회). 설정에 `preview`. 기록 `nullpulse.stage.v3.best.*`에는 스테이지 결과일 때만 `accuracy`·`maxCombo`·`noHit`를 항목별 최고값으로 더한다(없던 항목은 만들지 않음).
 - **뒤로 가기**: 타이틀 밖에서는 `history` 가드 항목 하나(`{np: 'guard'}`)를 유지한다. `popstate` = 열린 대화상자 닫기 → 플레이 중이면 일시정지 → 일시정지·결과면 라이브러리 → 라이브러리면 타이틀. 타이틀로 갈 때 가드를 스스로 되돌린다(`trimming`).
 - **HUD 정확도**: 플레이 중 `ACC`는 판정된 노트 기준 `earned / judged`(첫 판정 전 —). 결과·기록의 정확도는 위 "기록"의 정의 그대로.
+
+## 13곡 제작 인프라 (Phase VI)
+
+- **매니페스트**: 곡마다 `src/tracks/<id>/manifest.js`의 `MANIFEST`(메타데이터만 — 음원·채보·렌더러를 import하지 않음). 필드와 검사는 `src/tracks/manifest-schema.js`(`manifestProblems`): id·번호·제목·막·상태(`concept`·`production`·`playable`)·단계(`P0`–`P4`·`done`)·BPM·마디·박(박자표 변화 시)·길이·레벨 3개·장르·조성·필요 엔진 확장·아트 방식·명세 문서·테마.
+- **레지스트리**: 13개 매니페스트를 앨범 순서로 import. `playable`이면서 스키마를 통과한 곡만 `load()`(동적 `import('./<id>/track.js')`)를 받는다. 스키마가 깨진 `playable`은 `production`으로 강등(경고 출력) — 미완성 곡이 곡 선택에 나올 수 없다.
+- **테마**: 01–03은 `THEMES`, 04–13은 매니페스트 안. `themeOf()`는 ID·테마 객체·레지스트리 항목을 모두 받는다. `validateTheme`은 무채색 강조색(채도 < 0.1)을 위험색 색상 검사에서 제외하고, `distinctThemes()`가 같은 바탕의 두 곡 강조색이 20° 이상 떨어졌는지 본다.
+- **아트 플러그인**: 매니페스트 `art: 'module'`인 곡은 `src/tracks/<id>/art.js`의 `ART = { album, backdrop?, result? }`를 내고, 시작 시 `loadTrackArt()`가 공용 그림 표(`ALBUM_ART`·`LIBRARY_BACKDROP`·`RESULT_ART`)에 설치한다. 실패한 곡은 공용 기본 그림으로 남고 메뉴를 막지 않는다.
+- **제작 게이트**: `tools/track-gate.mjs` — P0 음원·메타, P1 엔진 확장(`src/engine/extensions.js`)·번들, P2 연출·테마·그림, P3 세 채보(레벨·동기·예고·독립성·노트 수), P4 상태·레지스트리·문서·테스트. `playable` 곡이 하나라도 실패하면 종료 코드 1. `npm run tracks:status`, `npm run track:gate -- <id>`, `npm run validate:all`.
+- **라이브러리 모델**: `sortTracks`(앨범·BPM·길이·제목·레벨), `filterTracks`(상태·막·BPM·레벨·바탕·검색어), `byAct`, `rosterLines`(타이틀 포스터의 곡 목록 — 플레이 가능 3곡 이하는 이름, 그 이상과 제작 중 목록은 범위와 곡 수). 화면에는 아직 정렬·필터 UI가 없다(곡 수가 늘면 추가).
+- **렌더러**: `tools/render-track.mjs <id>`는 `tools/render-<id>.mjs`가 있으면 그것을 실행한다.
+- **QA 플래그**: `index.html?autopilot` — 기준 플레이어가 실제 앱의 스테이지·연습을 조작한다. 기록하지 않으며 결과 화면에 그 사실을 표시한다. 플래그가 없으면 모듈을 불러오지 않는다.
 
 ## 튜토리얼과 보정 (src/app/training.js)
 
