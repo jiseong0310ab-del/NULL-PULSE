@@ -4,7 +4,7 @@
 
 `index.html`은 타이틀 → 곡 선택·난이도·미리 듣기 → 3박 카운트다운 → 플레이 → 결과를 연결한다. 섹션 연습은 그 섹션 3박 전에 재생을 시작하고 해당 섹션에서만 판정한다. `preview.html`은 같은 Conductor, StageRun, Canvas 렌더러, 터치 입력을 사용한다. 프리뷰에는 파형 탐색과 메트로놈, 타이밍 및 디코드 진단을 제공한다.
 
-`src/tracks/registry.js`의 `playable` 항목만 곡 선택에 노출된다. 곡을 추가하려면 앨범 아트와 배포 음원, 메타데이터, 채보를 등록하고 지연 로딩 항목을 추가한다. 트랙 번들은 `tempo`, `audio`(URL, 파일 리드인, 기준 어택), `sample`(시간, 길이), `sections`, `difficulties`(ID, 레벨, 설명, 컴파일된 채보), `clearAt`, `endAt`을 제공한다. `presentation.draw`는 곡별 포스터 구성(MID 레이어)을 그리는 선택 훅이며 장면 상태 `st`와 그릴 섹션 `sec`를 받는다. `scheme`, `transitions`, `furniture`, `ownsText`로 바탕 전환과 섹션 마스크 전환을 선언한다. 채보 좌표와 충돌 판정은 이 훅의 Canvas 변환과 독립적이다. 레이어, 색 문법, 모티프는 [비주얼 시스템](VISUAL_SYSTEM.md)을 따른다. HUD는 캔버스에 그리고 같은 값을 화면 밖 DOM에도 갱신한다. LOST SIGNAL의 세 채보는 같은 악보와 음원을 공유한다.
+`src/tracks/registry.js`의 `playable` 항목만 곡 선택에 노출된다. 곡을 추가하려면 앨범 아트와 배포 음원, 메타데이터, 채보를 등록하고 지연 로딩 항목을 추가한다. 트랙 번들은 `tempo`, `audio`(URL, 파일 리드인, 기준 어택), `sample`(시간, 길이), `sections`, `difficulties`(ID, 레벨, 설명, 컴파일된 채보), `clearAt`, `endAt`을 제공한다. `presentation.draw`는 곡별 포스터 구성(MID 레이어)을 그리는 선택 훅이며 장면 상태 `st`와 그릴 섹션 `sec`를 받는다. `scheme`, `transitions`, `furniture`, `ownsText`로 바탕 전환과 섹션 마스크 전환을 선언한다. 채보 좌표와 충돌 판정은 이 훅의 Canvas 변환과 독립적이다. 레이어, 색 문법, 모티프는 [비주얼 시스템](VISUAL_SYSTEM.md)을 따른다. HUD는 캔버스에 그리고 같은 값을 화면 밖 DOM에도 갱신한다. 곡마다 세 채보는 같은 악보와 음원을 공유한다. `sfxRoot(t)`는 판정 효과음의 근음 MIDI를 시각별로 돌려준다(SYNAPTIC ERROR는 49마디 전조에서 61 → 62). 결과 포스터는 `RESULT_ART[trackId]`가 있으면 곡 전용 구성을 그리고, 없으면 공통 랭크 도형을 쓴다. `preview.html?track=<id>&difficulty=<id>`는 레지스트리의 아무 `playable` 곡이나 연다.
 
 ## 시간 모델
 
@@ -58,6 +58,13 @@
 
 LOST SIGNAL 결과: NORMAL 99노트·공격 193/204 유지, HARD 135노트·105/113, EXPERT 170노트·152/171. 음높이 윤곽 일치(3도 이상 음정) 88% / 90% / 84%.
 
+### TRACK 02에서 추가한 규칙
+
+- **곡별 렌더러:** `tools/render-track.mjs <id>`가 `RENDERERS[id]`(SYNAPTIC ERROR → `tools/render-synaptic-error.mjs`)로 분기한다. LOST SIGNAL 렌더러는 그대로라 PCM 해시가 바뀌지 않는다. 공용 출력은 `tools/dsp/output.mjs#writeTrackOutputs`(WAV → MP3 → `audio-meta.js`), D&B 음원은 `tools/dsp/dnb.mjs`.
+- **보이싱 힌트:** 음높이가 없는 드럼 체인 노트는 보이싱 전용 `pitch`(킥 66, 스네어 82)로 높이를 정한다. `midi`가 있으면 `midi`가 우선한다. 곡은 `VOICING = { center, pitchScale, keep }`로 높이 중심·배율·보호할 공격을 정한다.
+- **임팩트 아래 노트 금지:** 임팩트 위험의 반 박 전부터 끝 + 0.1 s까지는 리듬 노트를 고르지 않는다(SYNAPTIC ERROR `rhythm.js`). 보호된 임팩트와 노트가 충돌하지 않게 하는 선택 단계의 규칙이다.
+- **링 방향 전환:** 연속한 드롭 스네어 링은 같은 틈 각도를 쓰지 않는다(테스트).
+
 ## 기록
 
 SYNC RATE = 0.60 × 정확도 + 0.30 × 생존(남은 체력 비율 × 진행률) + 0.10 × 고급 동작(PHASE BREAK 성공 + 그레이즈 0.25). 정확도는 노트별 가중치 PERFECT 1, GREAT 0.8, GOOD 0.5, MISS 0의 평균이다. 점수는 SYNC RATE × 1,000,000. 랭크는 S ≥ 95%·노히트, A ≥ 85%, B ≥ 70%, C 나머지 클리어, F 실패. 콤보는 노트 판정으로만 오르고 MISS 또는 피격에 끊긴다.
@@ -72,4 +79,4 @@ SYNC RATE = 0.60 × 정확도 + 0.30 × 생존(남은 체력 비율 × 진행률
 
 ## 검증
 
-`npm test`로 음원 해시와 디코딩, 작곡 구조, 채보 큐, 고정 스텝 판정과 체크포인트 복구, 기록 분리·v2 보존, 재시작, PULSE SYNC 판정 창·HELD·LINK·PHASE BREAK 방향, 더블탭/플릭/느린 드래그 구분, 튜토리얼 통과 조건, 보정 부호를 검사한다. 리듬 채보는 생성 데이터 최신성, 모든 액션이 악보의 실제 음인지, 7개 필드의 간격·도달성, 윤곽 일치, 7개 필드 전부에서 노히트 전 PERFECT 경로, +70 ms 늦은 플레이어의 MISS 0, 난이도 사다리를 검사한다. `tools/frames.html`은 같은 기준 플레이어로 임의 시각의 실제 프레임을 그린다. `npm run validate`는 세 채보의 큐와 예고 시간, 7개 크기 및 2개 이동 속도에서 무대시 생존 경로를 근사하고 복합 공격의 위치별 탈출 예산을 확인한다. 그리드 탐색은 이동 경로의 근사 검사다. iPhone 실기기의 입력 감각, 잠금 복귀, Bluetooth 지연, 장시간 프레임은 별도로 측정한다.
+`npm test`로 음원 해시와 디코딩, 작곡 구조, 채보 큐, 고정 스텝 판정과 체크포인트 복구, 기록 분리·v2 보존, 재시작, PULSE SYNC 판정 창·HELD·LINK·PHASE BREAK 방향, 더블탭/플릭/느린 드래그 구분, 튜토리얼 통과 조건, 보정 부호를 검사한다. 리듬 채보는 생성 데이터 최신성, 모든 액션이 악보의 실제 음인지, 7개 필드의 간격·도달성, 윤곽 일치, 7개 필드 전부에서 노히트 전 PERFECT 경로, +70 ms 늦은 플레이어의 MISS 0, 난이도 사다리를 검사한다. `tools/frames.html`은 같은 기준 플레이어로 임의 시각의 실제 프레임을 그린다. `npm run validate [-- <trackId>] [NORMAL|HARD|EXPERT]`는 세 채보의 큐와 예고 시간, 11개 크기(가로 폰은 아레나 상한을 적용한 234×300) 및 2개 이동 속도에서 무대시 생존 경로를 근사하고 복합 공격의 위치별 탈출 예산을 확인한다. 두 곡 모두 66개 검사 통과. 그리드 탐색은 이동 경로의 근사 검사다. iPhone 실기기의 입력 감각, 잠금 복귀, Bluetooth 지연, 장시간 프레임은 별도로 측정한다.

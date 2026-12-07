@@ -6,7 +6,7 @@
 | No | 곡 | BPM | 장르 | 팔레트 (TrackVisualTheme) | 상태 |
 |---|---|---|---|---|---|
 | 01 | LOST SIGNAL | 130 | Emotional Electronic / Piano Glitch | B/W + HOT PINK `#FF1E56` | playable |
-| 02 | SYNAPTIC ERROR | 155 | Melodic D&B / Emotional Artcore | B/W + ACID GREEN `#B6FF2E` | Phase III-D에서 제작 |
+| 02 | SYNAPTIC ERROR | 155 | Melodic D&B / Emotional Artcore | B/W + ACID GREEN `#B6FF2E` | playable (Phase III-D) |
 | 03 | AFTERLIGHT | 146 (제안) | Emotional Artcore / Ambient Breaks | WHITE `#F7F8F6` / PALE BLUE `#BCD3E6` / FADED GOLD `#C2A15E` | 기획 — [AFTERLIGHT_CONCEPT](AFTERLIGHT_CONCEPT.md) |
 | 04 | ZERO DIVISION | 180 | Artcore / Glitch Hardcore | B/W + ELECTRIC BLUE `#2F5BFF` | 콘셉트 |
 | 05 | AFTER THE END | 145 | Cinematic Electronic / Emotional Artcore | B/W + VERMILION `#FF4B1F` ⚠ | 콘셉트 |
@@ -35,33 +35,25 @@
 
 ---
 
-## TRACK 02 — SYNAPTIC ERROR (Phase III-D)
+## TRACK 02 — SYNAPTIC ERROR ✅ playable (Phase III-D)
 
-| 항목 | 설계 |
-|---|---|
-| BPM / 길이 | 155 BPM, 68마디 = 105.3 s |
-| 장르 | Melodic Drum & Bass |
-| 조성 | C# minor → 49마디에서 D minor로 전조(+반음, 가속감) |
-| 감성 | 과부하, 가속, 신경망 폭주 |
-| 난이도 | NORMAL Lv5 / HARD Lv8 / EXPERT Lv11 — 각각 독립 리듬·공격 채보 |
-
-**구조**
+155 BPM · C# minor → D minor(49마디) · 68마디 · 105.3 s · NORMAL Lv5 / HARD Lv8 / EXPERT Lv11 · 상세: [SYNAPTIC_ERROR_COMPOSITION.md](SYNAPTIC_ERROR_COMPOSITION.md)
 
 | 섹션 | 마디 | 내용 |
 |---|---|---|
-| INTRO | 1–8 | 필터 닫힌 브레이크 + S를 16분으로 압축한 피아노 리프 |
-| BUILD | 9–16 | 리스(reese) 베이스 진입, 스네어 롤 → 공백 |
-| DROP A | 17–32 | 2-step D&B(킥 1·3&, 스네어 2·4), 멜로딕 리드 |
-| SWITCH | 33–40 | 하프타임 전환(같은 BPM, 드럼만 반속) — 무거운 패턴 |
-| BREAK | 41–48 | 피아노 + 패드, S 확대(augmentation) |
-| DROP B | 49–64 | 전조, 카운터 멜로디 추가, 최고 밀도 |
-| OUTRO | 65–68 | 신호 과열 후 정지(테이프 스톱) |
+| INTRO | 1–8 | 피아노 S 제시 → 16분 압축, 필터 닫힌 브레이크 |
+| BUILD | 9–16 | 리스 진입, 아르페지오, 스네어 롤 → 정지 |
+| DROP A | 17–32 | 2-step D&B, 슈퍼소가 훅을 겹침 |
+| SWITCH | 33–40 | 하프타임, 리스 3+3+2 워블 |
+| BREAK | 41–48 | 피아노 + 패드, S 확대, A7 피벗 |
+| DROP B | 49–64 | D minor, 훅 +1반음 + 카운터 멜로디 |
+| OUTRO | 65–68 | 테이프 스톱 → D 한 음 |
 
-**공격 매핑:** 스네어 → **수축 링**(틈이 다음 안전 방향을 가리킴), 하이햇 16분 → **연속 레이저(체인)**: 짧은 선분이 노드 사이를 차례로 점화, 킥 → **교차 공격**: 화면 양 끝에서 동시에 들어오는 두 축 레이저, SWITCH → 느리고 큰 블록.
+**실제 매핑:** 피아노 → NODE, 킥 → PHASE BREAK(5/7/9개)·교차 빔, 스네어 → 틈이 회전하는 수축 링(방향 전환), 아르페지오 → CHAIN, 브레이크비트 → SWITCH의 킥–스네어–킥 BREAK CHAIN(HARD·EXPERT). 공격 채보 268/243/304, 리듬 노트 127/191/246.
 
-**공간:** 신경망 메시. 노드(점)와 엣지(선)가 브레이크비트를 따라 점화되고, 링은 노드로 수축한다. 드롭 B에서 메시가 촘촘해진다.
+**공간:** NEURAL OVERLOAD — 신경망 메시와 벡터 하트, 섹션마다 다른 장면(SWITCH는 종이 반전). 결과 포스터의 하트는 SYNC RATE만큼 완성된다.
 
-**필요 엔진 확장:** 체인 레이저(선분형 `laser`에 `length` 필드), 링 중심 노드 좌표 공유, 대시 경로를 포함한 도달 가능성 검사(HARD부터 일부 패턴은 대시 전제).
+**구현한 엔진 확장:** 곡별 렌더러 분기(`tools/render-track.mjs`), D&B 음원(`tools/dsp/dnb.mjs`), 보이싱 전용 `pitch`(드럼 체인), 임팩트 아래 노트 금지, 곡별 결과 포스터 구성(`RESULT_ART`), 프리뷰 곡 선택. 기획 단계에서 적었던 선분형 체인 레이저와 대시 전제 도달성 검사는 만들지 않았다 — 기존 레이저 런과 기준 플레이어 경로 검증으로 충분했다.
 
 ---
 

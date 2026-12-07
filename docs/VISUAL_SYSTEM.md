@@ -163,6 +163,25 @@ III은 재디자인이 아니라 정밀화다. II의 3색·위험 패턴·NP GRI
 
 `validateTheme`: 액센트 글자 대비 ≥ 4.5, 바탕 대비 ≥ 12, 위험면과 액센트의 색상 차 ≥ 40°(LOST SIGNAL은 액센트가 곧 핫핑크인 브랜드 곡이라 예외), 위험면과 두 바탕의 대비 ≥ 3. `playable` 곡은 이 검사를 통과해야 한다(`tests/theme.test.mjs`). 곡 선택에 들어가면 메뉴의 `--accent`가 곡의 액센트로 바뀌고, 타이틀과 로고의 `//`는 브랜드 핫핑크로 남는다. `tools/frames.html?theme=<id>`로 다른 곡의 테마를 입혀 공유 렌더러를 검수할 수 있다.
 
+## 9-2. TRACK 02 — NEURAL OVERLOAD (`src/tracks/synaptic-error/presentation.js`)
+
+액센트 ACID GREEN `#B6FF2E`(잉크 대비 16.4:1, 종이 대비 1.21:1 — 종이 위에는 액센트 글자를 쓰지 않는다). 위험면은 공통 핫핑크.
+
+| 섹션 | 스킴 | 장면 | 전환 |
+|---|---|---|---|
+| INTRO | dark | 성긴 메시(흔들린 5×N 격자, 3-최근접 엣지, 크기별 캐시), 피아노 음마다 노드 점등 | — |
+| BUILD | dark | 아르페지오 펄스가 엣지를 타고 이동, 벡터 하트가 분절 단위로 조립, 드롭 직전 정지 | diagonal 1박 |
+| DROP A | dark | 킥 파동(ANCHORS 기준)이 메시를 밀어냄, 맥박 하트(α .72, 3 px), 여백의 액센트 과부하 미터 | blinds ½박 |
+| SWITCH | **paper** | 두꺼운 잉크 메시, 하프타임 킥에 떨어지는 슬래브, 하프톤, 붕괴하는 링 | type 1박 `HALF` |
+| BREAK | dark | 잔상 점, 숨 쉬는 하트, 와이어 음이름 | iris 1.5박 |
+| DROP B | dark | 회전한 두 번째 메시 레이어 + 액센트 카운터 하트 | blinds ½박 |
+| OUTRO | dark | 테이프 스톱에 맞춰 모션이 느려지고 멈춤 → D단조 S의 네 노드 | — |
+
+- 채보 텍스트는 장면이 직접 쓴다(`ownsText`). 미세 가구 강도는 섹션별(INTRO 1 → DROP B 0.4).
+- 반전 플래시는 57.0 한 번(`invertAt`). 그 밖의 번쩍임은 없다.
+- 장면의 모든 알파는 `calm`(동작 줄이기)을 곱하고, 액센트 디테일은 `rich`일 때만, 킥 파동 진폭은 `motion`이 꺼지면 절반이다.
+- 앨범 아트 `synapticArt`, 결과 포스터 구성 `synapticResult`(SYNC RATE만큼 완성되는 하트) — `src/render/posters.js`. 결과 포스터는 곡별 구성을 `RESULT_ART[id]`로 받고, 없으면 공통 랭크 도형을 쓴다. 액센트와 바탕의 대비가 3:1 미만이면 액센트 글자는 잉크로 바뀌고 액센트 막대에는 잉크 외곽선이 붙는다.
+
 ## 10. 새 곡에 적용하기
 
 트랙의 `presentation`이 다음을 제공한다.
