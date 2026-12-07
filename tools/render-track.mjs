@@ -21,7 +21,7 @@ const args = new Set(process.argv.slice(2));
 const trackId = process.argv[2] || 'lost-signal';
 // Each later track has its own render module (its own instruments and mix); TRACK 01 stays here
 // unchanged so its committed MP3 keeps its hash.
-const RENDERERS = { 'synaptic-error': './render-synaptic-error.mjs' };
+const RENDERERS = { 'synaptic-error': './render-synaptic-error.mjs', afterlight: './render-afterlight.mjs' };
 if (RENDERERS[trackId]) { await import(RENDERERS[trackId]); process.exit(0); }
 if (trackId !== 'lost-signal') { console.error(`no renderer for ${trackId}`); process.exit(1); }
 

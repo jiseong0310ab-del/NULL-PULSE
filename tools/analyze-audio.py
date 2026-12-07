@@ -16,6 +16,7 @@ from scipy import signal
 TRACKS = {
     'lost-signal': (130, [('INTRO', 1, 8), ('BUILD', 9, 16), ('DROP', 17, 28), ('BREAKDOWN', 29, 36), ('FINAL DROP', 37, 44), ('OUTRO', 45, 48)]),
     'synaptic-error': (155, [('INTRO', 1, 8), ('BUILD', 9, 16), ('DROP A', 17, 32), ('SWITCH', 33, 40), ('BREAK', 41, 48), ('DROP B', 49, 64), ('OUTRO', 65, 68)]),
+    'afterlight': (146, [('DAWN', 1, 8), ('GLOW', 9, 16), ('LIGHT A', 17, 32), ('AFTERIMAGE', 33, 40), ('ASCENT', 41, 48), ('LIGHT B', 49, 60), ('FADE', 61, 64)]),
 }
 BPM, SECTIONS = TRACKS['lost-signal']; SPS = 60 / BPM / 4; LEAD_IN = 0.5
 

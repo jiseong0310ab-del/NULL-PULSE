@@ -112,3 +112,61 @@ test('SYNAPTIC ERROR render dynamics: piano intro, BREAK and tape stop sit under
   let peak = 0; for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
   assert.ok(peak <= 10 ** (-1 / 20) + 1e-6, 'master ceiling −1 dBFS');
 });
+
+// ---------------------------------------------------------------- TRACK 03 — AFTERLIGHT
+import { AUDIO_META as AL_META } from '../src/tracks/afterlight/audio-meta.js';
+import * as AL_SCORE from '../src/tracks/afterlight/score.js';
+
+const alMp3 = new URL(`../${AL_META.file}`, import.meta.url);
+test('AFTERLIGHT: asset exists, matches its metadata, stays small', () => {
+  assert.ok(existsSync(alMp3), 'mp3 missing — run npm run render:afterlight');
+  const buf = readFileSync(alMp3);
+  assert.equal(buf.length, AL_META.mp3Bytes);
+  assert.equal(createHash('sha256').update(buf).digest('hex').slice(0, 16), AL_META.mp3Sha256_16);
+  assert.ok(buf.length < 3.5e6);
+  assert.equal(AL_META.renderedWith, 'tools/render-afterlight.mjs');
+});
+
+test('AFTERLIGHT: 64 bars @146 = song length; lead-in anchors bar 1; sections from the score', () => {
+  assert.ok(Math.abs(AL_META.songSec - 64 * 4 * 60 / 146) < 1e-5);
+  assert.ok(AL_META.syncOnsetSec >= AL_META.leadInSec && AL_META.syncOnsetSec < AL_META.leadInSec + 0.015);
+  assert.deepEqual(AL_META.sections.map(s => [s.id, s.fromBar, s.toBar]), AL_SCORE.SECTIONS.map(s => [s.id, s.from, s.to]));
+  const lightA = AL_META.sections.find(s => s.id === 'light-a');
+  const lightB = AL_META.sections.find(s => s.id === 'light-b');
+  assert.ok(Math.abs(lightA.start - 16 * 16 * AL_SCORE.SEC_PER_STEP) < 1e-9);
+  assert.ok(Math.abs(lightB.start - 48 * 16 * AL_SCORE.SEC_PER_STEP) < 1e-9);
+});
+
+test('AFTERLIGHT decoded MP3: onset recovers bar 1; no clipping', { skip: !hasFfmpeg && 'ffmpeg not installed' }, () => {
+  const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', alMp3.pathname, '-f', 'f32le', '-ac', '2', '-ar', '44100', '-'], { maxBuffer: 64 << 20 });
+  const f = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4), n = f.length / 2;
+  const L = new Float32Array(n), R = new Float32Array(n);
+  let peak = 0;
+  for (let i = 0; i < n; i++) { L[i] = f[2 * i]; R[i] = f[2 * i + 1]; peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); }
+  const on = detectOnset([L, R], 44100);
+  assert.ok(Math.abs(on - AL_META.syncOnsetSec) < 0.002, `decoder offset ${(on - AL_META.syncOnsetSec) * 1000} ms`);
+  assert.ok(peak < 1, `decoded peak ${peak}`);
+  assert.ok(Math.abs(n / 44100 - AL_META.fileSec) < 0.06);
+});
+
+const alWav = new URL('../build/afterlight.wav', import.meta.url);
+test('AFTERLIGHT render dynamics: DAWN/AFTERIMAGE/FADE breathe beneath LIGHT A & LIGHT B; bar 48.12 breath is silent', { skip: !existsSync(alWav) && 'build/afterlight.wav not rendered' }, () => {
+  const b = readFileSync(alWav), data = new Float32Array(b.buffer, b.byteOffset + 44, (b.length - 44) / 4);
+  const sps = AL_SCORE.SEC_PER_STEP;
+  const rmsSpan = (pos0, pos1) => {
+    const s0 = Math.round((0.5 + pos0 * sps) * 44100), s1 = Math.round((0.5 + pos1 * sps) * 44100);
+    let acc = 0; for (let i = s0 * 2; i < s1 * 2; i++) acc += data[i] ** 2;
+    return 10 * Math.log10(acc / Math.max(1, (s1 - s0) * 2) + 1e-12);
+  };
+  const rmsDb = (bar0, bar1) => rmsSpan((bar0 - 1) * 16, bar1 * 16);
+  const dawn = rmsDb(1, 8), lightA = rmsDb(17, 32), afterimage = rmsDb(33, 40), lightB = rmsDb(49, 60), fade = rmsDb(61, 64);
+  const breath = rmsSpan(47 * 16 + 12.2, 47 * 16 + 15.8);
+  assert.ok(lightA - dawn > 4.0, `dawn ${dawn.toFixed(1)} vs light A ${lightA.toFixed(1)}`);
+  assert.ok(lightB - afterimage > 2.5, `afterimage ${afterimage.toFixed(1)} vs light B ${lightB.toFixed(1)}`);
+  assert.ok(lightB >= lightA - 0.5, `light B ${lightB.toFixed(1)} >= light A ${lightA.toFixed(1)}`);
+  assert.ok(lightB - fade > 4.0, `fade ${fade.toFixed(1)} vs light B ${lightB.toFixed(1)}`);
+  assert.ok(breath < -60, `bar 48 beat 4 silence ${breath.toFixed(1)} dB`);
+  let peak = 0; for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+  assert.ok(peak <= 10 ** (-1.9 / 20) + 1e-6, 'master ceiling −2 dBFS');
+});
+

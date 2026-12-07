@@ -14,6 +14,7 @@
 import { INK, PAPER, SIGNAL, TAU, clamp, hash, lerp } from './motifs.js';
 import * as V from './motion.js';
 import { THEMES } from './theme.js';
+import { afterlightPlate } from './afterlight-plates.js';
 
 const PI = Math.PI;
 // motifs.hash can come out negative (signed xor); fold it into [0, 1)
@@ -174,5 +175,62 @@ export function synapticBackdrop(p, W, H, t, o = {}) {
   brokenNumeral(p, '02', -size * 0.42, H - size * 1.08, size, size * 0.05, { fill: PAPER, mode: 'stencil', gap: 4, aspect: 0.66, alpha: 0.06 * k });
 }
 
+// ------------------------------------------------------------------ TRACK 03 — AFTERLIGHT
+export function afterlightBackdrop(p, W, H, t, o = {}) {
+  const TH = THEMES.afterlight, BG = TH.paper, FG = TH.ink, GOLD = TH.accent, SKY = TH.second;
+  const beat = o.beat ?? 0, live = o.live ?? 0, bass = o.bass ?? 0;
+  const k = V.expoOut(clamp((o.enter ?? 1e9) / 1.0, 0, 1));
+  p.rect(0, 0, W, H, { fill: BG });
+
+  // Soft cropped overexposed summer sky plate framing the upper-right gallery space
+  const skyW = W * 0.68, skyH = H * 0.44;
+  p.photo(afterlightPlate('sky'), W - skyW, 0, skyW, skyH, { crop: [0.05, 0.04, 0.9, 0.88], alpha: 0.34 * k, fallback: SKY });
+  // Lower-left quiet horizon mist plate
+  p.photo(afterlightPlate('horizon'), 0, H * 0.56, W * 0.62, H * 0.36, { crop: [0.04, 0.2, 0.9, 0.72], alpha: 0.26 * k, fallback: SKY });
+
+  // Faint Swiss grid hairlines
+  const cols = 8, segs = [];
+  for (let i = 1; i < cols; i++) segs.push([W * i / cols, 0, W * i / cols, H]);
+  strokeLines(p, segs, { stroke: FG, width: 1, alpha: 0.045 * k });
+
+  // Long horizon rising gently with the preview bar (never a sudden jump)
+  const bar = Math.floor(beat / 4), phase = beat - Math.floor(beat);
+  const hy = H * (0.58 - 0.025 * Math.sin(beat * 0.16) * live);
+  p.line(0, hy, W, hy, { stroke: FG, width: 1, alpha: 0.24 * k });
+
+  // Pale-blue afterimage bands stacked beneath the horizon, breathing gently in brightness on beat
+  const bandCount = 7, activeBand = Math.floor(beat) % bandCount;
+  for (let i = 0; i < bandCount; i++) {
+    const y = hy + 10 + i * 16;
+    const w = W * (0.42 + 0.48 * h01(i, 71)) * k;
+    const x = i % 2 ? W - w : 0;
+    const glow = i === activeBand ? (1 - phase) * 0.22 * live : 0;
+    p.rect(x, y, w, 6, { fill: SKY, alpha: (0.28 + glow) * k });
+  }
+
+  // Translucent Vectorheart orbital glass arcs & calm gold sun bands above horizon
+  const cx = W * 0.52, R = Math.min(W, H) * 0.34;
+  p.arc(cx, hy, R * (1 + bass * 0.04) * k, -PI * 0.94, -PI * 0.06, { stroke: GOLD, width: 1.8, alpha: 0.38 * k });
+  p.arc(cx + W * 0.04, hy - 8, R * 1.18 * k, -PI * 0.85, -PI * 0.15, { stroke: FG, width: 1, alpha: 0.14 * k });
+  // Four subtle vertical gold motif rules marking B♭ D F E♭
+  const heights = [0.06, 0.09, 0.12, 0.1];
+  heights.forEach((hf, idx) => {
+    const mx = W * (0.14 + idx * 0.24), mh = H * hf * (1 + bass * 0.12) * k;
+    p.rect(mx - 1.5, hy - mh, 3, mh, { fill: GOLD, alpha: (idx === Math.floor(beat) % 4 ? 0.55 : 0.28) * k });
+  });
+
+  // Preview coordinate readout in crisp Ink
+  const where = live > 0.5 ? `AFTERIMAGE // BAR ${String(bar + 1).padStart(2, '0')}.${(Math.floor(beat) % 4) + 1}` : 'AFTERLIGHT // B♭ MAJOR';
+  p.micro(where, W * 0.94, hy - 8, { size: 8.5, fill: FG, align: 'right', alpha: 0.45 * k });
+
+  // Oversized wire "03" softly bleeding off the right margin
+  const size = Math.min(W, H) * 0.6;
+  brokenNumeral(p, '03', W - size * 0.88, H * 0.08, size, size * 0.035, { fill: FG, mode: 'wire', width: 1, alpha: 0.075 * k });
+}
+
 /** Backdrop painter per track id (AFTERLIGHT and later tracks add theirs when they ship). */
-export const LIBRARY_BACKDROP = { 'lost-signal': lostSignalBackdrop, 'synaptic-error': synapticBackdrop };
+export const LIBRARY_BACKDROP = {
+  'lost-signal': lostSignalBackdrop,
+  'synaptic-error': synapticBackdrop,
+  afterlight: afterlightBackdrop,
+};

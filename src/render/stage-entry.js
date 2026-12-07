@@ -84,18 +84,48 @@ function snap(ctx, W, H, k, art, o) {
   for (const [x, y, q] of nodes) if (q > 0.3) { ctx.globalAlpha = fade * Math.min(1, q * 1.4); ctx.fillRect(x - 2.5, y - 2.5, 5, 5); }
 }
 
-function drift(ctx, W, H, k, art) {
-  const { S, x0, y0 } = frame(W, H, art), e = V.smooth(k);
-  ctx.globalAlpha = 1 - e; ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
-  ctx.drawImage(art, x0, y0 - e * S * 0.15, S, S);
+function drift(ctx, W, H, k, art, o) {
+  const { S, x0, y0 } = frame(W, H, art), px = art.width, n = 9, bandH = S / n, srcH = px / n;
+  const bg = o.ground === 'paper' ? '#F7F8F6' : INK;
+  const fg = o.ground === 'paper' ? '#101418' : PAPER;
+  const sky = o.second ?? '#BCD3E6';
+  const e = V.smooth(k);
+  // Smooth daylight paper ground veil fading out (never dark flash on paper tracks)
+  ctx.globalAlpha = 1 - V.smooth(clamp((k - 0.5) / 0.5, 0, 1));
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // 9 horizontal light strips lift and dissolve into pale-blue afterimages
+  for (let r = 0; r < n; r++) {
+    const delay = (n - 1 - r) / n * 0.36;
+    const q = V.expoOut(clamp((k - 0.14 - delay) / 0.52, 0, 1));
+    if (q >= 0.99) continue;
+    const rise = q * S * (0.16 + (r % 3) * 0.05);
+    const slip = q * S * 0.065 * (r % 2 ? 1 : -1);
+    const y = y0 + r * bandH - rise;
+    // Pale-blue afterimage strip trailing behind
+    if (q > 0.04) {
+      ctx.globalAlpha = (1 - q) * 0.38;
+      ctx.fillStyle = sky;
+      ctx.fillRect(x0 - slip * 0.8, y + rise * 0.35, S, bandH * 0.72);
+    }
+    ctx.globalAlpha = 1 - q;
+    ctx.drawImage(art, 0, r * srcH, px, srcH, x0 + slip, y, S, bandH);
+  }
+  // Thin rising horizon rule & gold ticks settling into DAWN
+  const hy = lerpY(y0 + S * 0.605, H * 0.78, e);
+  const fade = 1 - clamp((k - 0.72) / 0.28, 0, 1);
+  ctx.globalAlpha = 0.55 * fade; ctx.strokeStyle = fg; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(W, hy); ctx.stroke();
+  ctx.globalAlpha = 0.75 * fade; ctx.fillStyle = o.accent;
+  ctx.fillRect(x0, hy - 1.5, S * (1 - e * 0.4), 3);
 }
 
+const lerpY = (a, b, u) => a + (b - a) * u;
 const STYLES = { fall, snap, drift };
 
 /** Paint the entry at progress k (0…1) over the arena (ctx already in css px). */
-export function drawEntry(ctx, W, H, k, art, { style = 'fall', accent = PAPER } = {}) {
+export function drawEntry(ctx, W, H, k, art, { style = 'fall', accent = PAPER, ground = 'dark', second = '#BCD3E6' } = {}) {
   if (k >= 1) return;
   ctx.save();
-  (STYLES[style] ?? drift)(ctx, W, H, clamp(k, 0, 1), art, { accent });
+  (STYLES[style] ?? drift)(ctx, W, H, clamp(k, 0, 1), art, { accent, ground, second });
   ctx.restore();
 }

@@ -103,17 +103,19 @@ export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, m
       continue;
     }
     if (n.phrase !== lastPhrase) { if (lastPhrase != null) dir = -dir; lastPhrase = n.phrase; }
-    const gapBeats = Math.max(0.25, (n.at - Math.max(free, out.at(-1)?.at ?? -Infinity)) / beatSec);
+    const prevOut = out.at(-1);
+    const prevEnd = prevOut ? (prevOut.endAt ?? prevOut.at) : -Infinity;
+    const gapBeats = Math.max(0.25, (n.at - Math.max(free, prevEnd)) / beatSec);
     // `pitch` is a voicing-only height for notes without a pitch of their own (drum chains)
     const c0 = n.center ?? center, yT = clamp(0.5 - ((n.midi ?? n.pitch ?? c0) - c0) * pitchScale, bounds.y[0], bounds.y[1]);
-    let step = clamp(gapBeats * 0.1, 0.07, 0.22);
+    let step = n.echo ? clamp(gapBeats * 0.08, 0.06, 0.16) : clamp(gapBeats * 0.1, 0.07, 0.22);
     if (cursor.x + dir * step < bounds.x[0] || cursor.x + dir * step > bounds.x[1]) dir = -dir;
     const xT = clamp(cursor.x + dir * step, bounds.x[0], bounds.x[1]);
     const candidates = [];
     for (const ox of [0, 0.06, -0.06, 0.12, -0.12, 0.2, -0.2]) for (const oy of [0, 0.05, -0.05, 0.1, -0.1, 0.16, -0.16]) {
       candidates.push({ x: clamp(xT + ox * dir, bounds.x[0], bounds.x[1]), y: clamp(yT + oy, bounds.y[0], bounds.y[1]), ox, oy });
     }
-    const t0 = Math.max(free, (out.at(-1)?.at ?? -1) + 0.02), next = sorted[sorted.indexOf(n) + 1];
+    const t0 = Math.max(free, (prevOut ? prevEnd : -1) + 0.02), next = sorted[sorted.indexOf(n) + 1];
     // Reach-limited ring around the cursor, so a leap the field cannot afford still has options.
     const reachPx = travelSpeed * Math.max(0.05, n.at - t0 - reactionSec) + (reactionSec ? 0 : NODE_RADIUS);
     const tight = reachRects.reduce((r, q) => Math.max(q.w, q.h) > Math.max(r.w, r.h) ? q : r);
@@ -126,10 +128,13 @@ export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, m
         candidates.push({ x, y, ox: (x - xT) * dir, oy: y - yT });
       }
     }
-    const t1 = Math.min(n.at + 0.12, next ? next.at - 0.05 : n.at + 0.12);
+    const t1 = n.type === 'hold' && n.endAt != null
+      ? n.endAt
+      : Math.min(n.at + 0.12, next ? next.at - 0.05 : n.at + 0.12);
     // The vertical move should follow the melodic interval (higher note → up the field).
+    const family = type => (type === 'hold' ? 'node' : type);
     const prevNote = [...out].reverse().find(m => m.type !== 'phase');
-    const interval = prevNote?.midi != null && n.midi != null && prevNote.type === n.type ? n.midi - prevNote.midi : 0;
+    const interval = prevNote?.midi != null && n.midi != null && family(prevNote.type) === family(n.type) ? n.midi - prevNote.midi : 0;
     const want = Math.abs(interval) >= 2 ? -Math.sign(interval) : 0;
     let best = null;
     for (const c of candidates) {
@@ -139,7 +144,8 @@ export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, m
         const [ax, ay] = toPx(rect, cursor.x, cursor.y), [bx, by] = toPx(rect, c.x, c.y);
         const d = Math.hypot(bx - ax, by - ay), reach = reachPx;
         if (reactionSec && next?.type === 'phase') {
-          const prep = (next.at - n.at - reactionSec) * travelSpeed;
+          const fromT = n.type === 'hold' && n.endAt != null ? n.endAt : n.at;
+          const prep = (next.at - fromT - reactionSec) * travelSpeed;
           const remaining = Math.hypot((next.x-c.x)*rect.w, (next.y-c.y)*rect.h);
           cost += 10 * Math.max(0, remaining-prep);
         }
@@ -156,7 +162,7 @@ export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, m
     const note = { ...n, x: +best.x.toFixed(4), y: +best.y.toFixed(4) };
     out.push(note);
     cursor = { x: note.x, y: note.y };
-    free = n.at;
+    free = n.type === 'hold' && n.endAt != null ? n.endAt : n.at;
   }
 
   // Chain links point at each other.
@@ -173,8 +179,11 @@ export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, m
   cursor = { x: 0.5, y: 0.5 }; free = -1;
   for (let i = 0; i < out.length; i++) {
     const n = out[i], next = out[i + 1];
-    const t0 = Math.max(free, (out[i - 1]?.at ?? -1) + 0.02);
-    const t1 = n.type === 'phase' ? n.at : Math.min(n.at + 0.12, next ? next.at - 0.05 : n.at + 0.12);
+    const prevEnd = out[i - 1] ? (out[i - 1].endAt ?? out[i - 1].at) : -1;
+    const t0 = Math.max(free, prevEnd + 0.02);
+    const t1 = n.type === 'phase' ? n.at
+      : n.type === 'hold' && n.endAt != null ? n.endAt
+      : Math.min(n.at + 0.12, next ? next.at - 0.05 : n.at + 0.12);
     for (const rect of rects) {
       const probe = { rects: [rect] };
       sampleRoute(probe, cursor, n, t0, t1, (e, d) => {
@@ -186,11 +195,11 @@ export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, m
       cursor = landing(n, cursor).at;
       free = Math.max(n.at, beam?.tEnd ?? n.at);
       // The pilot holds where the dash lands until the beam is gone.
-      const land = { ...cursor, type: 'hold', at: -Infinity };
+      const land = { ...cursor, type: 'wait', at: -Infinity };
       sampleRoute({ rects }, cursor, land, n.at + dashDuration(tempo, n.at), free, (e, d) => {
         if (d < CORE + 3 && !protectedIds.has(e.id) && !keep(e)) blockers.add(e.id);
       });
-    } else { cursor = { x: n.x, y: n.y }; free = n.at; }
+    } else { cursor = { x: n.x, y: n.y }; free = n.type === 'hold' && n.endAt != null ? n.endAt : n.at; }
   }
   const { kept, rested } = restBlockers(chart, blockers, protectedIds);
   return { notes: out, chart: kept, rested };
@@ -246,7 +255,9 @@ export function clearAroundPhases(notes, chart, tempo, { before = 1.5, after = 1
   const phases = notes.filter(n => n.type === 'phase');
   return notes.filter(n => n.type === 'phase' || !phases.some(p => {
     const beam = chart.find(e => e.id === p.attackId);
+    const start = tempo.beatToSec(p.beat - before);
     const end = Math.max(tempo.beatToSec(p.beat + after), (beam?.tEnd ?? p.at) + 0.1);
-    return n.at > tempo.beatToSec(p.beat - before) && n.at < end;
+    const nEnd = n.endAt ?? n.at;
+    return nEnd > start && n.at < end;
   }));
 }

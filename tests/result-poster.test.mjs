@@ -63,3 +63,26 @@ test('TRACK 01 result: the signal stays connected as far as the run stayed in sy
   assert.ok(!/SIGNAL (\d\d\/18|RESTORED)/.test(draw({ ...ls, practice: true })), 'a practice run is not a reading of the signal');
   assert.ok(draw(ls).includes('TR.01 LOST SIGNAL / HARD LV7'), 'the record block is shared');
 });
+
+test('TRACK 03 AFTERLIGHT: daylight album art and memory-restoration result poster (no gold text on paper)', async () => {
+  const { afterlightArt } = await import('../src/render/posters.js');
+  const artPen = new SvgPen();
+  afterlightArt(artPen, 640);
+  const artSvg = artPen.svg(640, 640, 'AFTERLIGHT');
+  assert.ok(artSvg.includes('#F7F8F6') && artSvg.includes('#C2A15E') && artSvg.includes('#BCD3E6') && artSvg.includes('#101418'));
+  assert.ok(artSvg.includes('TR.03  146 BPM') && artSvg.includes('Bb4') && artSvg.includes('Eb5'));
+  // Every <text> element on paper must use Ink #101418, never Faded Gold #C2A15E
+  assert.ok(!/<text[^>]*fill="#C2A15E"/i.test(artSvg), 'no gold text on paper in album art');
+
+  const al = { ...record, title: 'AFTERLIGHT', no: '03', track: 'afterlight', accent: '#C2A15E', level: 8 };
+  const draw = o => { const pen = new SvgPen(); resultPoster(pen, 1080, 1350, 1e9, o); return pen.svg(1080, 1350); };
+  const svgA = draw(al);
+  assert.ok(svgA.includes('MEMORY 16/18'), 'SYNC RATE 90.2% → 16/18 memory units');
+  assert.ok(svgA.includes('#F7F8F6'), 'rank A uses AFTERLIGHT daylight paper');
+  assert.ok(!/<text[^>]*fill="#C2A15E"/i.test(svgA), 'no gold text on daylight paper in result poster');
+  assert.ok(draw({ ...al, rank: 'S', syncRate: 0.99 }).includes('MEMORY RESTORED 18/18'));
+  assert.ok(!draw({ ...al, rank: 'A', syncRate: 0.999 }).includes('RESTORED'), 'below S stays unfinished');
+  assert.ok(draw({ ...al, rank: 'F', syncRate: 0.05 }).includes('MEMORY 02/18'));
+  assert.ok(!/MEMORY (\d\d\/18|RESTORED)/.test(draw({ ...al, practice: true })), 'practice does not report memory score');
+  assert.ok(svgA.includes('TR.03 AFTERLIGHT / HARD LV8'));
+});

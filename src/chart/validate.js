@@ -7,9 +7,9 @@ const posOf = e => (e.at[0] - 1) * 16 + e.at[1];
 /** Every cue must coincide with the musical event it claims to follow (exact 16th/32nd grid). */
 export function checkSync(compiled, score) {
   const errors = [];
-  const has = (arr, pos, pred = () => true) => arr.some(h => Math.abs(h.pos - pos) < 1e-6 && pred(h));
+  const has = (arr, pos, pred = () => true) => Array.isArray(arr) && arr.some(h => Math.abs(h.pos - pos) < 1e-6 && pred(h));
   for (const e of compiled) {
-    const p = posOf(e), D = score.drums;
+    const p = e.echoOriginPos ?? posOf(e), D = score.drums;
     let ok = true;
     switch (e.cue) {
       case 'kick': ok = has(D.kick, p); break;
@@ -18,6 +18,7 @@ export function checkSync(compiled, score) {
       case 'tom': ok = has(D.tom, p); break;
       case 'arp': ok = has(score.arp, p); break;
       case 'piano': ok = has(score.melody, p); break;
+      case 'bell': ok = has(score.bell, p); break;
       case 'bass': ok = has(score.bass, p); break;
       case 'impact': ok = score.fx.impacts.some(m => m.pos === p); break;
       case 'stutter': ok = score.fx.stutters.some(s => p >= s.from && p < s.to); break;
@@ -47,7 +48,7 @@ function maskOf(e, rect, g, t, beatSec, margin) {
   return m;
 }
 
-const isStatic = e => (e.type === 'laser' && !e.sweep) || (e.type === 'gate' && (e.gapEnd == null || e.gapEnd === e.gap)) || (e.type === 'block' && !e.move);
+const isStatic = e => (e.type === 'laser' && !e.sweep && !e.slide) || (e.type === 'gate' && (e.gapEnd == null || e.gapEnd === e.gap)) || (e.type === 'block' && !e.move);
 
 /**
  * Reachable-set simulation without dashing. A cell is reachable at time t if the player could be

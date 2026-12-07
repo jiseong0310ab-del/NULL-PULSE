@@ -23,7 +23,7 @@
 
 export const HAZARD_TYPES = new Set(['laser', 'block', 'ring', 'gate', 'orb']);
 export const VISUAL_TYPES = new Set(['text', 'space', 'pulse', 'clear']);
-export const CUES = new Set(['kick', 'snare', 'arp', 'piano', 'bass', 'impact', 'tom', 'stutter', 'roll', 'last-note', 'accent', 'none']);
+export const CUES = new Set(['kick', 'snare', 'arp', 'piano', 'bell', 'bass', 'impact', 'tom', 'stutter', 'roll', 'last-note', 'accent', 'none']);
 
 export const DEFAULTS = {
   laser: { warn: 2, dur: 0.5, width: 10, angles: [0] },
@@ -52,8 +52,12 @@ export function validateEvent(e, i = -1) {
       if (!(Number.isFinite(e[key]) && e[key] > 0)) throw new Error(`${where}: invalid ${key}`);
     };
     if (e.type === 'laser' || e.type === 'ring' || e.type === 'gate') positive('width');
-    if (e.type === 'laser' && (!e.angles?.length || !e.angles.every(Number.isFinite) ||
-        !Number.isFinite(e.sweep ?? 0))) throw new Error(`${where}: invalid laser angles`);
+    if (e.type === 'laser') {
+      if (!e.angles?.length || !e.angles.every(Number.isFinite) || !Number.isFinite(e.sweep ?? 0)) {
+        throw new Error(`${where}: invalid laser angles`);
+      }
+      if (e.slide && ![e.slide.dx, e.slide.dy].every(Number.isFinite)) throw new Error(`${where}: invalid laser slide`);
+    }
     if (e.type === 'block') {
       positive('size');
       if (e.move && ![e.move.dx, e.move.dy].every(Number.isFinite)) throw new Error(`${where}: invalid block motion`);
@@ -75,24 +79,74 @@ export function validateEvent(e, i = -1) {
       positive('r1');
       if (![e.angle, e.turn].every(Number.isFinite)) throw new Error(`${where}: invalid orb path`);
     }
+    if (e.echo != null) {
+      const { count, beats, decay = 0.85, dx = 0, dy = 0 } = e.echo;
+      if (!Number.isInteger(count) || count < 1 || count > 6) throw new Error(`${where}: invalid echo count`);
+      if (!(Number.isFinite(beats) && beats > 0)) throw new Error(`${where}: invalid echo beats`);
+      if (!(Number.isFinite(decay) && decay > 0 && decay <= 1)) throw new Error(`${where}: invalid echo decay`);
+      if (![dx, dy].every(Number.isFinite)) throw new Error(`${where}: invalid echo offset`);
+    }
   }
   return true;
 }
 
-/** Resolve defaults and seconds. tempo: TempoMap */
+/** Resolve defaults and seconds, expanding AFTERIMAGE HAZARD `echo` repeats into compiled events. */
 export function compileChart(events, tempo) {
-  const out = events.map((raw, i) => {
+  const out = [];
+  let nextEchoId = events.length;
+  for (let i = 0; i < events.length; i++) {
+    const raw = events[i];
     const e = { ...(DEFAULTS[raw.type] || {}), ...raw };
     validateEvent(e, i);
     const beat = tempo.posToBeat(e.at[0], e.at[1]);
     const tHit = tempo.beatToSec(beat);
     const hazard = HAZARD_TYPES.has(e.type);
-    return {
-      ...e, id: i, beat, tHit, hazard,
-      tWarn: hazard ? tempo.beatToSec(beat - e.warn) : tHit,
-      tEnd: tempo.beatToSec(beat + (e.dur || 0)),
-    };
-  });
+    const tWarn = hazard ? tempo.beatToSec(beat - e.warn) : tHit;
+    const tEnd = tempo.beatToSec(beat + (e.dur || 0));
+    if (hazard && e.echo) {
+      const { count, beats, decay = 0.85, dx = 0, dy = 0 } = e.echo;
+      const originPos = (e.at[0] - 1) * 16 + e.at[1];
+      out.push({
+        ...e, id: i, beat, tHit, hazard, tWarn, tEnd,
+        echoIndex: 0, echoCount: count, echoBeats: beats,
+      });
+      for (let k = 1; k <= count; k++) {
+        const b = beat + k * beats;
+        const bar = Math.floor(b / 4) + 1;
+        const step = +((b - (bar - 1) * 4) * 4).toFixed(4);
+        const dur = Math.max(0.28, +(e.dur * (decay ** k)).toFixed(4));
+        const x = +(e.x + dx * k).toFixed(4);
+        const y = +(e.y + dy * k).toFixed(4);
+        const hitK = tempo.beatToSec(b);
+        // The first hit itself acts as the telegraph for its echoes; keep warn >= original warn
+        const warnK = Math.min(tHit, tempo.beatToSec(b - e.warn));
+        const ev = {
+          ...e,
+          id: nextEchoId++,
+          at: [bar, step],
+          x, y, dur,
+          beat: b,
+          tHit: hitK,
+          tWarn: warnK,
+          tEnd: tempo.beatToSec(b + dur),
+          hazard: true,
+          group: e.group != null ? `${e.group}.e${k}` : undefined,
+          echoIndex: k,
+          echoCount: count,
+          echoBeats: beats,
+          echoOriginId: i,
+          echoOriginHit: tHit,
+          echoOriginPos: originPos,
+        };
+        delete ev.echo;
+        delete ev.phase;
+        validateEvent(ev, ev.id);
+        out.push(ev);
+      }
+    } else {
+      out.push({ ...e, id: i, beat, tHit, hazard, tWarn, tEnd });
+    }
+  }
   out.sort((a, b) => a.tHit - b.tHit || a.id - b.id);
   return out;
 }

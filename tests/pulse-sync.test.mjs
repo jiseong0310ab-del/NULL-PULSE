@@ -226,3 +226,60 @@ test('reversing a drag discards the old pending movement on that axis', () => {
   run.drag(-5,0);
   assert.ok(run.player.tx < run.player.x);
 });
+
+test('HOLD NODE: completing sustain awards +0.25 bonus and keeps accuracy <= 1.0 (1,000,000 S reachable)', async () => {
+  const { HOLD_RADIUS } = await import('../src/engine/pulse-sync.js');
+  const { perform } = await import('../src/engine/autopilot.js');
+  const [beam] = compileChart([{ type: 'laser', at: [3, 0], x: 0.5, y: 0.5, angles: [0], width: 10, warn: 2, dur: 0.5 }], tempo);
+  const notes = [
+    note('h1', 'hold', 2, 0.35, 0.5, { len: 2, endAt: tempo.beatToSec(4), midi: 74 }),
+    note('n1', 'node', 5, 0.65, 0.5, { midi: 77 }),
+    note('p1', 'phase', 8, 0.5, 0.5, { attackId: beam.id, angle: 0 }),
+  ];
+  const run = perform({ tempo, chart: [beam], rhythm: notes, clearAt: 5.2, endAt: 5.5 }, rect);
+  assert.equal(run.result.cleared, true);
+  assert.equal(run.result.hits, 0);
+  assert.equal(run.rhythm.events.get('h1').rating, 'PERFECT');
+  assert.equal(run.rhythm.holdEvents.get('h1').rating, 'HOLD');
+  assert.equal(run.rhythm.holds, 1);
+  assert.equal(run.rhythm.holdTotal, 1);
+  assert.equal(run.rhythm.accuracy, 1);
+  assert.equal(run.rhythm.liveAccuracy, 1);
+  assert.equal(run.result.score, 1000000);
+  assert.equal(run.result.rank, 'S');
+  assert.ok(HOLD_RADIUS > NODE_RADIUS);
+});
+
+test('HOLD NODE: early release emits RELEASE, preserves entry rating & combo, and omits sustain bonus', () => {
+  const events = [];
+  const h = note('h1', 'hold', 2, 0.7, 0.5, { len: 3, endAt: tempo.beatToSec(5), midi: 74 });
+  const run = stage([h], [], e => events.push(e));
+  const [cx, cy] = toPx(rect, 0.7, 0.5);
+  // stand outside, enter right on onset (t = 1.0s)
+  until(run, 0.9, r => walkTo(r, cx - NODE_RADIUS - 30, cy));
+  until(run, 1.12, r => { if (r.t >= 1 - 30 / 580 - 0.02) walkTo(r, cx, cy); });
+  assert.ok(run.rhythm.activeHolds.has('h1'), 'hold should be active after entry');
+  assert.equal(run.rhythm.visible(1.12).some(n => n.id === 'h1' && n.holding), true, 'active hold visible');
+  const entryCombo = run.rhythm.combo;
+  assert.equal(entryCombo, 1);
+  // walk far outside HOLD_RADIUS well before endAt (2.5s)
+  until(run, 1.5, r => walkTo(r, cx - 90, cy));
+  const rel = run.rhythm.holdEvents.get('h1');
+  assert.equal(rel?.rating, 'RELEASE');
+  assert.equal(run.rhythm.holds, 0);
+  assert.equal(run.rhythm.releases, 1);
+  assert.equal(run.rhythm.combo, entryCombo, 'early release keeps combo intact');
+  assert.notEqual(run.rhythm.events.get('h1').rating, 'MISS', 'entry judgement stays intact');
+  assert.ok(run.rhythm.accuracy < 1 && run.rhythm.accuracy > 0.6, `expected partial accuracy, got ${run.rhythm.accuracy}`);
+  assert.equal(run.rhythm.liveAccuracy, run.rhythm.accuracy);
+  assert.ok(events.some(e => e.rating === 'RELEASE'));
+});
+
+test('Lesson 7 (HOLD NODE) passes only after completing a hold and fits the lesson loop', () => {
+  const idx = LESSONS.findIndex(l => l.id === 'hold');
+  assert.ok(idx >= 0, 'hold lesson registered');
+  assert.equal(lessonPassed(idx, { dashes: [], rhythm: { holds: 0, events: new Map() } }), false);
+  assert.equal(lessonPassed(idx, { dashes: [], rhythm: { holds: 1, events: new Map() } }), true);
+  const c = trainingChart({ tempo }, idx);
+  assert.ok(c.rhythm.length >= 2 && c.rhythm.every(n => n.type === 'hold' && n.endAt < c.section.end));
+});

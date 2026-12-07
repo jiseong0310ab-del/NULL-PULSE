@@ -4,7 +4,9 @@ import { INK, PAPER, SIGNAL, TAU, clamp, ease, hash, lerp } from './motifs.js';
 import * as T from './lettering.js';
 import * as V from './motion.js';
 import { THEMES, contrast } from './theme.js';
+import { afterlightPlate, preloadAfterlightPlates } from './afterlight-plates.js';
 
+preloadAfterlightPlates();
 const PI = Math.PI;
 
 /**
@@ -118,8 +120,105 @@ export function synapticArt(p, S, t = 1e9, o = {}) {
   p.micro('MELODIC DRUM & BASS / EMOTIONAL ARTCORE', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7 });
 }
 
+/** Delicate 4-point starlight sparkle (luminous geometry for AFTERLIGHT). */
+function star4(p, cx, cy, r, o = {}) {
+  const k = r * 0.22;
+  p.poly([[cx, cy - r], [cx + k, cy - k], [cx + r, cy], [cx + k, cy + k], [cx, cy + r], [cx - k, cy + k], [cx - r, cy], [cx - k, cy - k]], o);
+}
+
+/**
+ * Horizontal segmented semicircle sun (9 bands by default): `drawn` bands shown from bottom to top,
+ * `missing` band omitted (top band open = radiant memory that cannot be held forever).
+ */
+function sunBands(p, cx, hy, R, { bands = 9, drawn = bands, missing = -1, fill = '#C2A15E', alpha = 1, gap = 0.24, shiftX = 0, shiftY = 0, stroke = null, width = 1 } = {}) {
+  const step = R / bands;
+  for (let i = 0; i < Math.min(bands, Math.ceil(drawn)); i++) {
+    if (i === missing) continue;
+    const yBottom = hy - i * step;
+    const bh = step * (1 - gap);
+    const yMid = Math.min(R * 0.99, (i + 0.5) * step);
+    const hw = Math.sqrt(Math.max(0, R * R - yMid * yMid));
+    if (hw < 1) continue;
+    p.rect(cx + shiftX - hw, yBottom - bh + shiftY, hw * 2, bh, stroke ? { stroke, width, alpha } : { fill, alpha });
+  }
+}
+
+/**
+ * TRACK 03 — AFTERLIGHT: Radiant Nostalgia daylight editorial cover.
+ * Paper #F7F8F6 · Pale Blue #BCD3E6 · Faded Gold #C2A15E · Ink #101418 (zero gold text on paper).
+ * Combines cropped 35mm overexposed sky & prism plates, 9-band segmented gold sun (top band open)
+ * with 2 bass-reactive pale-blue afterimages, translucent Vectorheart glass arcs, and B♭–D–F–E♭ rules.
+ */
+export function afterlightArt(p, S, t = 1e9, o = {}) {
+  const TH = THEMES.afterlight;
+  const BG = TH.paper, FG = TH.ink, GOLD = TH.accent, SKY = TH.second;
+  const bass = o.bass ?? 0, k = V.expoOut(clamp(t / 1.15, 0, 1)), lw = Math.max(1, S / 420);
+  p.rect(0, 0, S, S, { fill: BG });
+
+  // Swiss 12-column hairline grid
+  for (let i = 1; i < 12; i++) p.rect(S * i / 12, 0, 1, S, { fill: FG, alpha: 0.045 });
+  for (let i = 1; i < 12; i++) p.rect(0, S * i / 12, S, 1, { fill: FG, alpha: 0.035 });
+
+  // Cropped analog summer sky collage frame (upper-right asymmetric editorial window)
+  const skyX = S * 0.43, skyY = S * 0.06, skyW = S * 0.51, skyH = S * 0.49;
+  p.photo(afterlightPlate('sky'), skyX, skyY, skyW, skyH, { crop: [0.05, 0.04, 0.9, 0.9], alpha: 0.92 * k, fallback: SKY });
+  p.rect(skyX, skyY, skyW, skyH, { stroke: FG, width: lw * 0.85, alpha: 0.32 * k });
+  p.micro('EXP 03 // SUMMER SKY', skyX + S * 0.015, skyY + S * 0.032, { size: S * 0.015, fill: FG, alpha: 0.72 * k });
+
+  // Second cropped photographic strip: sunlit glass refraction behind the motif rules
+  const prX = S * 0.06, prY = S * 0.655, prW = S * 0.54, prH = S * 0.175;
+  p.photo(afterlightPlate('prism'), prX, prY, prW, prH, { crop: [0.08, 0.18, 0.86, 0.64], alpha: 0.78 * k, fallback: SKY });
+  p.rect(prX, prY, prW, prH, { stroke: FG, width: lw * 0.75, alpha: 0.25 * k });
+
+  // Horizon & 9-band segmented Faded Gold sun (top band missing = unfinished memory)
+  const hy = S * 0.605, sx = S * 0.45, R = S * 0.245 * (1 + bass * 0.03);
+  const echoShift = S * (0.048 + bass * 0.045) * k;
+  // Two pale-blue shifted afterimage echoes (3-step canon)
+  sunBands(p, sx, hy, R, { bands: 9, drawn: 9 * k, missing: 8, fill: SKY, alpha: 0.42, gap: 0.26, shiftX: echoShift * 2.0, shiftY: -S * 0.01 });
+  sunBands(p, sx, hy, R, { bands: 9, drawn: 9 * k, missing: 8, fill: SKY, alpha: 0.72, gap: 0.26, shiftX: echoShift, shiftY: -S * 0.004 });
+  // Primary Faded Gold segmented sun
+  sunBands(p, sx, hy, R, { bands: 9, drawn: 9 * k, missing: 8, fill: GOLD, alpha: 0.95, gap: 0.24 });
+
+  // Luminous Vectorheart glass arcs & starlight geometry sweeping across the sky frame
+  p.arc(sx + S * 0.06, hy - S * 0.06, R * 1.38 * k, -PI * 0.92, -PI * 0.08, { stroke: FG, width: lw * 0.9, alpha: 0.28 * k });
+  p.arc(sx + S * 0.06, hy - S * 0.06, R * 1.18 * k, -PI * 0.74, PI * 0.05, { stroke: GOLD, width: lw * 1.8, alpha: 0.55 * k });
+  p.line(sx - R * 0.35, hy - R * 1.12, sx + R * 1.48, hy - R * 0.12, { stroke: FG, width: lw * 0.8, dash: [3, 5], alpha: 0.35 * k });
+  star4(p, sx + R * 0.78, hy - R * 0.94, S * 0.028 * (1 + bass * 0.22) * k, { fill: GOLD, alpha: 0.95 });
+  star4(p, sx - R * 0.62, hy - R * 0.72, S * 0.016 * k, { fill: FG, alpha: 0.7 });
+  star4(p, S * 0.87, S * 0.15, S * 0.02 * k, { fill: BG, stroke: FG, width: lw * 0.8, alpha: 0.85 });
+
+  // Crisp ink horizon line
+  p.line(S * 0.035, hy, S * 0.965, hy, { stroke: FG, width: lw * 1.25, alpha: 0.9 });
+
+  // 4 vertical Faded Gold motif rules below the horizon: B♭ · D · F · E♭ (+4, +3, −2 heights)
+  const motif = [
+    ['Bb4', 0.13, 0.105],
+    ['D5',  0.24, 0.145],
+    ['F5',  0.37, 0.185],
+    ['Eb5', 0.50, 0.160],
+  ];
+  for (const [label, ux, hFrac] of motif) {
+    const mx = S * ux, mh = S * hFrac * k;
+    p.rect(mx - lw * 1.6, hy + 1, lw * 3.2, mh, { fill: GOLD, alpha: 0.95 });
+    p.line(mx, hy + mh + 2, mx, hy + mh + S * 0.025, { stroke: FG, width: lw * 0.8, alpha: 0.45 });
+    // Labels strictly in Ink #101418 (never gold text on paper)
+    p.micro(label, mx, hy + mh + S * 0.048, { size: S * 0.017, fill: FG, align: 'center', alpha: 0.9 * k });
+  }
+
+  // Asymmetric Swiss editorial typography: solid AFTER / crisp 1.4px wire LIGHT, wire 03
+  const size = S * 0.165;
+  p.word('AFTER', S * 0.06, S * 0.065, size, { fill: FG, aspect: 0.7 });
+  p.word('LIGHT', S * 0.06, S * 0.065 + size + S * 0.022, size * 0.9, { fill: FG, mode: 'wire', width: Math.max(1.2, S / 290), aspect: 0.72 });
+  p.word('03', S * 0.945, S * 0.725, S * 0.2, { align: 'right', fill: FG, mode: 'wire', width: Math.max(1.1, S / 360) });
+
+  // Editorial registration crop marks & metadata (all Ink)
+  cropMarks(p, S * 0.035, S * 0.035, S * 0.93, S * 0.93, S * 0.035, { fill: FG, width: Math.max(1, S / 340) });
+  p.micro('NULL//PULSE  TR.03  146 BPM  B♭ MAJOR  01:45.2', S * 0.06, S * 0.955, { size: S * 0.0175, fill: FG, alpha: 0.88 });
+  p.micro('RADIANT NOSTALGIA / EMOTIONAL ARTCORE', S * 0.975, S * 0.5, { size: S * 0.0155, fill: FG, rotate: PI / 2, alpha: 0.7 });
+}
+
 /** Album art per track id (square, drawn with a pen; animated by t). */
-export const ALBUM_ART = { 'lost-signal': albumArt, 'synaptic-error': synapticArt };
+export const ALBUM_ART = { 'lost-signal': albumArt, 'synaptic-error': synapticArt, afterlight: afterlightArt };
 
 /**
  * TRACK 02 result composition (replaces the shared rank figure): the neural mesh and the
@@ -234,8 +333,106 @@ function lostSignalResult(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
   p.micro(label, rx + rs / 2, ry + rs * 1.6, { size: Math.max(8, H * 0.014), fill: fg, align: 'right', alpha: 0.85 });
 }
 
+/**
+ * TRACK 03 result composition: scattered summer memory frames & segmented gold sun bands
+ * reconstruct proportionally to SYNC RATE (18 units: MEMORY nn/18).
+ * S: radiant sunlit gold print, full 18/18 restored memory + Vectorheart glass halo (MEMORY RESTORED 18/18).
+ * A: crisp daylight sky plate + near-complete golden sun + pale-blue afterimage echo.
+ * B: horizon mist collage + half-assembled sun bands & drifting prism shards.
+ * C: quiet pale-blue wire sun & open registration marks.
+ * F: poignant unfinished memory on soft dusk-paper, cropped frames drifting downward into afterimages.
+ * P: wire horizon outline (practice).
+ */
+function afterlightResult(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
+  const TH = THEMES.afterlight, GOLD = TH.accent, SKY = TH.second, LIGHT = TH.paper;
+  const h01 = (...x) => Math.abs(hash(...x)), units = 18, bands = 9, lw = Math.max(1, W / 540);
+  const sync = o.practice ? 0 : clamp(o.syncRate ?? 0, 0, 1);
+  const restored = rank === 'S' ? units : o.practice ? 0 : Math.max(rank === 'F' ? 2 : 4, Math.min(units - 1, Math.round(units * sync)));
+  const grow = settle ? 1 : k;
+
+  // Editorial photographic collage window on the right half
+  const cx = W * 0.62, hy = H * 0.485, R = W * 0.30;
+  const plateName = rank === 'S' ? 'sky' : rank === 'A' ? 'sky' : rank === 'B' ? 'horizon' : 'prism';
+  const fx = W * 0.38, fy = H * 0.085, fw = W * 0.56, fh = H * 0.385;
+  if (!o.practice) {
+    const dropF = rank === 'F' ? H * 0.04 * grow : 0;
+    p.photo(afterlightPlate(plateName), fx, fy + dropF, fw, fh, {
+      crop: rank === 'F' ? [0.12, 0.14, 0.78, 0.78] : [0.06, 0.06, 0.88, 0.88],
+      alpha: (rank === 'S' ? 0.58 : rank === 'F' ? 0.45 : 0.88) * grow,
+      fallback: SKY,
+    });
+    p.rect(fx, fy + dropF, fw, fh, { stroke: fg, width: lw, alpha: 0.35 * grow });
+    if (rank === 'S' || rank === 'A') {
+      // Secondary sunlit prism strip overlapping the horizon
+      p.photo(afterlightPlate('prism'), W * 0.48, hy + H * 0.015, W * 0.46, H * 0.095, {
+        crop: [0.05, 0.22, 0.9, 0.56], alpha: (rank === 'S' ? 0.55 : 0.75) * grow, fallback: SKY,
+      });
+      p.rect(W * 0.48, hy + H * 0.015, W * 0.46, H * 0.095, { stroke: fg, width: lw * 0.8, alpha: 0.28 * grow });
+    }
+  }
+
+  // Horizon line
+  p.line(W * 0.06, hy, W * 0.94, hy, { stroke: fg, width: lw * 1.4, alpha: 0.85 });
+
+  // Segmented sun (9 bands, each band = 2 memory units; S completes all 9 bands + radiant paper core)
+  const sunFill = rank === 'S' ? LIGHT : GOLD;
+  const echoFill = rank === 'S' ? LIGHT : SKY;
+  const fullBands = Math.floor(restored / 2);
+  if (o.practice) {
+    sunBands(p, cx, hy, R, { bands, drawn: bands * grow, stroke: fg, width: lw, alpha: 0.5 });
+  } else if (rank === 'F') {
+    // Unfinished memory: bands drift gently downward as pale-blue & gold afterimage strips
+    const step = R / bands;
+    for (let i = 0; i < bands; i++) {
+      const yMid = Math.min(R * 0.99, (i + 0.5) * step);
+      const hw = Math.sqrt(Math.max(0, R * R - yMid * yMid));
+      const slip = (h01(i, 31) - 0.35) * W * 0.09 * grow;
+      const fall = (i >= fullBands ? H * 0.045 + h01(i, 32) * H * 0.06 : 0) * grow;
+      p.rect(cx + slip - hw, hy - (i + 1) * step + fall, hw * 2, step * 0.65, {
+        fill: i < fullBands ? GOLD : SKY, alpha: i < fullBands ? 0.88 : 0.55,
+      });
+    }
+  } else {
+    // Pale-blue afterimage offset echoes
+    const shift = W * (rank === 'S' ? 0.032 : 0.055 + (1 - sync) * 0.05) * grow;
+    sunBands(p, cx, hy, R, { bands, drawn: Math.max(2, fullBands) * grow, missing: rank === 'S' ? -1 : bands - 1, fill: echoFill, alpha: rank === 'S' ? 0.32 : 0.55, shiftX: shift * 1.7, shiftY: -H * 0.008 });
+    sunBands(p, cx, hy, R, { bands, drawn: Math.max(2, fullBands) * grow, missing: rank === 'S' ? -1 : bands - 1, fill: echoFill, alpha: rank === 'S' ? 0.52 : 0.82, shiftX: shift });
+    // Primary sun: solid for restored bands, subtle wire for missing upper bands
+    sunBands(p, cx, hy, R, { bands, drawn: fullBands * grow, missing: rank === 'S' ? -1 : bands - 1, fill: sunFill, alpha: rank === 'C' ? 0.45 : 0.96 });
+    if (rank !== 'S') {
+      for (let i = fullBands; i < bands; i++) {
+        const step = R / bands, yMid = Math.min(R * 0.99, (i + 0.5) * step);
+        const hw = Math.sqrt(Math.max(0, R * R - yMid * yMid));
+        p.rect(cx - hw, hy - (i + 1) * step, hw * 2, step * 0.72, { stroke: fg, width: lw * 0.9, dash: [lw * 3, lw * 4], alpha: 0.38 * grow });
+      }
+    }
+  }
+
+  // Translucent Vectorheart orbital arcs & starlight shards
+  const arcs = rank === 'S' ? 3 : rank === 'A' ? 2 : 1;
+  for (let i = 0; i < arcs; i++) {
+    p.arc(cx + W * 0.02 * i, hy - R * 0.12, R * (1.16 + i * 0.16) * grow, -PI * 0.92, -PI * 0.05, {
+      stroke: i === 0 ? (rank === 'S' ? LIGHT : GOLD) : fg, width: lw * (i === 0 ? 1.8 : 0.9), alpha: (0.6 - i * 0.14) * grow,
+    });
+  }
+  star4(p, cx + R * 0.76, hy - R * 0.92, W * (rank === 'S' ? 0.036 : 0.024) * grow, { fill: rank === 'S' ? LIGHT : GOLD, alpha: 0.95 });
+  if (rank === 'S' || rank === 'A') star4(p, fx + fw * 0.16, fy + fh * 0.22, W * 0.018 * grow, { fill: fg, alpha: 0.75 });
+
+  // 4 motif rules below the horizon (B♭ · D · F · E♭)
+  const rules = [0.055, 0.075, 0.095, 0.082];
+  rules.forEach((hf, idx) => {
+    const rx = W * (0.48 + idx * 0.115), rh = H * hf * grow;
+    const on = idx < Math.ceil((restored / units) * 4);
+    p.rect(rx - lw * 1.5, hy + 2, lw * 3, rh, { fill: on ? sunFill : fg, alpha: on ? 0.92 : 0.2 });
+  });
+
+  if (o.practice) return;
+  const label = rank === 'S' ? `MEMORY RESTORED ${units}/${units}` : `MEMORY ${String(restored).padStart(2, '0')}/${units}`;
+  p.micro(label, W * 0.94, hy - H * 0.014, { size: Math.max(8, H * 0.014), fill: fg, align: 'right', alpha: 0.88 });
+}
+
 /** Result composition per track id; tracks without one use the shared rank figures. */
-const RESULT_ART = { 'lost-signal': lostSignalResult, 'synaptic-error': synapticResult };
+const RESULT_ART = { 'lost-signal': lostSignalResult, 'synaptic-error': synapticResult, afterlight: afterlightResult };
 
 // ------------------------------------------------------------------ title poster
 /**
@@ -281,8 +478,19 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
     q.rect(W * 0.05, y, W * 0.5, 4, { fill: PAPER });
     q.micro('RHYTHM ACTION / EXPERIMENTAL SIGNAL', W * 0.05, y + 18, { size: 9, fill: PAPER });
     const playable = o.playable ?? ['01'];
-    q.micro(`TR.01 LOST SIGNAL  130 BPM  PLAYABLE${playable.includes('02') ? '  /  TR.02 SYNAPTIC ERROR  155 BPM' : ''}`, W * 0.05, y + 31, { size: 9, fill: PAPER, alpha: 0.7 });
-    q.micro(`${playable.includes('02') ? '' : 'TR.02 SYNAPTIC ERROR  /  '}TR.03 AFTERLIGHT  /  TR.04 ZERO DIVISION  /  TR.05 AFTER THE END — IN PRODUCTION`, W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
+    const live = [
+      'TR.01 LOST SIGNAL 130',
+      playable.includes('02') ? 'TR.02 SYNAPTIC ERROR 155' : '',
+      playable.includes('03') ? 'TR.03 AFTERLIGHT 146' : '',
+    ].filter(Boolean);
+    const prod = [
+      playable.includes('02') ? '' : 'TR.02 SYNAPTIC ERROR',
+      playable.includes('03') ? '' : 'TR.03 AFTERLIGHT',
+      'TR.04 ZERO DIVISION',
+      'TR.05 AFTER THE END',
+    ].filter(Boolean);
+    q.micro(`${live.join('  /  ')}  ·  PLAYABLE`, W * 0.05, y + 31, { size: 8.5, fill: PAPER, alpha: 0.72 });
+    q.micro(`${prod.join('  /  ')} — IN PRODUCTION`, W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
   });
   // crop marks close in on exit (the frame becomes the album's frame)
   const inset = 10 + ex * Math.min(W, H) * 0.12;
@@ -301,9 +509,19 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
  */
 export function resultPoster(p, W, H, t = 1e9, o = {}) {
   const rank = o.practice ? 'P' : o.rank ?? 'F', ACC = o.accent ?? SIGNAL;
-  const scheme = { S: [ACC, INK, PAPER], A: [INK, PAPER, ACC], B: [PAPER, INK, ACC], C: [INK, PAPER, PAPER], F: [INK, PAPER, ACC], P: [INK, PAPER, ACC] }[rank] ?? [INK, PAPER, ACC];
+  const al = o.track === 'afterlight' ? THEMES.afterlight : null;
+  const scheme = al
+    ? ({
+        S: [al.accent, al.ink, al.paper],
+        A: [al.paper, al.ink, al.accent],
+        B: [al.paper, al.ink, al.accent],
+        C: ['#EEF3F7', al.ink, al.accent],
+        F: ['#E6EDF2', al.ink, al.accent],
+        P: [al.paper, al.ink, al.accent],
+      }[rank] ?? [al.paper, al.ink, al.accent])
+    : ({ S: [ACC, INK, PAPER], A: [INK, PAPER, ACC], B: [PAPER, INK, ACC], C: [INK, PAPER, PAPER], F: [INK, PAPER, ACC], P: [INK, PAPER, ACC] }[rank] ?? [INK, PAPER, ACC]);
   const [bg, fg, acc] = scheme;
-  // accent text must stay legible on its ground (ACID GREEN on paper is 1.2:1): fall back to ink
+  // accent text must stay legible on its ground (ACID GREEN or FADED GOLD on paper < 3:1): fall back to ink
   const weak = contrast(acc, bg) < 3, accText = weak ? fg : acc;
   const settle = t > 1e8, k = settle ? 1 : V.expoOut(clamp(t / 0.9, 0, 1));
   const mx = W * 0.06, cw = W - mx * 2, ms = Math.max(8, H * 0.0165);  // margin, column, micro size

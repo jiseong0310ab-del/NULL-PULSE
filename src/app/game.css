@@ -362,3 +362,34 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 #training { position:absolute; left:12px; right:12px; bottom:68px; padding:9px 12px; background:var(--ink); color:var(--paper); border-left:4px solid var(--accent); pointer-events:none; }
 #training span { display:block; font-size:.8rem; }
 #training button { pointer-events:auto; min-height:36px; margin-top:5px; }
+
+/* ---------------------------------------------------------------- daylight paper ground (TRACK 03: AFTERLIGHT)
+   Scoped strictly to [data-ground="paper"] so the title and dark tracks stay untouched.
+   Rules: Paper #F7F8F6 ground, Ink #101418 text (>= 17:1), Pale Blue #BCD3E6 rules, Faded Gold #C2A15E
+   fills with Ink #101418 text (7.53:1) — NEVER gold text directly on paper (2.30:1 < 3:1). */
+:root[data-ground="paper"] {
+  color-scheme: light;
+  --ink: #f7f8f6;
+  --paper: #101418;
+  --line: #b9cad8;
+  --muted: #4b5661;
+  --grid: rgba(16, 20, 24, .055);
+}
+:root[data-ground="paper"] .brand img { filter: invert(1); }
+:root[data-ground="paper"] .count-label b,
+:root[data-ground="paper"] .best .b-rank dd,
+:root[data-ground="paper"] .index-head b,
+:root[data-ground="paper"] #record { color: var(--paper); }
+:root[data-ground="paper"] .count-label b { border-bottom: 3px solid var(--accent); }
+:root[data-ground="paper"] .song .s1 { color: var(--paper); }
+:root[data-ground="paper"] .difficulties button { background: rgb(247 248 246 / .86); }
+:root[data-ground="paper"] .difficulties [aria-checked="true"] { background: var(--accent); border-color: var(--paper); color: var(--accent-ink); }
+:root[data-ground="paper"] .best { background: rgb(247 248 246 / .88); }
+:root[data-ground="paper"] .challenge { background: rgb(247 248 246 / .84); box-shadow: 0 0 0 4px rgb(247 248 246 / .84); }
+:root[data-ground="paper"] .library-actions { background: linear-gradient(rgb(247 248 246 / 0), #f7f8f6 14px); }
+:root[data-ground="paper"] .album-card { box-shadow: 0 1px 0 1px rgb(16 20 24 / .14); }
+:root[data-ground="paper"] dialog::backdrop { background: #10141888; }
+:root[data-ground="paper"] .guide { background: #101418; color: #f7f8f6; }
+:root[data-ground="paper"] #training { background: #f7f8f6; color: #101418; border: 1px solid #b9cad8; border-left: 4px solid var(--accent); }
+:root[data-ground="paper"] .section-map i { background: #101418; }
+:root[data-ground="paper"] .section-map i + i { border-left-color: #f7f8f6; }

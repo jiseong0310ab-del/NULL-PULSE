@@ -56,6 +56,7 @@ let raf = 0, lastFrame = 0, feedbackEnd = -Infinity, paintTime = 0, lastTone = -
 const frameStats = { averageMs: 16.7, stalls: 0 };
 let hud = {}, lesson = 0, lessonRetry = false;
 const tutorialKey = 'nullpulse.v3.tutorial';
+const holdTutorialKey = 'nullpulse.v5.holdTutorial';
 const guideKey = 'nullpulse.v4.guideRuns';
 
 function motion() { return settings.reduced || reducedMotion.matches; }
@@ -122,9 +123,11 @@ function libraryButtons() {
   $('sample').disabled = busy;
 }
 
-/** Menus follow the selected track's TrackVisualTheme (accent, text on accent, title cut). */
+/** Menus follow the selected track's TrackVisualTheme (accent, text on accent, ground, title cut). */
 function applyTheme(theme) {
-  for (const [key, value] of Object.entries(themeCss(themeOf(theme?.id ?? 'lost-signal')))) document.documentElement.style.setProperty(key, value);
+  const resolved = themeOf(theme?.id ?? 'lost-signal');
+  document.documentElement.dataset.ground = theme ? (resolved.ground ?? 'dark') : 'dark';
+  for (const [key, value] of Object.entries(themeCss(resolved))) document.documentElement.style.setProperty(key, value);
 }
 
 // ------------------------------------------------------------------ MUSIC LIBRARY
@@ -411,7 +414,8 @@ async function start(mode = 'stage', section = null) {
     // the album breaks into the stage over the first two count-in beats (TrackUi.entrance)
     session.entry = ['stage', 'practice'].includes(mode) && !motion() ? {
       art: entryArt(song.id, Math.min(arena.W, arena.H) * 0.8, arena.dpr), style: uiOf(song.theme).entrance,
-      accent: song.theme?.accent ?? '#FF1E56', from: begin - beatsBefore, to: begin - 1,
+      accent: song.theme?.accent ?? '#FF1E56', ground: song.theme?.ground ?? 'dark', second: song.theme?.second ?? '#BCD3E6',
+      from: begin - beatsBefore, to: begin - 1,
     } : null;
     session.goal = goal;
     session.log = { reached: false, dashes: [], rhythm: run.rhythm };
@@ -571,7 +575,8 @@ function nextLesson() {
 }
 
 function finishTutorial() {
-  store(tutorialKey,true);
+  store(tutorialKey, true);
+  store(holdTutorialKey, true);
   lessonRetry = false;
   start();
 }
@@ -607,8 +612,10 @@ function effect(event, t, p) {
     $('feedback').textContent = lastFeedback.word + ' · ' + lastFeedback.detail;
     feedbackEnd = t + 0.48;
     audio.tone(judgementTone(event), undefined, false, sfxRoot(t));
-    if (!motion() && event.rating !== 'MISS') arena.burst(p.x,p.y,t,event.rating === 'PERFECT' || phase ? 'just' : 'good',settings.low);
-    if (settings.haptics && (phase || event.rating === 'PERFECT')) navigator.vibrate?.(phase ? [9,18,9] : 8);
+    if (!motion() && event.rating !== 'MISS' && event.rating !== 'RELEASE') {
+      arena.burst(p.x, p.y, t, event.rating === 'PERFECT' || event.rating === 'HOLD' || phase ? 'just' : 'good', settings.low);
+    }
+    if (settings.haptics && (phase || event.rating === 'PERFECT' || event.rating === 'HOLD')) navigator.vibrate?.(phase ? [9, 18, 9] : 8);
     return;
   }
   if (!motion()) arena.burst(p.x, p.y, t, kind, settings.low);
@@ -683,12 +690,12 @@ function readHUD(run, t) {
   const countUntil = run.mode === 'practice' ? session.begin : 0;
   const count = song.tempo.secToBeat(t);
   const counting = count < countUntil && count >= countUntil - 3.1;
-  // live accuracy is over the notes judged so far (null before the first); once every note is
-  // judged it equals the result's accuracy, which stays defined over the whole chart
-  const r = run.rhythm, judged = r.counts.PERFECT + r.counts.GREAT + r.counts.GOOD + r.counts.MISS;
+  // live accuracy is over the weighted notes judged so far (null before the first); once every note
+  // and hold completes it equals the result's accuracy, which stays defined over the whole chart
+  const r = run.rhythm;
   return {
     score: run.score,
-    combo: r.combo, accuracy: judged ? r.earned / judged : null, integrity: keeper.integrityLeft, integrityMax: health.length,
+    combo: r.combo, accuracy: r.liveAccuracy, integrity: keeper.integrityLeft, integrityMax: health.length,
     dash: run.charge(t),
     count: counting ? Math.min(3, Math.ceil(countUntil - count)) : '',
     mode: run.mode, difficulty: difficulty?.label, feedback: lastFeedback,
@@ -746,7 +753,9 @@ function complete() {
     ['RHYTHM COMBO', result.combo], ['MAX COMBO', result.maxCombo],
     ['ACCURACY', (100*result.accuracy).toFixed(1)+'%'], ...Object.entries(result.counts),
     ['EARLY / LATE', result.early+' / '+result.late], ['GRAZE', result.grazed],
-    ['PHASE BREAK', result.phaseBreaks], ['INTEGRITY', run.keeper.integrityLeft+'/4'],
+    ['PHASE BREAK', result.phaseBreaks],
+    ...(result.holdTotal ? [['HOLD NODE', `${result.holds}/${result.holdTotal}`]] : []),
+    ['INTEGRITY', run.keeper.integrityLeft+'/4'],
     ['진행률', Math.floor(result.progress*100)+'%'],
   ];
   $('apply-offset').hidden = true;
@@ -885,9 +894,18 @@ $('library-settings').onclick = () => { settingsUI(); $('settings').showModal();
 $('settings-calibrate').onclick = () => { $('settings').close(); start('calibration'); };
 $('next-track').onclick = () => browse(selection + 1);
 $('start').onclick = () => {
-  lesson = 0;
   lessonRetry = false;
-  start(read(tutorialKey,false) ? 'stage' : 'tutorial');
+  const doneCore = read(tutorialKey, false);
+  const hasHold = !!difficulty?.rhythm?.some(n => n.type === 'hold');
+  if (!doneCore) {
+    lesson = 0;
+    start('tutorial');
+  } else if (hasHold && !read(holdTutorialKey, false)) {
+    lesson = LESSONS.findIndex(l => l.id === 'hold');
+    start('tutorial');
+  } else {
+    start('stage');
+  }
 };
 $('tutorial').onclick = () => { lesson = 0; lessonRetry = false; start('tutorial'); };
 $('skip').onclick = finishTutorial;

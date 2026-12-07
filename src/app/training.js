@@ -22,6 +22,8 @@ export const LESSONS = [
     retry: '빔 가까이에서 기다렸다가 박자에 맞춰 빔을 건너 대시하세요.', beats: 9 },
   { id: 'chain', title: 'SIGNAL CHAIN', help: '자라나는 경로의 끝을 따라가며 박자마다 다음 신호를 밟으세요.',
     retry: '첫 신호부터 박자마다 한 칸씩 이동하세요.', beats: 8 },
+  { id: 'hold', title: 'HOLD NODE', help: '긴 음표입니다. 박자에 맞춰 원 안으로 들어간 뒤 바깥 호가 다 줄어들 때까지 머무르세요.',
+    retry: '박자에 맞춰 들어간 뒤 바깥 호가 사라질 때까지 원 안에 머물러 주세요.', beats: 10 },
 ];
 // Back-compat tuple view for older callers.
 export const lessons = LESSONS.map(l => [l.title, l.help]);
@@ -45,6 +47,12 @@ export function trainingChart(song, lesson) {
     const links = [[.3, .62], [.44, .5], [.58, .4], [.72, .3]];
     links.forEach(([x, y], i) => rhythm.push(note('c' + i, 'chain', 3 + i, x, y, {
       previous: i ? 'c' + (i - 1) : undefined, next: i < links.length - 1 ? 'c' + (i + 1) : undefined })));
+  }
+  if (spec.id === 'hold') {
+    rhythm.push(
+      note('h1', 'hold', 3, .36, .46, { len: 2, endAt: tempo.beatToSec(5), midi: 74 }),
+      note('h2', 'hold', 6.5, .64, .54, { len: 2, endAt: tempo.beatToSec(8.5), midi: 77 }),
+    );
   }
   indexChains(rhythm);
   return { chart, rhythm, goal: spec.goal ?? null, section: { start: 0, end: tempo.beatToSec(spec.beats) } };
@@ -73,6 +81,7 @@ export function lessonPassed(lesson, log) {
   if (id === 'flick') return log.dashes.some(d => d.via === 'flick' && d.aim <= AIM_TOLERANCE_DEG);
   if (id === 'node' || id === 'phase') return hits(log.rhythm).length >= 1;
   if (id === 'chain') return (log.rhythm?.links ?? 0) >= 1;
+  if (id === 'hold') return (log.rhythm?.holds ?? 0) >= 1;
   return false;
 }
 

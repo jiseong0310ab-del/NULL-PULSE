@@ -2,7 +2,11 @@
 // the rested attacks from the compiled chart.
 export function applyRhythmData(source, data, tempo) {
   const rested = new Set(data.rested);
-  const notes = indexChains(data.notes.map(n => ({ ...n, at: tempo.beatToSec(n.beat), warnAt: tempo.beatToSec(n.beat - n.warnBeats) })));
+  const notes = indexChains(data.notes.map(n => {
+    const o = { ...n, at: tempo.beatToSec(n.beat), warnAt: tempo.beatToSec(n.beat - n.warnBeats) };
+    if (n.len != null) o.endAt = tempo.beatToSec(n.beat + n.len);
+    return o;
+  }));
   return { chart: source.chart.filter(e => !rested.has(e.id)), rhythm: notes, rested: data.rested.length };
 }
 
