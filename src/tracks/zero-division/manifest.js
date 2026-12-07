@@ -1,13 +1,13 @@
-// TRACK 04 — ZERO DIVISION · manifest (PRODUCTION, P0–P2 done → P3 chart verification). Metadata only —
-// never import audio, charts or renderers here. Not playable yet: the charts pass their gates but the
-// stage tests and the P4 QA are still open, so the library lists it as IN PRODUCTION only. Full spec and production record: docs/tracks/04-zero-division.md.
+// TRACK 04 — ZERO DIVISION · activated for owner playtesting; formal P4 QA pending.
+// Metadata only — never import audio, charts or renderers here.
+// Full spec and production record: docs/tracks/04-zero-division.md.
 // Production steps and the gate for each status change: docs/TRACK_PRODUCTION_STANDARD.md. bpm, bars, beats
 // and lengthSec are the rendered song's (score.js / audio-meta.js); the id never changes — records are keyed by it.
 import { INK, PAPER } from '../../render/motifs.js';
 import { HAZARD } from '../../render/theme.js';
 
 export const MANIFEST = {
-  id: 'zero-division', no: '04', title: 'ZERO DIVISION', act: 'II', status: 'production', stage: 'P3',
+  id: 'zero-division', no: '04', title: 'ZERO DIVISION', act: 'II', status: 'playable', stage: 'done',
   bpm: 180, bars: 96, beats: 368, lengthSec: 122.7, levels: [7, 10, 12],
   genre: 'Glitch Hardcore / Artcore', key: 'D minor',
   mood: '혼돈, 계산의 쾌감, 쪼개지고 다시 모이는 세계',
