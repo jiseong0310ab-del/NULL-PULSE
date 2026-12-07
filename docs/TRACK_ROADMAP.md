@@ -1,31 +1,30 @@
-# NULL//PULSE — 스테이지 로드맵 (TRACK 01–05)
+# NULL//PULSE — 트랙 로드맵 (13곡 콘셉트 앨범)
 
-> 데이터상 위치: `src/tracks/registry.js` (`status: 'playable' | 'concept'`). `concept`인 곡은 곡 선택에 나오지 않고, 타이틀에는 "IN PRODUCTION"으로만 표기한다.
-> ID(`lost-signal`, `synaptic-error`, `afterlight`, `zero-division`, `after-the-end`)는 기록 키에 쓰이므로 바꾸지 않는다.
+> 앨범 전체 설계(서사·감정선·모티프·이음·팔레트·제작 순서): [ALBUM_MASTER_PLAN](ALBUM_MASTER_PLAN.md). 곡별 명세: `docs/tracks/NN-<id>.md`. 제작 절차와 게이트: [TRACK_PRODUCTION_STANDARD](TRACK_PRODUCTION_STANDARD.md). 병렬 작업: [PARALLEL_DEVELOPMENT](PARALLEL_DEVELOPMENT.md). 엔진 확장: [ENGINE_EXTENSIONS](ENGINE_EXTENSIONS.md).
+> 데이터상 위치: 곡마다 `src/tracks/<id>/manifest.js`, 순서는 `src/tracks/registry.js`. 상태는 `concept`(미착수) · `production`(제작 중) · `playable`(P4 게이트 통과)이며, `playable`만 곡 선택에 나오고 불러올 수 있다. 나머지는 라이브러리의 IN PRODUCTION 목록에만 "계획" 수치로 표시된다.
+> 현재 상태 보드: `npm run tracks:status`. ID는 기록 키에 쓰이므로 바꾸지 않는다 — `after-the-end`는 05번에서 13번으로 옮겼지만 ID는 그대로다.
 
-| No | 곡 | BPM | 장르 | 팔레트 (TrackVisualTheme) | 상태 |
-|---|---|---|---|---|---|
-| 01 | LOST SIGNAL | 130 | Emotional Electronic / Piano Glitch | B/W + HOT PINK `#FF1E56` | playable |
-| 02 | SYNAPTIC ERROR | 155 | Melodic D&B / Emotional Artcore | B/W + ACID GREEN `#B6FF2E` | playable (Phase III-D) |
-| 03 | AFTERLIGHT | 146 | Emotional Artcore / Ambient Breaks | WHITE `#F7F8F6` / PALE BLUE `#BCD3E6` / FADED GOLD `#C2A15E` | playable (Phase V P4 QA 진행 중) |
-| 04 | ZERO DIVISION | 180 | Artcore / Glitch Hardcore | B/W + ELECTRIC BLUE `#2F5BFF` | 콘셉트 |
-| 05 | AFTER THE END | 145 | Cinematic Electronic / Emotional Artcore | B/W + VERMILION `#FF4B1F` ⚠ | 콘셉트 |
+| No | 곡 | ID | BPM | 길이 | 장르 | 레벨 N/H/E | 팔레트 | 필요 확장 | 상태 | 명세 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 01 | LOST SIGNAL | `lost-signal` | 130 | 1:28.6 | Piano Glitch | 4/7/10 | 잉크 + HOT PINK | — | playable | [작곡](LOST_SIGNAL_COMPOSITION.md) |
+| 02 | SYNAPTIC ERROR | `synaptic-error` | 155 | 1:45.3 | Melodic D&B | 5/8/11 | 잉크 + ACID GREEN | — | playable | [작곡](SYNAPTIC_ERROR_COMPOSITION.md) |
+| 03 | AFTERLIGHT | `afterlight` | 146 | 1:45.2 | Emotional Artcore | 5/8/11 | 종이 + FADED GOLD / PALE BLUE | — | playable | [콘셉트](AFTERLIGHT_CONCEPT.md) · [작곡](AFTERLIGHT_COMPOSITION.md) |
+| 04 | ZERO DIVISION | `zero-division` | 180 | 2:02.7 | Glitch Hardcore | 7/10/12 | 잉크 + ELECTRIC BLUE | E1 E2 | concept | [04](tracks/04-zero-division.md) |
+| 05 | FALSE MEMORY | `false-memory` | 138 | 2:05.2 | Dreamcore | 5/9/12 | 인화지 + PERIWINKLE / MINT | E3 | concept | [05](tracks/05-false-memory.md) |
+| 06 | GRAVITY WELL | `gravity-well` | 165 | 2:08.0 | Dark Electronic | 6/10/13 | 심흑 + SODIUM / GRAPHITE | E4 | concept | [06](tracks/06-gravity-well.md) |
+| 07 | CHROMATIC VEIL | `chromatic-veil` | 174 | 2:06.9 | Jazz Artcore | 6/9/12 | 벨벳 + TEAL / SAFFRON | E5 | concept | [07](tracks/07-chromatic-veil.md) |
+| 08 | PARADOX | `paradox` | 190 | 2:06.3 | Neurofunk | 8/11/13 | 잉크·종이 반분 + ULTRAVIOLET | E3 | concept | [08](tracks/08-paradox.md) |
+| 09 | SILENT BLUE | `silent-blue` | 110 | 1:44.7 | Ambient Piano | 3/7/11 | 남색 + ICE / DUSK | E6 | concept | [09](tracks/09-silent-blue.md) |
+| 10 | GOD COMPLEX | `god-complex` | 200 | 2:14.4 | Orchestral Hardcore | 8/11/13 | 대리석 + IMPERIAL VIOLET / GILT | E3 | concept | [10](tracks/10-god-complex.md) |
+| 11 | EVENT HORIZON | `event-horizon` | 210 | 2:12.6 | Speedcore | 9/12/14 | 백색 + PHOTON | E5 | concept | [11](tracks/11-event-horizon.md) |
+| 12 | NULL//PULSE | `null-pulse` | 222 | 2:31.4 | Experimental Artcore | 10/13/14 | 잉크 + NULL WHITE(무채색) | E1–E6 | concept | [12](tracks/12-null-pulse.md) |
+| 13 | AFTER THE END | `after-the-end` | 145 | 2:52.1 | Cinematic Artcore | 7/10/13 | 재빛 종이 + HOT PINK / ASH | E3 E6 | concept | [13](tracks/13-after-the-end.md) |
 
-⚠ 버밀리언은 위험면 핫핑크와 색상 차가 약 27°로 `validateTheme`의 최소 40°에 못 미친다. 이 곡을 만들 때 액센트를 조정하거나, 위험 패턴의 대안을 같은 수준으로 검증해야 한다(테스트가 현재 이 상태를 실패로 표시한다).
+앨범 합계 ≈ **27분 3초**(01–03 실측 + 04–13 목표). 04–13의 BPM·마디·길이는 P0에서 조정할 수 있지만 순서와 제목은 고정이다. 수치를 바꾸면 매니페스트를 고치고 `npm test`(타이밍·앨범 합계 25–30분 검사)를 통과시킨다.
 
-## 공통 세계관: 하나의 모티프
+**색 규칙**: 곡마다 TrackVisualTheme(바탕·강조·보조)만 바뀌고, NP GRID·레이어·노트 그래픽·HUD 배치는 공유한다. **위험면은 모든 곡에서 핫핑크 + 잉크 45° 사선 + 이중 외곽선**으로 같다. 강조색은 위험 핫핑크와 색상 40° 이상(01·13은 핫핑크 자체, 12는 무채색이라 예외), 같은 바탕의 두 곡은 강조색이 20° 이상 떨어진다(`tests/registry.test.mjs`). Phase III의 AFTER THE END 버밀리언 계획은 위험색과 27°밖에 떨어지지 않아 폐기했다.
 
-네 곡은 TRACK 01의 4음 모티프 **S = F–A♭–C–(B♭)** 를 공유한다. B♭는 해결되지 않은 sus4, 즉 "응답 없는 신호"다.
-
-| 곡 | S의 운명 |
-|---|---|
-| 01 LOST SIGNAL | 제시 → 발전 → 한 음씩 소멸 (응답 없음) |
-| 02 SYNAPTIC ERROR | 16분음표로 압축(축소) — 신호가 과부하되어 폭주 |
-| 03 AFTERLIGHT | 느려진 확대(augmentation)와 장조의 빛 — 응답의 예감 |
-| 04 ZERO DIVISION | 음이 옥타브·박자로 쪼개져 흩어짐(분할) |
-| 05 AFTER THE END | 처음으로 B♭ → A♭으로 해결, F단조 → A♭장조. 응답이 온다 |
-
-**색 규칙 (Phase III):** 곡마다 **액센트**만 바뀐다(`src/render/theme.js` TrackVisualTheme). 잉크/종이 바탕, NP GRID, 레이어, 노트 그래픽, HUD 배치는 공유한다. **위험면은 모든 곡에서 핫핑크 + 잉크 45° 사선 + 이중 외곽선**으로 유지해 어떤 곡에서도 "핑크 사선 = 죽음"이 같은 뜻이다. 액센트는 아레나 밖에서만 100%이고 안에서는 DEEP 틴트(0.3)나 3–5 px 디테일이다. 차별화의 중심은 여전히 공간 구조·움직임·리듬·타이포그래피다.
+**공통 모티프**: 13곡 모두 TRACK 01의 4음 S = F–A♭–C–(B♭)의 변형이다. 곡별 연산(축소·확대·분할·잘못된 3도·하강·재화성·회문·두 음·팡파르·신장·부재·해결)은 마스터 플랜 §5.
 
 ---
 
@@ -57,76 +56,26 @@
 
 ---
 
-## TRACK 03 — AFTERLIGHT playable (Phase V P4 QA 진행 중)
+## TRACK 03 — AFTERLIGHT ✅ playable (Phase VI 최종 검수 완료, 실기기 제외)
 
-146 BPM · B♭ major · 64마디 / 105.2초 · NORMAL 5 / HARD 8 / EXPERT 11. 음원과 세 채보 구현 및 곡 선택 활성화 완료. 상세: [AFTERLIGHT_COMPOSITION.md](AFTERLIGHT_COMPOSITION.md). 최종 브라우저 및 실기기 QA는 진행 중.
-
----
-
-## TRACK 04 — ZERO DIVISION (concept)
-
-| 항목 | 설계 |
-|---|---|
-| BPM / 길이 | 180 BPM, 90마디 = 120.0 s |
-| 장르 | Artcore / Glitch Hardcore |
-| 조성 | D minor |
-| 감성 | 혼돈, 붕괴, 극한의 속도 |
-| 난이도 | EXPERT (Lv.10) — 최소 예고 1.25박(0.42 s), 최대 14개/초 |
-
-**구조**
-
-| 섹션 | 마디 | 내용 |
-|---|---|---|
-| INTRO | 1–8 | 피아노 독주 고속 아르페지오 |
-| BUILD | 9–16 | 하드코어 킥 롤 |
-| DROP | 17–32 | 4비트 하드코어 킥, 슈퍼소, 피아노 리프 |
-| DIVISION | 33–48 | 7/8·5/8 마디 교차(박자 분할), S가 옥타브마다 조각남 |
-| BREAKDOWN | 49–56 | 글리치 피아노, 무박 구간 |
-| BUILD 2 | 57–64 | 라이저 + 브레이크 촙 |
-| FINAL | 65–80 | 최고 밀도, 두 개의 리드가 S를 주고받음 |
-| OUTRO | 81–90 | 0으로 나눔 — 모든 소리가 한 샘플로 붕괴 |
-
-**공격 매핑:** 킥 → 고밀도 복합(십자 + 사선 + 블록), 스네어 → **체커보드 파편**(기존 ENDLESS의 이동 블록 레인 확장), 브레이크 촙 → 아레나 **분할**(반/사분/팔분 구역이 차례로 위험 지대), 박자 변화 → 패턴 주기가 7·5로 바뀜.
-
-**공간:** 재귀 분할. 필인마다 아레나가 반, 사분, 팔분으로 나뉘고 각 칸의 좌표계가 따로 회전한다.
-
-**필요 엔진 확장:** `TempoMap`에 박자표 변경(`beatsPerBar` 세그먼트), 구역 해저드 타입(`zone`), 이동 블록 레인의 탈출 검사.
+146 BPM · B♭ major · 64마디 / 105.2초 · NORMAL 5 / HARD 8 / EXPERT 11. 음원과 세 채보 구현 및 곡 선택 활성화 완료. 상세: [AFTERLIGHT_COMPOSITION.md](AFTERLIGHT_COMPOSITION.md). Phase VI-1에서 실제 앱으로 세 난이도를 끝까지 플레이하고 기록·포스터·프리뷰·가독성·성능·광과민·회귀를 검수했다(DEVELOPMENT_PROGRESS VI-1). 실기기 검수는 미수행.
 
 ---
 
-## TRACK 05 — AFTER THE END (concept)
-
-| 항목 | 설계 |
-|---|---|
-| BPM / 길이 | 145 BPM, 90마디 = 149.0 s |
-| 장르 | Cinematic Electronic / Emotional Artcore |
-| 조성 | F minor → A♭ major (마지막 18마디) |
-| 감성 | 종말 이후의 고요함, 감정적 폭발 |
-| 난이도 | MASTER (Lv.13) — 최소 예고 1박(0.41 s), 대시 필수 패턴 포함 |
-
-**구조**
-
-| 섹션 | 마디 | 내용 |
-|---|---|---|
-| PROLOGUE | 1–8 | 드럼 없음. S가 처음으로 끝까지 연주되고 B♭ → A♭으로 해결 |
-| RISE | 9–24 | 현악 패드·합창 신스, 템포감 상승(하프타임 → 원래 박) |
-| DROP I | 25–40 | 01–04의 리듬 언어를 모두 사용 |
-| MEMORY | 41–48 | 01–04의 훅을 인용 — 각 곡의 공간 구조가 잠깐씩 돌아옴 |
-| BOSS | 49–72 | 전용 보스: **모티프 S 자체가 움직이는 개체**. 음높이 = y좌표, 음이 울릴 때마다 레이저 발사 |
-| AFTER | 73–90 | A♭장조로 전조, 감정적 폭발 후 피아노 한 대만 남음 |
-
-**공격 매핑:** 모든 패턴의 유기적 조합 + 보스 개체(`entity` 타입: 경로, 속도, 발사 패턴을 채보에서 정의).
-
-**공간:** 빈 수평선 하나가 점점 아레나 전체가 된다. 마지막에 TRACK 01의 좌표 격자가 완전한 형태로 다시 나타난다.
-
-**필요 엔진 확장:** `entity` 해저드 타입과 경로 보간, 장시간 곡의 메모리 관리(디코드 버퍼 ≈ 57 MB @48 kHz) — 필요 시 스트리밍 검토.
-
 ---
+
+## TRACK 04–13
+
+곡별 명세는 `docs/tracks/`에 있다. Phase III–V에 이 파일에 있던 04·05 설계는 Phase VI 명세로 대체했다(04는 96마디·홀수 박자 구간 16마디로 재설계, AFTER THE END는 13번으로 이동하고 104마디·종이 바탕 핫핑크로 재설계).
 
 ## 제작 순서와 품질 게이트
 
-1. **음악 먼저:** 악보(`score.js`) → 렌더 → 측정(섹션 음량 곡선, 리미터 작업량) → **사람의 청취 승인**.
-2. **채보:** 공격 채보(`stage-source.js`) + 리듬 선택(`rhythm.js`) → `node tools/build-rhythm.mjs <id>` → 7개 시험 필드에서 기준 플레이어 전 PERFECT·노히트 → 프리뷰 감상 모드로 "음악에 맞는 인상" 확인 → 연습 모드 플레이테스트.
-3. **곡별 테스트 추가:** 형식, 모티프 변형 지점, 밀도 곡선, 마지막 음 클리어, 리듬 채보의 악보 일치·도달성.
-4. **테마:** `THEMES[id]`가 `validateTheme`을 통과해야 `playable`로 바꿀 수 있다.
-5. 난이도 곡선: 곡마다 NORMAL/HARD/EXPERT 세 채보. 01 Lv4/7/10 → 02 Lv5/8/11 → 03 Lv5/8/11 → 04 Lv7/10/13 → 05 Lv8/11/14.
+절차·완료 기준·인계 형식은 [TRACK_PRODUCTION_STANDARD](TRACK_PRODUCTION_STANDARD.md). 요약:
+
+1. **P0 음악** — `score.js` → 렌더 → 측정 → 사람의 청취 승인. 게이트: 음원·메타데이터·매니페스트 일치.
+2. **P1 기믹·엔진** — 필요한 공통 엔진 확장을 RFC([ENGINE_EXTENSIONS](ENGINE_EXTENSIONS.md))대로 구현하고 회귀 테스트. 게이트: 확장 구현 완료(`src/engine/extensions.js`), `track.js` 로드.
+3. **P2 아트·연출** — 테마·커버·배경·진입·결과 포스터(`art.js` 플러그인). 게이트: 테마 검증, 그림 함수 존재.
+4. **P3 세 채보** — NORMAL/HARD/EXPERT 독립 작성 → `build-rhythm` → 검증기·기준 플레이어. 게이트: 레벨 일치, 큐·예고 검사, 세 채보가 서로 다름.
+5. **P4 검수·활성화** — 실제 앱 검수 후 매니페스트 `status: 'playable'`. 게이트: `npm run track:gate -- <id>` 전부 ✓.
+
+권장 제작 순서(엔진 확장 의존성 기준): 05 → 09 → 08 → 04 → 06 → 07·11 → 10 → 13 → 12 (마스터 플랜 §10).

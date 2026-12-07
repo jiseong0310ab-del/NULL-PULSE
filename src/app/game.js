@@ -13,8 +13,9 @@ import { titlePoster, resultPoster } from '../render/posters.js';
 import { entryArt, drawEntry } from '../render/stage-entry.js';
 import { themeOf, themeCss, uiOf } from '../render/theme.js';
 import { Library } from './library.js';
+import { loadTrackArt } from '../render/track-art.js';
 import { PreviewPlayer } from './preview.js';
-import { libraryModel, recordSummary, levelCells, duration } from './library-model.js';
+import { libraryModel, recordSummary, levelCells, duration, rosterLines } from './library-model.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -41,10 +42,16 @@ const audio = new GameAudio(settings);
 const previewer = new PreviewPlayer(audio);
 const shelfModel = libraryModel(TRACKS);
 const entries = shelfModel.shelf;
+// tracks that ship their own art (manifest art: 'module') install it before any menu paints
+await loadTrackArt(entries);
 const canvas = $('arena'), arena = new ArenaRenderer(canvas);
 const health = [...$('health').children], beats = [...$('beats').children];
 let scene = 'title', selection = 0, track, difficulty, session, revision = 0;
 let trimming = false; // a history.back() of our own is on its way (see the back guard below)
+// QA only: `?autopilot` lets the reference player (src/engine/autopilot.js) drive stage and
+// practice runs in the real app, so a whole chart can be played to its end in a browser. Its runs
+// are never written to the record store and the result says so.
+const qaPilot = new URLSearchParams(location.search).has('autopilot') ? import('../engine/autopilot.js') : null;
 let freshBest = null; // { track, difficulty } of the best the last stage set — marked NEW until the next stage
 let busy = false, listeningContext, previewRevision = 0, previewPending = false;
 const DIFFICULTY_IDS = ['normal', 'hard', 'expert'];
@@ -69,7 +76,7 @@ const firstVisit = !read(visitedKey, false);
 let resultState = {}, titleExit = null;
 const posters = {
   title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t, {
-    playable: entries.map(e => e.no), intensity: firstVisit ? 1 : 0.4, speed: firstVisit ? 1 : 1.8,
+    roster: rosterLines(TRACKS), intensity: firstVisit ? 1 : 0.4, speed: firstVisit ? 1 : 1.8,
     exit: titleExit == null ? null : (performance.now() - titleExit) / 1000,
   }), { reduced: motion }),
   result: new PosterStage($('result-poster'), (p, W, H, t) => resultPoster(p, W, H, t, resultState), { reduced: motion, settleAfter: 2.4 }),
@@ -125,7 +132,7 @@ function libraryButtons() {
 
 /** Menus follow the selected track's TrackVisualTheme (accent, text on accent, ground, title cut). */
 function applyTheme(theme) {
-  const resolved = themeOf(theme?.id ?? 'lost-signal');
+  const resolved = themeOf(theme ?? 'lost-signal');
   document.documentElement.dataset.ground = theme ? (resolved.ground ?? 'dark') : 'dark';
   for (const [key, value] of Object.entries(themeCss(resolved))) document.documentElement.style.setProperty(key, value);
 }
@@ -404,7 +411,13 @@ async function start(mode = 'stage', section = null) {
     measureArena();
     const run = new StageRun({ track: song, rect: arena.rect, from, mode,
       startAt: section?.start ?? 0, endAt: section?.end, feedback: effect });
-    session = { run, song, mode, section, begin, state: 'playing', clockReady: false, flashAt: song.presentation?.invertAt
+    let autopilot = false;
+    if (qaPilot && ['stage', 'practice'].includes(mode)) {
+      const pilot = new (await qaPilot).Autopilot(run), step = run.step.bind(run);
+      run.step = () => { pilot.steer(); step(); };
+      autopilot = true;
+    }
+    session = { run, song, mode, section, begin, autopilot, state: 'playing', clockReady: false, flashAt: song.presentation?.invertAt
       ? song.tempo.posToSec(...song.presentation.invertAt) : Infinity };
     session.samples = new Map();
     // the controls guide is for the first three stage runs only (then it is HUD noise)
@@ -733,7 +746,7 @@ function complete() {
   session.state = 'over';
   audio.stop();
   resetInput();
-  const { newBest } = records.put(track.id, difficulty.id, result);
+  const { newBest } = session.autopilot ? { newBest: false } : records.put(track.id, difficulty.id, result);
   freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: difficulty.id } : null;
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');
@@ -747,8 +760,9 @@ function complete() {
   $('result-score').setAttribute('aria-label', `${result.score.toLocaleString('ko-KR')}점`);
   const bar = Math.max(1, Math.min(song.bars, Math.ceil(result.progress * song.bars)));
   $('result-meta').textContent = `RESULT // TR.${song.no} ${song.title} // ${difficulty.label} // BAR ${String(bar).padStart(2, '0')}/${song.bars} // SYNC ${Math.floor(result.syncRate * 100)}%`;
-  $('record').hidden = !newBest && !result.noHit;
-  $('record').textContent = [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : ''].filter(Boolean).join(' · ');
+  $('record').hidden = !newBest && !result.noHit && !session.autopilot;
+  $('record').textContent = session.autopilot ? 'AUTOPILOT (QA) — 기록하지 않음'
+    : [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : ''].filter(Boolean).join(' · ');
   const rows = [
     ['RHYTHM COMBO', result.combo], ['MAX COMBO', result.maxCombo],
     ['ACCURACY', (100*result.accuracy).toFixed(1)+'%'], ...Object.entries(result.counts),

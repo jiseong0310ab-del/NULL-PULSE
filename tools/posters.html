@@ -15,6 +15,8 @@
 //   tools/posters.html?t=0.4   (mid-animation)   default = settled frames
 import { CanvasPen } from '../src/render/pen.js';
 import { albumArt, synapticArt, afterlightArt, titlePoster, resultPoster } from '../src/render/posters.js';
+import { TRACKS } from '../src/tracks/registry.js';
+import { rosterLines } from '../src/app/library-model.js';
 
 await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search), t = q.has('t') ? Number(q.get('t')) : 1e9, dpr = Number(q.get('dpr')) || 2;
@@ -25,7 +27,7 @@ function figure(label, W, H, paint) {
   const cap = document.createElement('figcaption'); cap.textContent = label;
   fig.append(c, cap); document.body.append(fig);
 }
-for (const W of [320, 390, 430]) figure(`TITLE ${W}`, W, Math.round(W * 1.72), (p, w, h) => titlePoster(p, w, h, t, { playable: ['01', '02', '03'] }));
+for (const W of [320, 390, 430]) figure(`TITLE ${W}`, W, Math.round(W * 1.72), (p, w, h) => titlePoster(p, w, h, t, { roster: rosterLines(TRACKS) }));
 figure('ALBUM ART', 390, 390, (p, w) => albumArt(p, w, t));
 figure('ALBUM ART — TR.02', 390, 390, (p, w) => synapticArt(p, w, t));
 figure('ALBUM ART — TR.03', 390, 390, (p, w) => afterlightArt(p, w, t));

@@ -63,17 +63,19 @@ export const THEMES = {
     motifs: ['afterimage bands', 'light leaks', 'thin gold rules', 'long horizon'],
     ui: { title: 'wire', aspect: 0.72, cut: [0.6, 0.62], slip: 0, entrance: 'drift' },
   },
-  'zero-division': {
-    id: 'zero-division', name: 'B/W + ELECTRIC BLUE', ink: INK, paper: PAPER, accent: '#2F5BFF', accentInk: PAPER, hazard: HAZARD, ground: 'dark',
-    motifs: ['recursive subdivision', 'split mirrors', 'checker shards', 'division signs'],
-  },
-  'after-the-end': {
-    id: 'after-the-end', name: 'B/W + VERMILION', ink: INK, paper: PAPER, accent: '#FF4B1F', accentInk: INK, hazard: HAZARD, ground: 'dark',
-    motifs: ['empty horizon', 'single line', 'returning LOST SIGNAL motif'],
-  },
+  // TRACK 04–13 carry their themes in their own manifests (src/tracks/<id>/manifest.js), so a track in
+  // production never edits this shared file; themeOf() accepts those theme objects directly.
 };
 
-export const themeOf = idOrTrack => THEMES[typeof idOrTrack === 'string' ? idOrTrack : idOrTrack?.id] ?? THEMES['lost-signal'];
+/** A theme by id, a theme object as is, or a track / registry entry's theme (LOST SIGNAL when unknown). */
+export function themeOf(x) {
+  if (x && typeof x === 'object') {
+    if (x.accent) return x;
+    if (x.theme?.accent) return x.theme;
+    x = x.id;
+  }
+  return THEMES[x] ?? THEMES['lost-signal'];
+}
 
 // ------------------------------------------------------------------ colour checks
 const rgb = hex => { const v = parseInt(hex.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -89,24 +91,44 @@ export function hue(hex) {
   return (h * 60 + 360) % 360;
 }
 export const hueDistance = (a, b) => { const d = Math.abs(hue(a) - hue(b)) % 360; return Math.min(d, 360 - d); };
+/** HSL saturation 0–1. Below ACHROMATIC a colour has no hue worth comparing (white, greys, black). */
+export function saturation(hex) {
+  const [r, g, b] = rgb(hex).map(c => c / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  return max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+}
+export const ACHROMATIC = 0.1;
+export const isAchromatic = hex => saturation(hex) < ACHROMATIC;
 
 /** Minimum hue separation between a track's accent and its hazard fill (unless they are the same colour by design). */
 export const MIN_HAZARD_HUE = 40;
 
 /**
  * Problems that keep a theme from shipping (empty = OK).
- * LOST SIGNAL's accent *is* the hazard pink by design (the brand track); every other track's
- * accent must stay clearly apart from the hazard so decoration can never read as an attack.
+ * LOST SIGNAL's accent *is* the hazard pink by design (the brand track, and AFTER THE END answers
+ * it on paper); every other chromatic accent must stay clearly apart from the hazard so decoration
+ * can never read as an attack. Hazards are told apart by their pattern (45° stripes + double
+ * contour), never by colour alone.
  */
 export function validateTheme(theme) {
   const problems = [];
   if (contrast(theme.accent, theme.accentInk) < 4.5) problems.push(`accent text contrast ${contrast(theme.accent, theme.accentInk).toFixed(2)} < 4.5`);
   if (contrast(theme.ink, theme.paper) < 12) problems.push('ground contrast too low');
+  // an achromatic accent (NULL//PULSE's white) cannot be mistaken for the hazard pink by hue
   const same = theme.accent.toLowerCase() === theme.hazard.toLowerCase();
-  if (!same && hueDistance(theme.accent, theme.hazard) < MIN_HAZARD_HUE) problems.push(`accent hue only ${hueDistance(theme.accent, theme.hazard).toFixed(0)}° from hazard`);
+  if (!same && !isAchromatic(theme.accent) && hueDistance(theme.accent, theme.hazard) < MIN_HAZARD_HUE) problems.push(`accent hue only ${hueDistance(theme.accent, theme.hazard).toFixed(0)}° from hazard`);
   // the hazard must stand out from both grounds
   if (contrast(theme.hazard, theme.ink) < 3 || contrast(theme.hazard, theme.paper) < 3) problems.push('hazard contrast against a ground < 3');
   return problems;
+}
+
+/** Minimum accent hue separation between two tracks on the same ground (both accents chromatic). */
+export const MIN_TRACK_HUE = 20;
+/** Can two themes be told apart at a glance? (different ground, an achromatic accent, or ≥ MIN_TRACK_HUE apart) */
+export function distinctThemes(a, b) {
+  if ((a.ground ?? 'dark') !== (b.ground ?? 'dark')) return true;
+  if (a.accent.toLowerCase() === b.accent.toLowerCase()) return false;
+  if (isAchromatic(a.accent) || isAchromatic(b.accent)) return true;
+  return hueDistance(a.accent, b.accent) >= MIN_TRACK_HUE;
 }
 
 /** Menu presentation of a theme (defaults for tracks that do not define one). */

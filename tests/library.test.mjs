@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS } from '../src/tracks/registry.js';
-import { libraryModel, recordSummary, previewWindow, levelCells, duration, nearest } from '../src/app/library-model.js';
+import { libraryModel, recordSummary, previewWindow, levelCells, duration, nearest, sortTracks, filterTracks, byAct, numberSpan, rosterLines } from '../src/app/library-model.js';
+import { TempoMap } from '../src/engine/tempo-map.js';
 import { records } from '../src/engine/scoring.js';
 
 function withStorage(entries, fn) {
@@ -17,9 +18,9 @@ function withStorage(entries, fn) {
 test('the shelf holds only playable tracks; the rest is IN PRODUCTION', () => {
   const m = libraryModel(TRACKS);
   assert.deepEqual(m.shelf.map(t => t.id), ['lost-signal', 'synaptic-error', 'afterlight']);
-  assert.deepEqual(m.production.map(t => t.id), ['zero-division', 'after-the-end']);
+  assert.deepEqual(m.production.map(t => t.no), ['04', '05', '06', '07', '08', '09', '10', '11', '12', '13']);
   assert.equal(m.countLabel, '03');
-  assert.equal(m.total, 5);
+  assert.equal(m.total, 13);
   assert.ok(m.production.every(t => typeof t.load !== 'function'), 'nothing in production can be loaded');
 });
 
@@ -81,4 +82,41 @@ test('level meter, duration label and carousel snapping', () => {
   assert.equal(duration(88.6), '01:28.6');
   assert.equal(nearest([100, 300, 500], 320), 1);
   assert.equal(nearest([100, 300, 500], 9999), 2);
+});
+
+test('preview window uses the bar length at the sample point, even across a tempo change', () => {
+  const tempo = new TempoMap({ bpm: 120, changes: [{ beat: 32, bpm: 180 }] });
+  const at = tempo.beatToSec(64); // bar 17, inside the 180 BPM segment
+  const w = previewWindow({ tempo, sample: { at, duration: 12 } });
+  assert.ok(Math.abs(w.barSec - 4 * 60 / 180) < 1e-9, `bar ${w.barSec}s`);
+  assert.equal(w.bars, 9);
+});
+
+test('13+ albums: sort and filter are pure and stable; acts group the album', () => {
+  const ids = list => list.map(t => t.no).join(' ');
+  assert.equal(ids(sortTracks(TRACKS)), ids(TRACKS));
+  assert.equal(ids(sortTracks(TRACKS, { by: 'bpm' })).split(' ')[0], '09', 'SILENT BLUE is the slowest');
+  assert.equal(ids(sortTracks(TRACKS, { by: 'bpm', descending: true })).split(' ')[0], '12');
+  assert.equal(sortTracks(TRACKS, { by: 'level', difficulty: 'expert', descending: true })[0].no, '11', 'ties keep album order');
+  assert.equal(sortTracks(TRACKS, { by: 'length' }).at(-1).id, 'after-the-end');
+  assert.throws(() => sortTracks(TRACKS, { by: 'mood' }));
+  const before = ids(TRACKS); sortTracks(TRACKS, { by: 'title' }); assert.equal(ids(TRACKS), before, 'no mutation');
+  assert.equal(ids(filterTracks(TRACKS, { status: 'playable' })), '01 02 03');
+  assert.equal(filterTracks(TRACKS, { status: 'production' }).length, 10);
+  assert.equal(ids(filterTracks(TRACKS, { act: 'II' })), '04 05 06');
+  assert.equal(ids(filterTracks(TRACKS, { ground: 'paper' })), '03 05 10 11 13');
+  assert.equal(ids(filterTracks(TRACKS, { bpm: [200, 230] })), '10 11 12');
+  assert.equal(ids(filterTracks(TRACKS, { level: [1, 4], difficulty: 'normal' })), '01 09');
+  assert.equal(ids(filterTracks(TRACKS, { text: 'artcore' })), '02 03 04 07 12 13');
+  assert.deepEqual(byAct(TRACKS).map(g => [g.act, g.tracks.length]), [['I', 3], ['II', 3], ['III', 3], ['IV', 3], ['CODA', 1]]);
+});
+
+test('title roster lines come from the registry and stay short with 13 tracks', () => {
+  assert.equal(numberSpan(TRACKS.slice(3)), 'TR.04–13');
+  assert.equal(numberSpan([TRACKS[3], TRACKS[5]]), 'TR.04 06');
+  const r = rosterLines(TRACKS);
+  assert.equal(r.playable, 'TR.01 LOST SIGNAL 130  /  TR.02 SYNAPTIC ERROR 155  /  TR.03 AFTERLIGHT 146  ·  PLAYABLE');
+  assert.equal(r.production, 'TR.04–13 · 10 TRACKS — IN PRODUCTION');
+  const all = TRACKS.map(t => ({ ...t, status: 'playable' }));
+  assert.deepEqual(rosterLines(all), { playable: 'TR.01–13 · 13 TRACKS  ·  PLAYABLE', production: '' });
 });

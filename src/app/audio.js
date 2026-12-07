@@ -1,14 +1,20 @@
 import { Conductor, AudioScheduler } from '../engine/conductor.js';
 import { createAudioContext, loadTrackAudio } from '../engine/audio-loader.js';
+import { AudioCache, AUDIO_BUDGET, decodedBytes } from './audio-cache.js';
 
 export class GameAudio {
-  constructor(settings, { cacheSize = 2 } = {}) {
+  constructor(settings, { cacheSize = 3 } = {}) {
     this.settings = settings;
     this.tones = new Set();
     // decoded tracks, least recently used first: the library preview and the stage share them, so
-    // moving between two albums (or from the preview into the stage) never decodes twice
-    this.cache = new Map();
-    this.cacheSize = cacheSize;
+    // moving between albums (or from the preview into the stage) never decodes twice. Bounded by an
+    // estimated memory budget (smaller in low-spec mode) as well as a count: 13 albums of up to
+    // ~60 MB of PCM each must never pile up on a phone.
+    this.cache = new AudioCache({
+      budget: () => (this.settings.low ? AUDIO_BUDGET.low : AUDIO_BUDGET.normal),
+      maxEntries: cacheSize,
+      onEvict: (id, entry) => entry.controller.abort(), // e.g. an in-flight download for an album the user already left
+    });
   }
 
   async unlock() {
@@ -29,19 +35,14 @@ export class GameAudio {
   /** Decoded audio for a track bundle (cached, LRU). Concurrent calls share one download. */
   load(track) {
     const hit = this.cache.get(track.id);
-    if (hit) { this.cache.delete(track.id); this.cache.set(track.id, hit); return hit.promise; }
+    if (hit) return hit.promise;
     const controller = new AbortController();
     const entry = { controller };
     entry.promise = loadTrackAudio(this.ctx, track.audio.url, track.audio, { signal: controller.signal }).catch(error => {
-      if (this.cache.get(track.id) === entry) this.cache.delete(track.id);
+      this.cache.delete(track.id, entry);
       throw error;
     });
-    this.cache.set(track.id, entry);
-    while (this.cache.size > this.cacheSize) {
-      const [id, old] = this.cache.entries().next().value;
-      old.controller.abort(); // an in-flight download for an album the user already left
-      this.cache.delete(id);
-    }
+    this.cache.put(track.id, entry, decodedBytes(track.audio, this.ctx?.sampleRate));
     return entry.promise;
   }
 
