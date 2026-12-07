@@ -9,6 +9,7 @@
 // The top-right 54×54 px stays empty for the DOM pause button.
 import * as M from './motifs.js';
 import * as T from './lettering.js';
+import { contrast } from './theme.js';
 
 const { INK, PAPER, clamp, ease, hash } = M;
 const JUDGE = { just: 'JUST', good: 'SYNC', hit: 'HIT', graze: 'GRAZE' };
@@ -32,6 +33,9 @@ export function drawHUD(r, t, s, st) {
   const top = rect.t, foot = H - rect.b, d = st.d, sec = st.section, sch = st.scheme;
   const topBand = st.band?.top, botBand = st.band?.bottom;
   const ACC = st.accent ?? M.SIGNAL, onAcc = s.track.theme?.accentInk ?? INK;
+  // Never draw low-contrast accent text on paper (e.g. gold on #F7F8F6 = 2.30:1 < 3:1)
+  const accWeak = contrast(ACC, sch.bg) < 3;
+  const accText = accWeak ? sch.fg : ACC;
   const tf = topBand ? onAcc : sch.fg, bf = botBand ? onAcc : sch.fg; // text colour per band
   ctx.save();
 
@@ -70,9 +74,15 @@ export function drawHUD(r, t, s, st) {
     // ---------------------------------------------------------------- CHAIN
     if (hud.combo !== memo.combo) { memo.comboPrev = memo.combo ?? 0; memo.combo = hud.combo; memo.comboT = memo.comboPrev === 0 && hud.combo === 0 ? -Infinity : t; }
     const cAge = t - memo.comboT, hot = hud.combo > 1, broke = hud.combo === 0 && memo.comboPrev > 1 && cAge < 0.45;
-    const cx = W - PAUSE_ZONE, chainColor = topBand ? onAcc : ACC;
+    const cx = W - PAUSE_ZONE, chainColor = topBand ? onAcc : accText;
     const pop = motion && cAge < 0.16 && !broke ? 1 - cAge / 0.16 : 0;
-    T.draw(ctx, `×${hud.combo}`, cx, y0, {
+    const chainWord = `×${hud.combo}`;
+    if (accWeak && !topBand && hot) {
+      const cw = T.measure(chainWord, size);
+      ctx.globalAlpha = 0.85; ctx.fillStyle = ACC; ctx.fillRect(cx - cw, y0 + size + 2, cw, 3);
+      ctx.globalAlpha = 1;
+    }
+    T.draw(ctx, chainWord, cx, y0, {
       size, align: 'right', color: hot || broke ? chainColor : tf, alpha: hot ? 1 : broke ? 1 - cAge / 0.45 : 0.4,
       mode: broke ? 'stencil' : 'fill',
       part: pop || broke ? (gi, pi, p) => ({ dy: pop ? (p.row < 2.5 ? -5 : 5) * pop : (hash(gi, pi) - 0.5) * 30 * cAge }) : null,
@@ -105,7 +115,7 @@ export function drawHUD(r, t, s, st) {
       if (i < alive) { ctx.fillStyle = bf; ctx.fillRect(x, y, b, b); }
       else {
         ctx.strokeStyle = bf; ctx.globalAlpha = 0.45; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, b - 1, b - 1);
-        ctx.globalAlpha = 1; ctx.strokeStyle = botBand ? onAcc : ACC; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, y + b - 2); ctx.lineTo(x + b - 2, y + 2); ctx.stroke();
+        ctx.globalAlpha = 1; ctx.strokeStyle = botBand ? onAcc : (accWeak ? r.hazard ?? M.SIGNAL : ACC); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, y + b - 2); ctx.lineTo(x + b - 2, y + 2); ctx.stroke();
       }
     }
     const hAge = t - (memo.hpT ?? -Infinity);
@@ -134,7 +144,10 @@ export function drawHUD(r, t, s, st) {
   for (let i = 0; i < 4; i++) {
     const on = t >= 0 && i === d.beat - 1, x = x0 + i * (cw + gap);
     ctx.globalAlpha = on ? 1 : 0.45; ctx.fillStyle = on && i === 0 && !botBand ? ACC : bf; ctx.strokeStyle = bf; ctx.lineWidth = 1;
-    if (on) ctx.fillRect(x, cy, cw, 7); else ctx.strokeRect(x + 0.5, cy + 0.5, cw - 1, 6);
+    if (on) {
+      ctx.fillRect(x, cy, cw, 7);
+      if (i === 0 && !botBand && accWeak) ctx.strokeRect(x + 0.5, cy + 0.5, cw - 1, 6);
+    } else ctx.strokeRect(x + 0.5, cy + 0.5, cw - 1, 6);
   }
   ctx.fillStyle = bf;
   for (let i = 0; i < 16; i++) {
@@ -170,7 +183,7 @@ export function drawHUD(r, t, s, st) {
     }
     const rAge = t - (memo.readyT ?? -Infinity);
     if (motion && rAge >= 0 && rAge < 0.25) {
-      ctx.globalAlpha = 1 - rAge / 0.25; ctx.strokeStyle = ACC; ctx.lineWidth = 2;
+      ctx.globalAlpha = 1 - rAge / 0.25; ctx.strokeStyle = accText; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(pl.x, pl.y, R + rAge * 24, 0, M.TAU); ctx.stroke();
     }
     ctx.restore();
@@ -186,9 +199,10 @@ export function drawHUD(r, t, s, st) {
     const tw = M.measure(ctx, word) + 10, th = 15;
     const x = clamp(p.x + 20, 4, W - tw - 4), y = clamp(p.y - 34 - (motion ? age * 18 : 0), rect.t + 2, H - th - 4);
     ctx.globalAlpha = 1 - ease(Math.max(0, age - 0.3) / 0.2);
-    ctx.strokeStyle = hot ? ACC : sch.fg; ctx.lineWidth = 1;
+    ctx.strokeStyle = hot ? accText : sch.fg; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(p.x + 9, p.y - 9); ctx.lineTo(x, y + th); ctx.stroke();
     ctx.fillStyle = hot ? ACC : sch.fg; ctx.fillRect(x, y, tw, th);
+    if (hot && accWeak) { ctx.strokeStyle = sch.fg; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, tw - 1, th - 1); }
     ctx.fillStyle = hot ? onAcc : sch.bg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     ctx.fillText(word, x + 5, y + th / 2 + 1);
   }

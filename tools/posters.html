@@ -14,7 +14,7 @@
 // Visual QA for the brand posters drawn with the pen back-ends:
 //   tools/posters.html?t=0.4   (mid-animation)   default = settled frames
 import { CanvasPen } from '../src/render/pen.js';
-import { albumArt, synapticArt, titlePoster, resultPoster } from '../src/render/posters.js';
+import { albumArt, synapticArt, afterlightArt, titlePoster, resultPoster } from '../src/render/posters.js';
 
 await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search), t = q.has('t') ? Number(q.get('t')) : 1e9, dpr = Number(q.get('dpr')) || 2;
@@ -25,9 +25,10 @@ function figure(label, W, H, paint) {
   const cap = document.createElement('figcaption'); cap.textContent = label;
   fig.append(c, cap); document.body.append(fig);
 }
-for (const W of [320, 390, 430]) figure(`TITLE ${W}`, W, Math.round(W * 1.72), (p, w, h) => titlePoster(p, w, h, t, { playable: ['01', '02'] }));
+for (const W of [320, 390, 430]) figure(`TITLE ${W}`, W, Math.round(W * 1.72), (p, w, h) => titlePoster(p, w, h, t, { playable: ['01', '02', '03'] }));
 figure('ALBUM ART', 390, 390, (p, w) => albumArt(p, w, t));
 figure('ALBUM ART — TR.02', 390, 390, (p, w) => synapticArt(p, w, t));
+figure('ALBUM ART — TR.03', 390, 390, (p, w) => afterlightArt(p, w, t));
 // Sample judgement records per rank (shape of ScoreKeeper.finish()).
 const rec = (P, G, g, M, extra = {}) => ({ counts: { PERFECT: P, GREAT: G, GOOD: g, MISS: M }, accuracy: (P + G * 0.8 + g * 0.5) / (P + G + g + M), ...extra });
 const base = { title: 'LOST SIGNAL', no: '01', difficulty: 'HARD', level: 7, progress: 1, phases: 6, date: '2026.12.07' };
@@ -43,7 +44,9 @@ for (const [rank, extra] of ranks) figure(`RESULT ${rank} (shared figure)`, 320,
 for (const [rank, extra] of ranks) figure(`TR.01 RESULT ${rank}`, 320, 400, (p, w, h) => resultPoster(p, w, h, t, { ...base, track: 'lost-signal', rank, ...extra }));
 const se = { title: 'SYNAPTIC ERROR', no: '02', track: 'synaptic-error', accent: '#B6FF2E', difficulty: 'EXPERT', level: 11, phases: 9 };
 for (const [rank, extra] of ranks) figure(`TR.02 RESULT ${rank}`, 320, 400, (p, w, h) => resultPoster(p, w, h, t, { ...base, ...se, rank, ...extra }));
-figure('TR.01 RESULT A · EXPORT 1080×1350 (shown at 1/3)', 360, 450, (p, w, h) => p.group({ scale: 1 / 3 }, q => resultPoster(q, 1080, 1350, t, { ...base, track: 'lost-signal', ...ranks[1][1], rank: 'A' })));
+const al = { title: 'AFTERLIGHT', no: '03', track: 'afterlight', accent: '#C2A15E', difficulty: 'HARD', level: 8, phases: 6 };
+for (const [rank, extra] of ranks) figure(`TR.03 RESULT ${rank}`, 320, 400, (p, w, h) => resultPoster(p, w, h, t, { ...base, ...al, rank, ...extra }));
+figure('TR.03 RESULT S · EXPORT 1080×1350 (shown at 1/3)', 360, 450, (p, w, h) => p.group({ scale: 1 / 3 }, q => resultPoster(q, 1080, 1350, t, { ...base, ...al, ...ranks[0][1], rank: 'S' })));
 document.body.dataset.ready = 'true';
 </script>
 </body>

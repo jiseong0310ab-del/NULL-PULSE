@@ -7,7 +7,7 @@
 // that a human will find the chart comfortable.
 import { SIM_STEP, WALK_SPEED, StageRun } from './stage.js';
 import { toPx, hazardDistance, CORE } from '../chart/geometry.js';
-import { NODE_RADIUS } from './pulse-sync.js';
+import { NODE_RADIUS, HOLD_RADIUS } from './pulse-sync.js';
 
 export const PHASE_STAND = 24;          // px from the beam centre line where the pilot waits
 /** +1 / -1: which side of a beam (angle in radians, through the origin) a point lies on. */
@@ -28,6 +28,30 @@ export class Autopilot {
   /** Steer for the next simulation step. Call once per SIM_STEP before run.step(). */
   steer() {
     const run = this.run, p = run.player, rect = run.rect, chart = run.track.chart;
+    // Stay inside any active HOLD NODE until it completes (micro-shift within HOLD_RADIUS if avoiding a hazard)
+    const activeHold = run.rhythm?.activeHolds?.size ? run.rhythm.activeHolds.values().next().value.n : null;
+    if (activeHold && run.t >= p.dashUntil) {
+      const [hx, hy] = toPx(rect, activeHold.x, activeHold.y);
+      let tx = hx, ty = hy;
+      if (this.avoid && this.blocked(p.x, p.y)) {
+        const inner = this.holdEscape(hx, hy);
+        if (inner) { [tx, ty] = inner; }
+        else {
+          const esc = this.escape(p, hx, hy);
+          if (esc) { [tx, ty] = esc; }
+        }
+      }
+      const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy);
+      run.release();
+      if (dist > 0.5) {
+        const stride = Math.min(dist, WALK_SPEED * SIM_STEP);
+        const ux = dx / dist, uy = dy / dist;
+        if (!(this.avoid && this.blocked(p.x + ux * stride * 6, p.y + uy * stride * 6) && !this.blocked(p.x, p.y))) {
+          run.drag(ux * stride / GAIN / 1.25, uy * stride / GAIN / 1.25);
+        }
+      }
+      return;
+    }
     while (this.index < this.notes.length && run.rhythm.events.has(this.notes[this.index].id)) this.index++;
     const n = this.notes[this.index];
     if (!n || run.t < Math.max(p.dashUntil, this.holdUntil)) return;
@@ -62,6 +86,20 @@ export class Autopilot {
     if (this.avoid && this.blocked(p.x + ux * stride * 6, p.y + uy * stride * 6) &&
         !this.blocked(p.x, p.y)) return;
     run.drag(ux * stride / GAIN / 1.25, uy * stride / GAIN / 1.25);
+  }
+
+  /** Find an unblocked position still inside an active HOLD NODE's sustain radius. */
+  holdEscape(hx, hy) {
+    const r = this.run.rect, maxR = HOLD_RADIUS - 4;
+    for (const rad of [6, 12, maxR]) {
+      for (let k = 0; k < 12; k++) {
+        const a = k * Math.PI / 6;
+        const x = Math.max(r.l, Math.min(r.r, hx + Math.cos(a) * rad));
+        const y = Math.max(r.t, Math.min(r.b, hy + Math.sin(a) * rad));
+        if (Math.hypot(x - hx, y - hy) <= maxR && !this.blocked(x, y, 8)) return [x, y];
+      }
+    }
+    return null;
   }
 
   escape(p, tx, ty) {

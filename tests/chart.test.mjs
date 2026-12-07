@@ -79,3 +79,52 @@ test('a deliberately impossible pattern is caught by the validator', () => {
   const r = simulateReachability(bad, { W: 390, H: 763, beatSec: tm.spb(0) });
   assert.equal(r.ok, false);
 });
+
+test('AFTERIMAGE HAZARD: compileChart expands echo repeats, validates sync on origin, and rejects malformed echo', () => {
+  const tm = new TempoMap({ bpm: 146 });
+  const compiled = compileChart([
+    { type: 'laser', at: [5, 0], x: 0.5, y: 0.3, angles: [0], width: 10, warn: 2.5, dur: 0.6, cue: 'bell', group: 'g1',
+      echo: { count: 2, beats: 1.5, decay: 0.85, dx: 0, dy: 0.15 } },
+  ], tm);
+  assert.equal(compiled.length, 3, 'origin + 2 echoes');
+  assert.deepEqual(compiled.map(e => e.echoIndex), [0, 1, 2]);
+  assert.equal(compiled[0].y, 0.3);
+  assert.equal(compiled[1].y, 0.45);
+  assert.equal(compiled[2].y, 0.6);
+  assert.ok(compiled[1].tHit > compiled[0].tHit && compiled[2].tHit > compiled[1].tHit);
+  assert.ok(compiled.every(e => e.tHit - e.tWarn >= 2.5 * tm.spb(0) - 1e-6), 'echo telegraphs satisfy warn');
+  // checkSync checks echoOriginPos against score.bell
+  const fakeScore = { drums: { kick: [], snare: [], clap: [], tom: [] }, arp: [], melody: [], bell: [{ pos: 64 }], bass: [], fx: { impacts: [], stutters: [] }, lastNote: { pos: 100 } };
+  assert.deepEqual(checkSync(compiled, fakeScore), []);
+  assert.throws(() => compileChart([{ type: 'laser', at: [2, 0], x: 0.5, y: 0.5, echo: { count: 0, beats: 1 } }], tm));
+  assert.throws(() => compileChart([{ type: 'laser', at: [2, 0], x: 0.5, y: 0.5, echo: { count: 2, beats: -1 } }], tm));
+  assert.throws(() => compileChart([{ type: 'laser', at: [2, 0], x: 0.5, y: 0.5, slide: { dx: NaN, dy: 0 } }], tm));
+});
+
+test('HORIZON BEAM: sliding laser moves continuously across active window and matches geometry', async () => {
+  const { arenaRect, laserLines, hazardDistance } = await import('../src/chart/geometry.js');
+  const tm = new TempoMap({ bpm: 146 });
+  const [beam] = compileChart([{ type: 'laser', at: [3, 0], x: 0.5, y: 0.25, angles: [0], width: 12, warn: 2, dur: 2, slide: { dx: 0, dy: 0.5 } }], tm);
+  const rect = arenaRect(390, 664);
+  const start = laserLines(beam, rect, beam.tHit)[0];
+  const mid = laserLines(beam, rect, (beam.tHit + beam.tEnd) / 2)[0];
+  const end = laserLines(beam, rect, beam.tEnd)[0];
+  assert.ok(Math.abs(start.y - (rect.t + 0.25 * rect.h)) < 1e-6);
+  assert.ok(Math.abs(mid.y - (rect.t + 0.5 * rect.h)) < 1e-6);
+  assert.ok(Math.abs(end.y - (rect.t + 0.75 * rect.h)) < 1e-6);
+  assert.ok(hazardDistance(beam, rect, mid.x, mid.y, (beam.tHit + beam.tEnd) / 2, tm.spb(0)) < 0);
+  assert.ok(hazardDistance(beam, rect, start.x, start.y, beam.tEnd, tm.spb(0)) > 100);
+  const reach = simulateReachability([beam], { W: 390, H: 664, beatSec: tm.spb(0) });
+  assert.equal(reach.ok, true);
+});
+
+test('bright-ground schemeFor uses AFTERLIGHT paper/ink palette and flags low-contrast gold text', async () => {
+  const { schemeFor } = await import('../src/render/shapes.js');
+  const { THEMES, contrast } = await import('../src/render/theme.js');
+  const sch = schemeFor('paper', THEMES.afterlight);
+  assert.equal(sch.bg, '#F7F8F6');
+  assert.equal(sch.fg, '#101418');
+  assert.ok(contrast(sch.bg, sch.fg) >= 17, 'ink on paper has high contrast');
+  assert.ok(contrast(THEMES.afterlight.accent, sch.bg) < 3, 'gold on paper < 3:1 triggers ink text fallback');
+  assert.ok(contrast(THEMES.afterlight.hazard, sch.bg) >= 3, 'shared hot-pink hazard stays legible on paper');
+});

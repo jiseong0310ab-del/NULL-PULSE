@@ -12,6 +12,18 @@ export const SCHEMES = {
   dark: { name: 'dark', bg: INK, fg: PAPER, rgb: '255,255,255', bgRgb: '9,9,11' },
   paper: { name: 'paper', bg: PAPER, fg: INK, rgb: '9,9,11', bgRgb: '255,255,255' },
 };
+const hexRgb = hex => {
+  const v = parseInt(hex.slice(1), 16);
+  return `${(v >> 16) & 255},${(v >> 8) & 255},${v & 255}`;
+};
+/** Resolve a scheme ('dark' | 'paper') using the track's own ink/paper tokens when present. */
+export function schemeFor(name, theme) {
+  const key = name === 'paper' ? 'paper' : 'dark';
+  if (!theme || (theme.ink === INK && theme.paper === PAPER)) return SCHEMES[key];
+  const bg = key === 'paper' ? theme.paper : theme.ink;
+  const fg = key === 'paper' ? theme.ink : theme.paper;
+  return { name: key, bg, fg, rgb: hexRgb(fg), bgRgb: hexRgb(bg) };
+}
 export const tint = (scheme, a) => `rgba(${scheme.rgb},${clamp(a, 0, 1).toFixed(3)})`;
 /** Pink inside the playfield is always a deep tint so it never matches a lethal surface. */
 export const DEEP = 0.3;

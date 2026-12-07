@@ -132,7 +132,7 @@ export class ScoreKeeper {
       this.score = Math.round(syncRate * 1e6);
       return this.final = { version: 3, score: this.score, syncRate, cleared, rank: rankFor(syncRate, this.hits, cleared),
         hits: this.hits, noHit: cleared && !this.hits, combo: r.combo, maxCombo: r.maxCombo, accuracy: r.accuracy,
-        counts: { ...r.counts }, early: r.early, late: r.late, phaseBreaks: r.phaseBreaks, grazed: this.grazed.size };
+        counts: { ...r.counts }, early: r.early, late: r.late, phaseBreaks: r.phaseBreaks, holds: r.holds, holdTotal: r.holdTotal, grazed: this.grazed.size };
     }
     if (cleared) { this.score += SCORING.clearBonus; if (this.hits === 0) this.score += SCORING.noHitBonus; }
     const sync = this.syncRate();

@@ -30,8 +30,17 @@ export function blockCentre(e, rect, t, beatSec) {
 const laserRotation = (e, t) => (e.sweep ?? 0) * activeProgress(e, t);
 const activeProgress = (e, t) => Math.max(0, Math.min(1, (t - e.tHit) / (e.tEnd - e.tHit)));
 
+/** Laser anchor at time t (HORIZON BEAM lasers may slide across the arena while active). */
+export function laserAnchor(e, rect, t = e.tHit) {
+  const u = e.slide ? activeProgress(e, t) : 0;
+  return [
+    rect.l + (e.x + (e.slide?.dx ?? 0) * u) * rect.w,
+    rect.t + (e.y + (e.slide?.dy ?? 0) * u) * rect.h,
+  ];
+}
+
 export function laserLines(e, rect, t = e.tHit) {
-  const x = rect.l + e.x * rect.w, y = rect.t + e.y * rect.h;
+  const [x, y] = laserAnchor(e, rect, t);
   const rotation = laserRotation(e, t);
   return e.angles.map(a => ({ x, y, ux: Math.cos((a + rotation) * DEG), uy: Math.sin((a + rotation) * DEG) }));
 }
@@ -76,7 +85,8 @@ export function hazardDistance(e, rect, px, py, t, beatSec) {
   switch (e.type) {
     case 'laser': {
       let d = Infinity;
-      const dx = px - (rect.l + e.x * rect.w), dy = py - (rect.t + e.y * rect.h);
+      const [lx, ly] = laserAnchor(e, rect, t);
+      const dx = px - lx, dy = py - ly;
       const rot = laserRotation(e, t);
       for (const a of e.angles) {
         const angle = (a + rot) * DEG;

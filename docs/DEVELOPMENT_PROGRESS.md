@@ -3,6 +3,55 @@
 > 이 문서는 작업이 중단되어도 다른 개발자/AI가 즉시 이어받을 수 있도록 유지되는 인계 문서다.
 > 작업 단위가 끝날 때마다 갱신·커밋·푸시한다.
 
+## PHASE V — TRACK 03: AFTERLIGHT — RADIANT NOSTALGIA (진행 중)
+
+- 기준: main `7d7ba9b` (PR #8 병합). 작업 브랜치: `gemini/phase-5-afterlight`.
+- 원격 푸시 권한 상태: 현재 VM 환경의 GitHub 토큰은 `jiseong0310ab-del/NULL-PULSE` 쓰기 권한이 스코프 외(`HTTP 403`)로 차단되어 원격 푸시 및 Draft PR 생성이 불가하다. 모든 작업 단위는 로컬 `gemini/phase-5-afterlight` 브랜치에 깔끔하게 커밋·보존하며, 완료 시 푸시 및 Draft PR 생성 절차를 명확히 안내한다.
+- 목표: TRACK 03 `AFTERLIGHT` (146 BPM, B♭ Major, 64마디 / 105.2 s, 찬란한 노스텔지어)를 실제 플레이 가능한 완성 작품으로 제작. 기존 TRACK 01/02의 음원·채보·기록과 Phase IV 인터페이스는 보존한다.
+
+| 단계 | 상태 | 비고 |
+|---|---|---|
+| 00 브랜치·문서 | 완료(로컬) | 브랜치 `gemini/phase-5-afterlight` 생성 (원격 푸시 `HTTP 403` — 로컬 브랜치 보존) |
+| P0 오리지널 작곡·DSP·음원 제작 | 완료 | `score.js`, `tools/dsp/afterlight.mjs`, `render-afterlight.mjs`, `assets/audio/afterlight.mp3` (−12.69 LUFS, −2.00 dBFS), `audio-meta.js`, `AFTERLIGHT_COMPOSITION.md`, `afterlight-score.test.mjs` + `audio.test.mjs` 16/16 통과 |
+| P1 리듬 엔진 확장 & 밝은 바탕 가독성 | 완료 | `HOLD NODE`, `ECHO LINK`, `AFTERIMAGE HAZARD`, `HORIZON BEAM`, `paper` 바탕 WCAG `<3:1` 대비 대체, 튜토리얼 7단계, 단위 테스트 82/82 통과 |
+| P2 AFTERLIGHT 아트 디렉션·UI·연출 | 완료 | 35mm 아날로그 콜라주 플레이트 3종(`build-afterlight-plates.py`), `afterlightArt`·`afterlightResult`·`afterlightBackdrop`·`drift` 진입·주간 종이 UI(`data-ground="paper"`)·7구간 독립 연출(`presentation.js`) |
+| P3 독립 채보 3종 & 리듬 빌드 | 완료 | NORMAL Lv.05(113) / HARD Lv.08(169) / EXPERT Lv.11(212), `build-rhythm.mjs` 양보 0, `validate-chart.mjs` 66/66 통과, `afterlight-stage.test.mjs` 27/27 통과 |
+| P4 통합 승격 & 종합 QA | 진행 중 | `registry.js` `playable` 승격, 전체 회귀·헤드리스 Chromium 모바일/가로/저사양/광과민/성능/스크린샷, 문서 마무리 |
+
+### P0 완료 요약 (상세: [AFTERLIGHT_COMPOSITION](AFTERLIGHT_COMPOSITION.md))
+
+- **작곡 (`src/tracks/afterlight/score.js`)**: 146 BPM, 64마디(105.205 s), B♭ Major + 차용 B♭ 단조(`E♭m6`, `E♭m9`, `G♭maj7`, `A♭add9`), 7섹션(`DAWN`, `GLOW`, `LIGHT A`, `AFTERIMAGE`, `ASCENT`, `LIGHT B`, `FADE`). TRACK 02 마지막 음 `D5`가 4마디 `B♭maj9`의 장3도로 재해석되고, 장조화 S(`B♭–D–F–E♭`), 2분음표 확대, 3스텝(+12반음) 유리 벨 카논(`score.bell` 179음), 역행(`2+3+3`, 33·35마디), 48.12–49.0 1박 완전 정적, LIGHT B 독립 카운터 멜로디(`score.counter` 36음), 64.0 미해결 `E♭5` + 64.3 먼 `D6` 잔상을 구현했다.
+- **기획서 대비 개선 기록**: AFTERIMAGE 33마디를 `G♭maj7` 대신 `E♭maj9`로 열어 원형 역행(`E♭–F–D–B♭`)의 강박 `D5` 반음 충돌을 제거하고 34마디 `E♭m9`로 음영을 이어받았으며, LIGHT B 57–60마디에 `G♭maj7–A♭add9–Fsus4–F` 상승 정점을 추가했다.
+- **전용 DSP & 렌더 (`tools/dsp/afterlight.mjs`, `tools/render-afterlight.mjs`)**: 펠트 피아노, 유리 벨, 보잉 패드, 포먼트 합창, 유리 플럭, 루미너스 리드, 웜 서브, 54% 스윙 브레이크비트, 시머 리버브, 레이즈드-코사인 무음 창. 실측 −12.69 LUFS, 피크 −2.00 dBFS, DC `< 1e-5`, 섹션 RMS −19.2~−13.7 dBFS, 스테레오 상관 0.71~0.88, 48.12 무음 `< −60 dBFS`.
+- **미검증**: 사람의 직접 청취 검수는 수행하지 않았다(자동 음향 분석 및 모델 수준 오디오 점검만 완료).
+
+### P1 완료 요약
+
+- **HOLD NODE (`pulse-sync.js`, `scoring.js`, `stage.js`, `autopilot.js`, `rhythm-voicing.js`, `pulse-notes.js`, `training.js`)**: 진입 타이밍 판정(±45/85/130 ms) + 지속 반경 `HOLD_RADIUS = 22 px` 추적 + 완료 시 `HOLD`(+0.25 노트 가중치, `totalWeight` 정규화로 정확도 ≤ 100%·만점 1,000,000점 유지) + 조기 이탈 시 `RELEASE`(진입 판정·콤보 유지, 보너스 없음). 줄어드는 지속 호·완료 골드 블룸·전용 효과음(`hold`/`release`)·튜토리얼 7단계(`HOLD NODE`, 홀드 노트가 있는 곡 최초 실행 시 자동 안내) 구현.
+- **ECHO LINK (`rhythm-voicing.js`, `rhythm-data.js`, `pulse-notes.js`)**: `type: 'chain', echo: true` 벨 메아리 체인 지원 및 반사 고리·`E01/NN` 라벨 시각화.
+- **AFTERIMAGE HAZARD (`schema.js`, `validate.js`, `arena-renderer.js`)**: `echo: { count, beats, decay, dx?, dy? }`를 `compileChart`에서 순차 위험 이벤트로 확장하고 원본 기준 `checkSync`·예고 시간을 검증, 첫 발사 예고에 `ECHO ×N` 배지 및 발사 이후 잔상 재점화 예고 표시(실제 발사는 공통 핫핑크 위험 패턴 유지).
+- **HORIZON BEAM (`schema.js`, `geometry.js`, `validate.js`, `arena-renderer.js`)**: 이동 레이저 `slide: { dx, dy }` 기하·거리·비정적 검증·목적지 화살표 예고 지원.
+- **밝은 종이 바탕 가독성 (`shapes.js`, `arena-renderer.js`, `poster-hud.js`, `pulse-notes.js`)**: 트랙 테마 `paper`/`ink` 토큰 반영(`schemeFor`), 바탕 대비 `< 3:1` 액센트 글자 잉크 자동 대체(종이 위 금색 글자 금지), 플레이어 노치·오브 예고 헤일로 보강. 기존 TRACK 01/02 회귀 포함 단위 테스트 82/82 통과.
+
+### P2 완료 요약
+
+- **결정적 35mm 아날로그 콜라주 플레이트 (`tools/build-afterlight-plates.py`, `src/render/afterlight-plates.js`)**: 외부 이미지 없이 AFTERLIGHT 팔레트(`#F7F8F6`, `#BCD3E6`, `#C2A15E`, `#101418`)에 맞춰 과다 노출 여름 하늘(`afterlight-sky.jpg`, 36 KB), 백라이트 유리 굴절·프리즘(`afterlight-prism.jpg`, 41 KB), 안개 낀 수평선(`afterlight-horizon.jpg`, 41 KB)을 결정적으로 합성. Node/SvgPen 환경에서는 벡터 폴백으로 오류 없이 동작.
+- **앨범 아트 & 기억 복원 결과 포스터 (`src/render/posters.js`, `assets/art/afterlight.svg`, `tools/posters.html`)**: `afterlightArt`(하늘·프리즘 콜라주 창, 상단이 비어 있는 9분절 금빛 태양 + 베이스 연동 옅은 파랑 잔상 2개, Vectorheart 유리 호, `B♭ D F E♭` 세로 규칙선, 솔리드 `AFTER` + 와이어 `LIGHT`/`03`), `afterlightResult`(SYNC RATE 비례 `MEMORY nn/18` 복원, S랭크 `MEMORY RESTORED 18/18` 황금 인쇄, A/B/C/F 주간·박명 종이 바탕, 종이 위 금색 글자 0건 테스트 고정).
+- **주간 라이브러리 UI & 진입 (`src/render/library-backdrop.js`, `src/render/stage-entry.js`, `src/app/game.css`, `src/app/game.js`)**: `afterlightBackdrop`(주간 하늘 콜라주·상승 지평선·옅은 파랑 잔상 띠·와이어 `03`), `drift` 진입(어두운 플래시 없이 종이 바탕에서 9개 수평 광선 띠가 잔상을 남기며 상승 해체), `:root[data-ground="paper"]` 스코프 주간 갤러리 테마(타이틀·다크 트랙 무영향).
+- **7구간 독립 무대 연출 (`src/tracks/afterlight/presentation.js`)**: 전곡 `paper` 스킴·`invertAt` 미사용(광과민 안전). DAWN(여백·피아노 규칙선·4마디 `B♭maj9` 하늘 창) → GLOW(비대칭 사진 창 연결·잔상 띠·Vectorheart 리본) → LIGHT A(하늘 콜라주·9분절 태양·벨 잔상·아르페지오 별자리) → AFTERIMAGE(수평 반전 역행 포토그램·림샷 필름 틱) → ASCENT(파편 수렴·합창 여백 빛기둥·48.12 완전 정지) → LIGHT B(완성된 Vectorheart-솔라 만다라·이중 콜라주·독립 카운터 멜로디 유리 리본 레이어) → FADE(단 하나의 액자 기억 포스터 + `E♭5`/`D6` 별빛).
+
+### P3 완료 요약
+
+- **독립 공격 채보 3종 (`src/tracks/afterlight/chart.js`, `src/tracks/afterlight/challenges.js`)**: NORMAL Lv.05(`warn ≥ 2.5박 = 1.03 s`, 1회 `AFTERIMAGE HAZARD`, `HORIZON BEAM`, 4 PHASE BREAK), HARD Lv.08(`warn ≥ 2.0박 = 0.82 s`, 2회 `AFTERIMAGE HAZARD`, 슬라이딩 게이트, 6 PHASE BREAK), EXPERT Lv.11(`warn ≥ 1.5박 = 0.62 s`, 3회 `AFTERIMAGE HAZARD` 잔상 회랑, 고스트 오브, 8 PHASE BREAK). 세 채보 간 위치 중복률 < 3% (`H/N 2.6%`, `E/N 2.8%`, `E/H 2.1%`), 48.12–49.0 완전 비움, 64.0 클리어.
+- **PULSE SYNC 리듬 선택 및 보이싱 (`src/tracks/afterlight/rhythm.js`, `stage-source.js`, `track.js`, `rhythm-data.js`)**:
+  - **NORMAL**: 113노트 (`SYNC NODE 74` + `HOLD NODE 20`[1.5–2.0박 단독] + `SIGNAL CHAIN 15` + `PHASE BREAK 4`), 공격 112/114 유지(98.2%), 음높이 윤곽 일치 100.0%(43/43), 180 ms·360 px/s 휴먼 엄지 예산 전 필드 통과.
+  - **HARD**: 169노트 (`SYNC NODE 72` + `HOLD NODE 18`[1.25–2.25박] + `ECHO LINK 33` + `SIGNAL CHAIN 40` + `PHASE BREAK 6`), 공격 112/117 유지(95.7%), 윤곽 일치 97.4%(38/39).
+  - **EXPERT**: 212노트 (`SYNC NODE 78` + `HOLD NODE 16`[1.5–2.5박] + `ECHO LINK 44` + `SIGNAL CHAIN 54` + `GHOST CHAIN 12` + `PHASE BREAK 8`), 공격 148/155 유지(95.5%), 윤곽 일치 94.4%(34/36).
+  - 전 난이도 양보 0, 7개 테스트 필드 노히트 전 PERFECT + 전 HOLD 완료(1,000,000 S) 경로 존재, +70 ms 늦은 플레이어 MISS 0 및 전 HOLD 완료, `sfxRoot: () => 58` (B♭3 장조 판정음).
+- **자동 검증**: `tests/afterlight-stage.test.mjs` **27/27 통과**, `node tools/validate-chart.mjs afterlight` **66/66 통과**.
+
+---
+
 ## PHASE IV — INTERFACE AS ART (구현 완료 — 실기기 확인 대기)
 
 - 기준: main `33b9a75`(PR #7 병합). 작업 브랜치 `claude/null-pulse-phase-3-rhythm-tracks-6rrigm`(PR #6 병합 후 main에서 다시 시작), Draft PR #8.

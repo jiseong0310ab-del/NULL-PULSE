@@ -33,6 +33,20 @@ export class CanvasPen {
     c.restore();
   }
   dots(x, y, w, h, o = {}) { halftoneDots(x, y, w, h, o, (cx, cy, r) => { const c = this.ctx; c.beginPath(); c.arc(cx, cy, r, 0, TAU); this._paint({ fill: o.fill, alpha: o.alpha }); }); }
+  arc(cx, cy, r, a0, a1, o = {}) { const c = this.ctx; c.beginPath(); c.arc(cx, cy, Math.max(0, r), a0, a1); this._paint({ stroke: o.stroke ?? '#fff', ...o, fill: null }); }
+  photo(img, x, y, w, h, o = {}) {
+    const c = this.ctx; c.save();
+    c.beginPath(); c.rect(x, y, w, h); c.clip();
+    c.globalAlpha *= o.alpha ?? 1;
+    if (img && img.complete && img.naturalWidth > 0) {
+      const crop = o.crop ?? [0, 0, 1, 1];
+      c.drawImage(img, crop[0] * img.naturalWidth, crop[1] * img.naturalHeight,
+        Math.max(1, crop[2] * img.naturalWidth), Math.max(1, crop[3] * img.naturalHeight), x, y, w, h);
+    } else if (o.fallback) {
+      c.fillStyle = o.fallback; c.fillRect(x, y, w, h);
+    }
+    c.restore();
+  }
   group(o, fn) {
     const c = this.ctx; c.save();
     if (o.clip) { c.beginPath(); c.rect(...o.clip); c.clip(); }
@@ -66,6 +80,14 @@ export class SvgPen {
   }
   poly(pts, o = {}) { this.out.push(`<path d="M${pts.map(([x, y]) => `${f2(x)} ${f2(y)}`).join('L')}${o.close === false ? '' : 'Z'}"${this._attrs(o)}/>`); }
   line(x1, y1, x2, y2, o = {}) { this.out.push(`<path d="M${f2(x1)} ${f2(y1)}L${f2(x2)} ${f2(y2)}"${this._attrs({ stroke: o.stroke ?? '#fff', ...o, fill: null })}/>`); }
+  arc(cx, cy, r, a0, a1, o = {}) {
+    const rr = Math.max(0, r), large = a1 - a0 > Math.PI ? 1 : 0;
+    const p = a => `${f2(cx + Math.cos(a) * rr)} ${f2(cy + Math.sin(a) * rr)}`;
+    this.out.push(`<path d="M${p(a0)}A${f2(rr)} ${f2(rr)} 0 ${large} 1 ${p(a1)}"${this._attrs({ stroke: o.stroke ?? '#fff', ...o, fill: null })}/>`);
+  }
+  photo(_img, x, y, w, h, o = {}) {
+    if (o.fallback) this.rect(x, y, w, h, { fill: o.fallback, alpha: (o.alpha ?? 1) * 0.45 });
+  }
   word(text, x, y, size, o = {}) {
     const aspect = o.aspect ?? 0.72, w = T.measure(text, size, { aspect, track: o.track });
     const x0 = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x;

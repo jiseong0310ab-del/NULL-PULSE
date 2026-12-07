@@ -12,10 +12,11 @@
 // ink and paper alike; the track accent is a small detail colour. The lethal hazard pattern
 // (accent fill + ink stripes + double contour) is never used here.
 import { toPx, CORE } from '../chart/geometry.js';
-import { NODE_RADIUS, RESOLVE_SEC, WINDOW } from '../engine/pulse-sync.js';
+import { NODE_RADIUS, HOLD_RADIUS, RESOLVE_SEC, WINDOW } from '../engine/pulse-sync.js';
 import * as M from './motifs.js';
 import * as T from './lettering.js';
 import { expoOut } from './motion.js';
+import { contrast } from './theme.js';
 
 const { TAU, clamp, ease, hash } = M;
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -34,7 +35,13 @@ const SEGMENTS = 3;               // frame segments per side
 export function drawPulseNotes(ctx, rect, t, s, st, accent = M.SIGNAL) {
   const notes = s.notes ?? [], resolved = s.resolved ?? [];
   if (!notes.length && !resolved.length && !s.goal) return;
-  const o = { ctx, rect, t, fg: st.scheme.fg, bg: st.scheme.bg, accent, motion: st.motion, low: st.low, spb: st.spb, player: s.player };
+  const accWeak = contrast(accent, st.scheme.bg) < 3;
+  const o = {
+    ctx, rect, t, fg: st.scheme.fg, bg: st.scheme.bg, accent,
+    accText: accWeak ? st.scheme.fg : accent,
+    second: s.track?.theme?.second ?? accent,
+    motion: st.motion, low: st.low, spb: st.spb, player: s.player,
+  };
   ctx.save();
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   if (s.goal) drawGoal(o, s.goal);
@@ -74,7 +81,7 @@ function disc(o, x, y, inverted = false) {
   c.beginPath(); c.arc(x, y, r, 0, TAU); halo(o, 1.5);
 }
 
-// ------------------------------------------------------------------ SYNC NODE
+// ------------------------------------------------------------------ SYNC NODE / HOLD NODE / ECHO LINK
 /** Square frame of 4×SEGMENTS segments; `lit` of them solid, clockwise from the top-left. */
 function frame(o, x, y, half, rot, lit, alpha) {
   const c = o.ctx, n = 4 * SEGMENTS, gap = Math.min(5, half * 0.16);
@@ -95,33 +102,84 @@ function frame(o, x, y, half, rot, lit, alpha) {
   c.restore();
 }
 
+function drawHoldActive(o, n) {
+  const { ctx, rect, fg } = o;
+  const [x, y] = toPx(rect, n.x, n.y);
+  const remain = clamp(1 - (n.holdProgress ?? 0), 0, 1);
+  // luminous soft interior halo inside HOLD_RADIUS
+  ctx.save();
+  ctx.globalAlpha = 0.22; ctx.fillStyle = o.accent;
+  ctx.beginPath(); ctx.arc(x, y, HOLD_RADIUS, 0, TAU); ctx.fill();
+  ctx.restore();
+  // outer boundary rail (faint full circle)
+  ctx.beginPath(); ctx.arc(x, y, HOLD_RADIUS, 0, TAU);
+  halo(o, 1, fg, 0.35, [3, 4]);
+  // shrinking sustain arc (thick accent glow + crisp fg rail)
+  if (remain > 0.005) {
+    const start = -Math.PI / 2 + (1 - remain) * TAU, end = -Math.PI / 2 + TAU;
+    ctx.beginPath(); ctx.arc(x, y, HOLD_RADIUS - 2, start, end);
+    halo(o, 4.5, o.accent, 0.92);
+    ctx.beginPath(); ctx.arc(x, y, HOLD_RADIUS + 1.5, start, end);
+    halo(o, 1.5, fg, 0.95);
+  }
+  // centre anchor disc
+  disc(o, x, y, false);
+  ctx.globalAlpha = 0.9; ctx.fillStyle = o.accent;
+  ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill();
+  if (!o.low) {
+    const beatsRem = Math.max(0, ((n.endAt ?? o.t) - o.t) / o.spb);
+    M.micro(ctx, `HOLD ${beatsRem.toFixed(1)}B`, x, y - HOLD_RADIUS - 7, { size: 7, weight: 800, align: 'center', alpha: 0.95, color: o.accText });
+  }
+}
+
 function drawNode(o, n) {
+  if (n.type === 'hold' && n.holding) { drawHoldActive(o, n); return; }
   const { ctx, rect, t, fg } = o;
   const [x, y] = toPx(rect, n.x, n.y), u = n.progress, appear = clamp(u / 0.15, 0, 1);
   const half = LOCK + FRAME_FROM * (1 - u), first = n.type === 'chain' && !n.previous;
-  if (n.type === 'node' || first) frame(o, x, y, half, beatTurn(o, n), Math.floor(u * 4 * SEGMENTS + 1e-6), appear);
+  if (n.type === 'node' || n.type === 'hold' || first) frame(o, x, y, half, beatTurn(o, n), Math.floor(u * 4 * SEGMENTS + 1e-6), appear);
+  // HOLD NODE preview ring: clearly marks the wider sustain boundary before entry
+  if (n.type === 'hold') {
+    ctx.beginPath(); ctx.arc(x, y, HOLD_RADIUS, 0, TAU);
+    halo(o, 1.5, fg, 0.72 * appear, [4, 3]);
+    ctx.beginPath(); ctx.arc(x, y, HOLD_RADIUS - 3, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(u, 0.08, 1));
+    halo(o, 2.5, o.accent, 0.65 * appear);
+  }
+  // ECHO LINK reflection ring: translucent echo halo around bell-canon chain links
+  if (n.type === 'chain' && n.echo) {
+    ctx.beginPath(); ctx.arc(x, y, NODE_RADIUS + 5.5, 0, TAU);
+    halo(o, 1.25, fg, 0.52 * appear, [2, 3]);
+    ctx.globalAlpha = 0.28 * appear; ctx.fillStyle = o.second;
+    ctx.beginPath(); ctx.arc(x, y, NODE_RADIUS + 4, 0, TAU); ctx.fill();
+  }
   const now = n.late > 0;
   disc(o, x, y, now && Math.floor(t * 30) % 2 === 0);
-  // centre mark: crosshair for a node, link notches for a chain
+  // centre mark: crosshair for node, diamond for hold, square for chain
   ctx.globalAlpha = appear;
   ctx.strokeStyle = now ? o.bg : fg; ctx.lineWidth = 1.25;
   ctx.beginPath();
   if (n.type === 'chain') {
     ctx.rect(x - 4.5, y - 4.5, 9, 9);
+  } else if (n.type === 'hold') {
+    ctx.moveTo(x, y - 5.5); ctx.lineTo(x + 5.5, y); ctx.lineTo(x, y + 5.5); ctx.lineTo(x - 5.5, y); ctx.closePath();
   } else { ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); }
   ctx.stroke();
   if (u > 0.72 || now) { ctx.fillStyle = o.accent; ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
   if (o.low) return;
-  // editorial readout: pitch / beats to go (chain: link index)
+  // editorial readout: pitch / beats to go (hold: duration, chain: link index or E-index)
   const k = beatsLeft(o, n), count = now ? 'NOW' : k < 0.25 ? '·' : String(Math.ceil(k - 0.25));
-  const label = n.type === 'chain' ? `L${String(n.link ?? '').padStart(2, '0')}/${String(n.links ?? '').padStart(2, '0')}` : noteName(n.midi);
-  M.micro(o.ctx, label, x - half, y - half - 4, { size: 7, weight: 700, alpha: 0.8 * appear, color: fg });
-  M.micro(o.ctx, count, x + half, y - half - 4, { size: 7, weight: 700, align: 'right', alpha: 0.8 * appear, color: k < 1 ? o.accent : fg });
+  const label = n.type === 'chain'
+    ? `${n.echo ? 'E' : 'L'}${String(n.link ?? '').padStart(2, '0')}/${String(n.links ?? '').padStart(2, '0')}`
+    : n.type === 'hold'
+      ? `${noteName(n.midi)} · HOLD ${n.len ?? 2}B`
+      : noteName(n.midi);
+  M.micro(o.ctx, label, x - half, y - half - 4, { size: 7, weight: 700, alpha: 0.85 * appear, color: fg });
+  M.micro(o.ctx, count, x + half, y - half - 4, { size: 7, weight: 700, align: 'right', alpha: 0.85 * appear, color: k < 1 ? o.accText : fg });
 }
 
 /** The melody, made visible: a hairline through the upcoming nodes in playing order. */
 function melodyLine(o, notes) {
-  const c = o.ctx, list = notes.filter(n => n.type === 'node');
+  const c = o.ctx, list = notes.filter(n => (n.type === 'node' || n.type === 'hold') && !n.holding);
   if (list.length < 2) return;
   c.beginPath();
   list.forEach((n, i) => { const [x, y] = toPx(o.rect, n.x, n.y); i ? c.lineTo(x, y) : c.moveTo(x, y); });
@@ -166,7 +224,7 @@ function playerSide(o, x, y, a) {
 }
 
 function drawPhase(o, n) {
-  const { ctx, rect, t, fg } = o;
+  const { ctx, rect, fg } = o;
   const [x, y] = toPx(rect, n.x, n.y), a = (n.angle ?? 0) * Math.PI / 180;
   const ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, u = n.progress, appear = clamp(u / 0.15, 0, 1);
   const k = beatsLeft(o, n), side = playerSide(o, x, y, a) || 1, both = !o.player;
@@ -192,7 +250,7 @@ function drawPhase(o, n) {
   // arrow head at the far side
   ctx.beginPath();
   ctx.moveTo(ex - dirX * 9 + ux * 7, ey - dirY * 9 + uy * 7); ctx.lineTo(ex, ey); ctx.lineTo(ex - dirX * 9 - ux * 7, ey - dirY * 9 - uy * 7);
-  halo(o, 2, k < 1 ? o.accent : fg, appear * draw);
+  halo(o, 2, k < 1 ? o.accText : fg, appear * draw);
   if (both) {
     ctx.beginPath();
     ctx.moveTo(sx + dirX * 9 + ux * 7, sy + dirY * 9 + uy * 7); ctx.lineTo(sx, sy); ctx.lineTo(sx + dirX * 9 - ux * 7, sy + dirY * 9 - uy * 7);
@@ -203,7 +261,7 @@ function drawPhase(o, n) {
     const q = 0.22 + i * 0.2, px = sx + (ex - sx) * q, py = sy + (ey - sy) * q, lit = k <= 3 - i;
     ctx.beginPath();
     ctx.moveTo(px - dirX * 4 + ux * 9, py - dirY * 4 + uy * 9); ctx.lineTo(px + dirX * 2, py + dirY * 2); ctx.lineTo(px - dirX * 4 - ux * 9, py - dirY * 4 - uy * 9);
-    halo(o, lit ? 2 : 1, lit && k < 1 ? o.accent : fg, appear * (lit ? 1 : 0.4));
+    halo(o, lit ? 2 : 1, lit && k < 1 ? o.accText : fg, appear * (lit ? 1 : 0.4));
   }
   // where to stand: a dashed core ghost on the near side
   if (!both) {
@@ -213,7 +271,7 @@ function drawPhase(o, n) {
   }
   if (o.low) return;
   const lx = x + ux * (reach + 16) + nx * side * 8, ly = y + uy * (reach + 16) + ny * side * 8;
-  M.micro(ctx, k < 0.25 ? 'BREAK' : `BREAK ${Math.ceil(k - 0.25)}`, lx, ly + 3, { size: 8, weight: 800, align: 'center', alpha: appear, color: k < 1 ? o.accent : fg });
+  M.micro(ctx, k < 0.25 ? 'BREAK' : `BREAK ${Math.ceil(k - 0.25)}`, lx, ly + 3, { size: 8, weight: 800, align: 'center', alpha: appear, color: k < 1 ? o.accText : fg });
 }
 
 // ------------------------------------------------------------------ resolution
@@ -222,6 +280,21 @@ function drawResolved(o, r) {
   if (age < 0) return;
   const k = clamp(age / RESOLVE_SEC, 0, 1), fade = 1 - k, [x, y] = toPx(rect, n.x, n.y);
   const miss = e.rating === 'MISS', perfect = e.rating === 'PERFECT';
+  if (e.rating === 'HOLD') {
+    const rOuter = HOLD_RADIUS + (o.motion ? 24 * expoOut(age / 0.28) : 6);
+    const rInner = HOLD_RADIUS + (o.motion ? 12 * expoOut(age / 0.22) : 2);
+    ctx.beginPath(); ctx.arc(x, y, rOuter, 0, TAU);
+    halo(o, 3, o.accent, fade);
+    ctx.beginPath(); ctx.arc(x, y, rInner, 0, TAU);
+    halo(o, 1.5, o.fg, fade);
+    return;
+  }
+  if (e.rating === 'RELEASE') {
+    const rOut = HOLD_RADIUS + (o.motion ? 10 * ease(k) : 3);
+    ctx.beginPath(); ctx.arc(x, y, rOut, 0, TAU);
+    halo(o, 1.25, o.fg, 0.7 * fade, [4, 5]);
+    return;
+  }
   if (n.type === 'phase') {
     const a = (n.angle ?? 0) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
     if (miss) {
@@ -274,14 +347,14 @@ function drawResolved(o, r) {
 }
 
 // ------------------------------------------------------------------ kinetic judgement type
-// PERFECT assembles from scattered modules over a mis-registered accent plate; GREAT slides in
-// as a stencil; GOOD is a wire outline; MISS falls apart. BREAK is cut along its own slit.
+// PERFECT & HOLD assemble over a mis-registered accent plate; GREAT slides in as a stencil;
+// GOOD & RELEASE are crisp wire outlines; MISS falls apart. BREAK is cut along its own slit.
 function judgementType(o, r) {
   const { ctx, rect, t } = o, e = r.event, n = r.n, age = t - r.t;
   if (age < 0 || age >= RESOLVE_SEC) return;
   const k = age / RESOLVE_SEC, out = 1 - ease(Math.max(0, k - 0.6) / 0.4);
   const rating = e.rating, phase = n.type === 'phase' && rating !== 'MISS';
-  const word = phase ? 'BREAK' : rating, size = phase || rating === 'PERFECT' ? 17 : 14;
+  const word = phase ? 'BREAK' : rating, size = phase || rating === 'PERFECT' || rating === 'HOLD' ? 17 : 14;
   const w = T.measure(word, size);
   const [nx, ny] = toPx(rect, n.x, n.y);
   const x = clamp(nx - w / 2, rect.l + 2, rect.r - w - 2);
@@ -294,13 +367,13 @@ function judgementType(o, r) {
   const base = { size, aspect: 0.72, alpha: out };
   // halo for any ground
   T.draw(ctx, word, x, y, { ...base, mode: 'wire', lineWidth: 3, color: o.bg, alpha: out * 0.7 });
-  if (rating === 'PERFECT' || phase) {
+  if (rating === 'PERFECT' || rating === 'HOLD' || phase) {
     T.draw(ctx, word, x + 2, y + 2, { ...base, color: o.accent, alpha: out * 0.9 });
     T.draw(ctx, word, x, y, { ...base, color: o.fg, slit: phase ? 2 : 0, slitAt: 0.52,
       part: motion && assemble < 1 ? (gi, pi) => ({ dx: (hash(gi, pi) - 0.5) * 26 * (1 - assemble), dy: (hash(gi, pi, 5) - 0.5) * 18 * (1 - assemble) }) : null });
   } else if (rating === 'GREAT') {
     T.draw(ctx, word, x - (motion ? 12 * (1 - assemble) : 0), y, { ...base, mode: 'stencil', color: o.fg });
-  } else if (rating === 'GOOD') {
+  } else if (rating === 'GOOD' || rating === 'RELEASE') {
     T.draw(ctx, word, x, y, { ...base, mode: 'wire', lineWidth: 1.25, color: o.fg });
   } else {
     T.draw(ctx, word, x, y, { ...base, color: o.fg, alpha: out * 0.85,
@@ -315,7 +388,7 @@ function judgementType(o, r) {
     const half = 24, mx = cx + clamp(e.errorMs / (WINDOW * 1000), -1, 1) * half;
     ctx.globalAlpha = out * 0.7; ctx.fillStyle = o.fg;
     ctx.fillRect(cx - half, sy + 4, half * 2, 1); ctx.fillRect(cx - 0.5, sy + 2, 1, 5);
-    ctx.globalAlpha = out; ctx.fillStyle = o.accent; ctx.fillRect(mx - 1.5, sy + 1.5, 3, 6);
+    ctx.globalAlpha = out; ctx.fillStyle = o.accText; ctx.fillRect(mx - 1.5, sy + 1.5, 3, 6);
   }
 }
 

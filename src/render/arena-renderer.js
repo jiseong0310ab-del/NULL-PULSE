@@ -22,6 +22,7 @@ import * as T from './lettering.js';
 import { drawHUD } from './poster-hud.js';
 import { drawPulseNotes } from './pulse-notes.js';
 import { expoOut } from './motion.js';
+import { contrast } from './theme.js';
 
 export const PALETTE = { bg: M.INK, fg: M.PAPER, acc: M.SIGNAL };
 const { INK, PAPER, SIGNAL, TAU, clamp, ease, hash } = M;
@@ -112,7 +113,7 @@ export class ArenaRenderer {
       calm: clamp(1 - pressure * 0.065, 0.42, 1),
       section, cx: rect.l + rect.w / 2, cy: rect.t + rect.h / 2,
       glitch: 0, glitchSeed: 0, band: { top: null, bottom: null },
-      scheme: S.SCHEMES[pres?.scheme?.(section, t) ?? 'dark'],
+      scheme: S.schemeFor(pres?.scheme?.(section, t) ?? 'dark', tr.theme),
     };
     const scheme = st.scheme;
     st.accent = this.accent = accentOf(tr);
@@ -149,6 +150,7 @@ export class ArenaRenderer {
 
     // ---- HAZARDS
     if (!cleared) for (const e of live) {
+      if (e.echoIndex > 0 && t < e.tHit && t < Math.min(e.echoOriginHit ?? e.tWarn, e.tHit - 0.55)) continue;
       if (e.type === 'laser') this.drawLaser(e, t, spb, scheme);
       else if (e.type === 'block') this.drawBlock(e, t, spb, scheme);
       else if (e.type === 'ring') this.drawRing(e, t, scheme);
@@ -230,7 +232,7 @@ export class ArenaRenderer {
   /** One complete BG+MID painting of a section in its own scheme. */
   paintScene(ctx, t, s, st, sec) {
     const tr = s.track, prev = st.scheme;
-    const sch = S.SCHEMES[tr.presentation?.scheme?.(sec, t) ?? 'dark'];
+    const sch = S.schemeFor(tr.presentation?.scheme?.(sec, t) ?? 'dark', tr.theme);
     st.scheme = sch;
     ctx.save();
     ctx.fillStyle = sch.bg; ctx.fillRect(0, 0, this.W, this.H);
@@ -445,10 +447,25 @@ export class ArenaRenderer {
           }
         }
       }
-      if (e.sweep) {
-        ctx.globalAlpha = 0.35 * u; ctx.setLineDash([4, 8]); ctx.strokeStyle = sch.fg;
+      if (e.sweep || e.slide) {
+        ctx.globalAlpha = 0.38 * u; ctx.setLineDash([4, 8]); ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.25;
         for (const l of laserLines(e, rect, e.tEnd)) {
           ctx.beginPath(); ctx.moveTo(l.x - l.ux * len, l.y - l.uy * len); ctx.lineTo(l.x + l.ux * len, l.y + l.uy * len); ctx.stroke();
+        }
+      }
+      if (e.slide) {
+        const endLine = laserLines(e, rect, e.tEnd)[0];
+        const sx = lines[0].x, sy = lines[0].y, ex = endLine.x, ey = endLine.y;
+        const ddx = ex - sx, ddy = ey - sy, dl = Math.hypot(ddx, ddy);
+        if (dl > 8) {
+          const ux = ddx / dl, uy = ddy / dl, nx = -uy, ny = ux;
+          ctx.setLineDash([]); ctx.globalAlpha = 0.75 * u; ctx.strokeStyle = sch.bg; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.globalAlpha = 0.85 * u; ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey);
+          ctx.moveTo(ex - ux * 7 + nx * 5, ey - uy * 7 + ny * 5); ctx.lineTo(ex, ey);
+          ctx.lineTo(ex - ux * 7 - nx * 5, ey - uy * 7 - ny * 5);
+          ctx.stroke();
         }
       }
       ctx.setLineDash([]); ctx.globalAlpha = 1;
@@ -456,6 +473,10 @@ export class ArenaRenderer {
       ctx.fillStyle = sch.bg; dia(ctx, x, y, r + 2.5, true);
       ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.25; dia(ctx, x, y, r, false);
       const q = r * 0.7 * u; ctx.fillStyle = this.hazard; ctx.fillRect(x - q / 2, y - q / 2, q, q);
+      if (e.echoCount > 0 && u > 0.2) {
+        const tag = e.echoIndex > 0 ? `ECHO ${e.echoIndex}/${e.echoCount}` : `ECHO ×${e.echoCount + 1}`;
+        M.micro(ctx, tag, x + r + 5, y + r + 6, { size: 7, weight: 800, alpha: 0.9, color: sch.fg });
+      }
       if (e.width >= 12 && u > 0.3) M.micro(ctx, `Ø${e.width} ${e.angles.map(a => String(a).padStart(3, '0')).join('/')}°`, x + r + 5, y - r - 2, { size: 7, alpha: 0.85, color: sch.fg });
       if (e.phase && near) {
         const { ux, uy } = lines[0];
@@ -497,7 +518,10 @@ export class ArenaRenderer {
       }
       ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = this.hazard; ctx.fillRect(x, cy + half + 4, size * u, 3);
-      if (size >= 36) M.micro(ctx, `ERR.${String(e.id).padStart(3, '0')}`, x + 3, y + 9, { size: 7, alpha: 0.85 * u, color: sch.fg });
+      if (e.echoCount > 0 && size >= 30) {
+        const tag = e.echoIndex > 0 ? `ECHO ${e.echoIndex}/${e.echoCount}` : `ECHO ×${e.echoCount + 1}`;
+        M.micro(ctx, tag, x + 3, y + 9, { size: 7, weight: 800, alpha: 0.9 * u, color: sch.fg });
+      } else if (size >= 36) M.micro(ctx, `ERR.${String(e.id).padStart(3, '0')}`, x + 3, y + 9, { size: 7, alpha: 0.85 * u, color: sch.fg });
     }
     ctx.restore();
   }
@@ -521,6 +545,10 @@ export class ArenaRenderer {
         ctx.beginPath(); ctx.arc(x, y, r0 * k, gap + half, gap + TAU - half); ctx.stroke();
       }
       ctx.setLineDash([]);
+      if (e.echoCount > 0) {
+        const tag = e.echoIndex > 0 ? `ECHO ${e.echoIndex}/${e.echoCount}` : `ECHO ×${e.echoCount + 1}`;
+        M.micro(ctx, tag, x, y + 3, { size: 7, weight: 800, align: 'center', alpha: 0.85, color: sch.fg });
+      }
     }
     ctx.restore();
   }
@@ -566,11 +594,15 @@ export class ArenaRenderer {
     const [x, y] = orbCenter(e, rect, t);
     ctx.save();
     if (!active) {
-      ctx.strokeStyle = sch.fg; ctx.globalAlpha = 0.5; ctx.setLineDash([3, 5]);
-      ctx.beginPath(); ctx.moveTo(x, y);
-      for (let i = 1; i <= 10; i++) ctx.lineTo(...orbCenter(e, rect, e.tHit + (e.tEnd - e.tHit) * i / 10));
-      ctx.stroke(); ctx.setLineDash([]);
-      ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.arc(x, y, e.radius, 0, TAU); ctx.stroke();
+      const pts = [[x, y]];
+      for (let i = 1; i <= 10; i++) pts.push(orbCenter(e, rect, e.tHit + (e.tEnd - e.tHit) * i / 10));
+      ctx.strokeStyle = sch.bg; ctx.lineWidth = 4; ctx.globalAlpha = 0.55; ctx.setLineDash([]);
+      ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
+      ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.25; ctx.globalAlpha = 0.65; ctx.setLineDash([3, 5]);
+      ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = sch.bg; ctx.lineWidth = 4; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(x, y, e.radius, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.arc(x, y, e.radius, 0, TAU); ctx.stroke();
       M.crosshair(ctx, x, y, e.radius + 6, { gap: e.radius + 1, alpha: 0.85, color: sch.fg });
     } else {
       for (let k = 3; k >= 1; k--) {
@@ -617,12 +649,14 @@ export class ArenaRenderer {
    * Every part has a ground-coloured halo, so it reads on ink, paper and accent grounds alike.
    */
   drawPlayer(s, t, st) {
-    const { ctx, rect } = this, p = s.player, sch = st.scheme, accent = accentOf(s.track);
+    const { ctx } = this, p = s.player, sch = st.scheme, accent = accentOf(s.track);
+    const accWeak = contrast(accent, sch.bg) < 3;
+    const accStroke = accWeak ? sch.fg : accent;
     const dashing = t < p.dashUntil && t >= p.dashAt, motion = st.motion;
     const pulse = motion ? (1 - st.d.phase) ** 4 : 0;
     const charge = clamp(s.hud?.dash ?? 1, 0, 1), ready = charge >= 1;
     let success = null;
-    for (const r of s.resolved ?? []) if (r.event.rating === 'PERFECT' || (r.n.type === 'phase' && r.event.rating !== 'MISS')) success = r;
+    for (const r of s.resolved ?? []) if (r.event.rating === 'PERFECT' || r.event.rating === 'HOLD' || (r.n.type === 'phase' && r.event.rating !== 'MISS')) success = r;
     const sAge = success ? t - success.t : Infinity, snap = motion && sAge >= 0 && sAge < 0.2 ? 1 - sAge / 0.2 : 0;
     const dAge = t - (p.deniedAt ?? -Infinity), refused = dAge >= 0 && dAge < 0.25;
     const shake = motion && refused ? Math.sin(dAge * 90) * 3 * (1 - dAge / 0.25) : 0;
@@ -634,7 +668,7 @@ export class ArenaRenderer {
     if (dashing && motion) { ctx.rotate(heading); ctx.scale(1.4, 0.78); ctx.rotate(-heading); }
     ctx.rotate(motion && t >= 0 ? (Math.floor(st.d.beatFloat) % 4) * Math.PI / 8 : 0);
     M.brackets(ctx, -R, -R, R * 2, R * 2, 6, { alpha: 0.9, color: sch.bg, width: 4 });
-    M.brackets(ctx, -R, -R, R * 2, R * 2, 6, { alpha: 1, color: snap ? accent : sch.fg, width: 1.75 });
+    M.brackets(ctx, -R, -R, R * 2, R * 2, 6, { alpha: 1, color: snap ? accStroke : sch.fg, width: 1.75 });
     ctx.restore();
     ctx.save();
     ctx.translate(p.x + shake, p.y);
@@ -647,8 +681,8 @@ export class ArenaRenderer {
     ctx.lineWidth = 2;
     for (let i = 0; i < 8; i++) {
       const a0 = -Math.PI / 2 + i * TAU / 8 + 0.12, a1 = a0 + TAU / 8 - 0.24;
-      ctx.globalAlpha = base * (i < lit ? 1 : refused ? 0.8 : 0.28);
-      ctx.strokeStyle = !ready && refused && i >= lit ? accent : sch.fg;
+      ctx.globalAlpha = base * (i < lit ? 1 : refused ? 0.85 : 0.28);
+      ctx.strokeStyle = !ready && refused && i >= lit ? (accWeak ? this.hazard : accent) : sch.fg;
       ctx.beginPath(); ctx.arc(0, 0, CORE + 5, a0, a1); ctx.stroke();
     }
     ctx.globalAlpha = base;
@@ -662,18 +696,21 @@ export class ArenaRenderer {
     for (const o of [-2.6, 2.6]) { ctx.moveTo(o - 3.2, 7.5); ctx.lineTo(o + 3.2, -7.5); }
     ctx.stroke();
     ctx.restore();
-    // heading notch: accent when a dash is ready
+    // heading notch: accent when a dash is ready (with ink rim when accent is light on paper)
     const hx = Math.cos(heading), hy = Math.sin(heading), nx = -hy, ny = hx, r0 = CORE + 9;
     ctx.beginPath(); ctx.moveTo(hx * (r0 + 6), hy * (r0 + 6)); ctx.lineTo(hx * r0 + nx * 4, hy * r0 + ny * 4); ctx.lineTo(hx * r0 - nx * 4, hy * r0 - ny * 4); ctx.closePath();
-    ctx.lineWidth = 3; ctx.strokeStyle = sch.bg; ctx.stroke();
+    ctx.lineWidth = 3.5; ctx.strokeStyle = sch.bg; ctx.stroke();
     ctx.fillStyle = ready ? accent : sch.fg; ctx.fill();
+    if (ready && accWeak) { ctx.lineWidth = 1.25; ctx.strokeStyle = sch.fg; ctx.stroke(); }
     ctx.restore();
     if (dashing) { // vector ahead of the dash
-      ctx.save(); ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      ctx.save();
       const hx = Math.cos(heading), hy = Math.sin(heading), nx = -hy, ny = hx;
       ctx.beginPath();
       for (const d of [24, 31]) { const cx = p.x + hx * d, cy = p.y + hy * d; ctx.moveTo(cx - hx * 5 + nx * 5, cy - hy * 5 + ny * 5); ctx.lineTo(cx, cy); ctx.lineTo(cx - hx * 5 - nx * 5, cy - hy * 5 - ny * 5); }
-      ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = sch.bg; ctx.lineWidth = 4; ctx.stroke();
+      ctx.strokeStyle = accStroke; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
     }
   }
 }

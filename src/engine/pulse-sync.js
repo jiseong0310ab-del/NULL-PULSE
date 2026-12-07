@@ -1,7 +1,10 @@
 // PULSE SYNC — the rhythm half of a stage. Pure logic on the simulation clock.
 //
 //   SYNC NODE    enter the disk on the onset of a melody note (judged at the edge crossing)
-//   SIGNAL CHAIN the same entry rule on consecutive arpeggio notes; each hit that follows a
+//   HOLD NODE    enter on the onset like a SYNC NODE, then remain inside HOLD_RADIUS until endAt
+//                for a +0.25 note-weight HOLD completion bonus (leaving early emits RELEASE and
+//                preserves entry judgement & combo)
+//   SIGNAL CHAIN the same entry rule on consecutive arpeggio/echo notes; each hit that follows a
 //                hit on the previous link closes a LINK
 //   PHASE BREAK  start a dash on an accent and carry it across the beam (judged on the dash start)
 //
@@ -13,6 +16,9 @@ import { toPx, laserLines } from '../chart/geometry.js';
 export const WINDOW = 0.130;
 export const WINDOWS = { PERFECT: 0.045, GREAT: 0.085, GOOD: 0.130 };
 export const NODE_RADIUS = 14;
+export const HOLD_RADIUS = 22;        // forgiving sustain radius once entered
+export const HOLD_BONUS = 0.25;       // extra note-weight awarded on completing a HOLD NODE
+export const HOLD_END_TOLERANCE = 0.045; // completes cleanly within the final PERFECT window
 export const WEIGHT = { PERFECT: 1, GREAT: 0.8, GOOD: 0.5, MISS: 0 };
 export const RESOLVE_SEC = 0.42;   // how long a judged note stays in `resolved()` for the renderer
 
@@ -37,9 +43,15 @@ export class PulseSync {
     this.byId = new Map(notes.map(n => [n.id, n]));
     this.attacks = new Map(chart.filter(e => e.hazard).map(e => [e.id, e]));
     this.maxLead = Math.max(0, ...notes.map(n => n.at - n.warnAt));
+    this.totalWeight = notes.reduce((sum, n) => sum + (n.type === 'hold' ? 1 + HOLD_BONUS : 1), 0);
+    this.judgedWeight = 0;
     this.events = new Map();
+    this.holdEvents = new Map();
+    this.activeHolds = new Map();
     this.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 };
     this.combo = this.maxCombo = this.earned = this.phaseBreaks = this.early = this.late = this.links = this.held = 0;
+    this.holds = this.releases = 0;
+    this.holdTotal = notes.filter(n => n.type === 'hold').length;
     this.first = 0;
     this.usedDash = -Infinity;
     this.crossings = new Map();
@@ -47,7 +59,8 @@ export class PulseSync {
     this.settled = [];
   }
 
-  get accuracy() { return this.earned / Math.max(1, this.notes.length); }
+  get accuracy() { return this.earned / Math.max(1, this.totalWeight); }
+  get liveAccuracy() { return this.judgedWeight ? this.earned / this.judgedWeight : null; }
 
   settle(n, error, reason, t = n.at) {
     const rating = error === null ? 'MISS' : grade(error);
@@ -58,6 +71,7 @@ export class PulseSync {
     this.events.set(n.id, event);
     this.counts[rating]++;
     this.earned += WEIGHT[rating];
+    this.judgedWeight += n.type === 'hold' && rating === 'MISS' ? 1 + HOLD_BONUS : 1;
     this.combo = rating === 'MISS' ? 0 : this.combo + 1;
     event.combo = this.combo;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
@@ -66,14 +80,44 @@ export class PulseSync {
     if (reason === 'HELD') this.held++;
     if (link) this.links++;
     if (n.type === 'phase' && rating !== 'MISS') this.phaseBreaks++;
+    if (n.type === 'hold' && rating !== 'MISS') {
+      const endAt = n.endAt ?? n.at;
+      if (endAt > t + HOLD_END_TOLERANCE) this.activeHolds.set(n.id, { n, enteredAt: t });
+      else this.settleHold(n, true, t);
+    }
     this.settled.push({ n, event, t });
     if (this.settled.length > 24) this.settled.shift();
     return event;
   }
 
-  /** Notes between their telegraph and their judgement, with approach progress 0..1. */
+  settleHold(n, completed, t) {
+    this.activeHolds.delete(n.id);
+    const rating = completed ? 'HOLD' : 'RELEASE';
+    const bonus = completed ? HOLD_BONUS : 0;
+    const event = {
+      kind: 'rhythm', id: n.id, action: 'hold', rating, holdOutcome: rating, bonus,
+      errorMs: null, reason: completed ? 'SUSTAINED' : 'EARLY RELEASE', link: false,
+      x: n.x, y: n.y, at: t, combo: this.combo,
+    };
+    this.holdEvents.set(n.id, event);
+    this.judgedWeight += HOLD_BONUS;
+    if (completed) { this.earned += bonus; this.holds++; }
+    else this.releases++;
+    this.settled.push({ n, event, t });
+    if (this.settled.length > 24) this.settled.shift();
+    return event;
+  }
+
+  /** Notes between their telegraph and their judgement, plus active HOLD NODEs being sustained. */
   visible(t) {
     const out = [];
+    for (const { n } of this.activeHolds.values()) {
+      const endAt = n.endAt ?? n.at;
+      out.push({
+        ...n, progress: 1, late: 0, holding: true,
+        holdProgress: Math.max(0, Math.min(1, (t - n.at) / Math.max(1e-3, endAt - n.at))),
+      });
+    }
     for (let i = this.first; i < this.notes.length; i++) {
       const n = this.notes[i];
       if (n.at - this.maxLead > t) break;
@@ -90,6 +134,15 @@ export class PulseSync {
 
   step(t, dt, x, y, p, rect, active) {
     const candidates = new Map(), out = [];
+    // Evaluate active HOLD NODEs first so sustain completion / early release fires immediately
+    for (const [, activeHold] of [...this.activeHolds]) {
+      const n = activeHold.n, endAt = n.endAt ?? n.at;
+      const [cx, cy] = toPx(rect, n.x, n.y);
+      const inside = Math.hypot(p.x - cx, p.y - cy) <= HOLD_RADIUS;
+      if (t >= endAt - HOLD_END_TOLERANCE && inside) out.push(this.settleHold(n, true, t));
+      else if (!inside) out.push(this.settleHold(n, false, t));
+      else if (t >= endAt) out.push(this.settleHold(n, true, t));
+    }
     for (let i = this.first; i < this.notes.length; i++) {
       const n = this.notes[i];
       if (n.at > t + WINDOW) break;
@@ -138,6 +191,7 @@ export class PulseSync {
   }
 
   finish() {
+    for (const [, activeHold] of [...this.activeHolds]) this.settleHold(activeHold.n, false, activeHold.n.endAt ?? activeHold.n.at);
     for (const n of this.notes) if (!this.events.has(n.id)) this.settle(n, null, 'UNPLAYED');
   }
 }

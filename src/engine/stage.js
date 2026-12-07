@@ -30,7 +30,8 @@ export class StageRun {
     this.lastHitT = -Infinity;
     this.startAt = startAt;
     this.outroAt = endAt ?? (mode === 'stage' ? track.endAt : track.clearAt);
-    this.clearTime = Math.min(Math.max(track.clearAt, (this.rhythm?.notes.at(-1)?.at ?? -Infinity) + 0.14), this.outroAt);
+    const lastRhythm = this.rhythm?.notes.reduce((m, n) => Math.max(m, n.endAt ?? n.at), -Infinity) ?? -Infinity;
+    this.clearTime = Math.min(Math.max(track.clearAt, lastRhythm + 0.14), this.outroAt);
     this.result = null;
     this.dashJudged = false;
   }

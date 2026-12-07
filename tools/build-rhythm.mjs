@@ -45,7 +45,10 @@ for (const s of src.sources()) {
         const track = { tempo: src.tempo, clearAt: src.clearAt, endAt: src.endAt, chart, rhythm: notes };
         const run = perform(track, arenaRect(w, h), (e, t) => { if (e.kind === 'hit' && !hits.has(e.id)) hits.set(e.id, t); }, { integrity: 1e6 });
         const off = [...run.rhythm.events.values()].filter(e => e.rating !== 'PERFECT');
-        if (off.length) report.push(`${w}x${h}: ${off.map(e => `${e.id}=${e.rating}`).join(' ')}`);
+        const droppedHolds = [...run.rhythm.holdEvents.values()].filter(e => e.rating !== 'HOLD');
+        if (off.length || droppedHolds.length) {
+          report.push(`${w}x${h}: ${[...off, ...droppedHolds].map(e => `${e.id}=${e.rating}`).join(' ')}`);
+        }
       }
       if (!hits.size) break;
       const kept = [...hits].filter(([id]) => keep(chart.find(e => e.id === id)));
@@ -73,7 +76,7 @@ for (const s of src.sources()) {
     selectedBefore = selected;
     const drop = new Set();
     for (const [, t] of blocked) {
-      const target = selected.find(n => n.type !== 'phase' && n.at >= t - 0.02);
+      const target = selected.find(n => n.type !== 'phase' && (n.endAt ?? n.at) >= t - 0.02);
       if (target) drop.add(target.id);
     }
     if (!drop.size) throw new Error(`${s.id}: protected attack hit with no note to yield`);
@@ -90,7 +93,7 @@ for (const s of src.sources()) {
     key, yielded, rested: [...rested.map(e => e.id), ...forced].sort((a, b) => String(a).localeCompare(String(b), 'en', { numeric: true })),
     notes: notes.map(n => {
       const o = { id: n.id, type: n.type, cue: n.cue, beat: n.beat, x: n.x, y: n.y, warnBeats: +(n.beat - src.tempo.secToBeat(n.warnAt)).toFixed(4) };
-      for (const k of ['midi', 'chain', 'previous', 'next', 'attackId', 'angle']) if (n[k] !== undefined) o[k] = n[k];
+      for (const k of ['midi', 'len', 'echo', 'chain', 'previous', 'next', 'attackId', 'angle']) if (n[k] !== undefined) o[k] = n[k];
       return o;
     }),
   };
