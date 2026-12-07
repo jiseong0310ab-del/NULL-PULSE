@@ -11,12 +11,32 @@
 
 | 단계 | 상태 | 비고 |
 |---|---|---|
-| VI-0 저장소 분석·Draft PR | 진행 중 | |
-| VI-1 AFTERLIGHT 최종 검수·수정 | 대기 | |
+| VI-0 저장소 분석·Draft PR | 완료 | Draft PR #10 |
+| VI-1 AFTERLIGHT 최종 검수·수정 | 완료 (실기기 제외) | 아래 VI-1 결과. 실기기(iPhone·Android) 검수는 **미수행** |
 | VI-2 13곡 인프라·자동 테스트 | 대기 | |
 | VI-3 앨범 마스터 플랜·TRACK 04–13 콘셉트 명세 | 대기 | |
 | VI-4 제작 표준·병렬 개발 체계 | 대기 | |
 | VI-5 종합 검증·인계 | 대기 | |
+
+### VI-1 AFTERLIGHT 최종 검수 결과 (헤드리스 Chromium · Playwright, 2026-12-07)
+
+실제로 수행한 것만 적는다. 실기기(iPhone Safari, Android Chrome) 검수는 이 환경에서 할 수 없어 **수행하지 않았다**.
+
+| 항목 | 방법 | 결과 |
+|---|---|---|
+| 세 난이도 끝까지 플레이 | 실제 앱을 `index.html?autopilot`(신규 QA 플래그)으로 열고 라이브러리 → AFTERLIGHT → 난이도 선택 → PLAY. 기준 플레이어(`src/engine/autopilot.js`)가 실제 스테이지를 조작 | NORMAL·HARD·EXPERT 모두 64/64마디 완주, 스테이지 클리어 S, SYNC 99%, 콘솔 오류 0, 일시정지 0 |
+| HOLD NODE / ECHO LINK | 같은 실행의 결과 화면 | NORMAL HOLD NODE 20/20, PERFECT 113 / MISS 0, INTEGRITY 4/4, PHASE BREAK 4/4 |
+| 음원 동기 | 같은 실행 + HUD 판정 오프셋 | EARLY 0 · LATE 109(기준 플레이어가 60 Hz 프레임 경계에서 입력 → 0–17 ms 늦음, HUD `LATE 4ms`). 판정 창 밖으로 벗어난 노트 0 |
+| 기록 | `localStorage`의 `nullpulse.stage.v3.best.*` 키 | QA 실행은 기록하지 않음(키 0개), 결과 화면에 `AUTOPILOT (QA) — 기록하지 않음` 표시 |
+| 결과 포스터 | 결과 화면 캡처 | 금색 S 포스터, `MEMORY RESTORED 18/18`, NO HIT 도장, 점수 1000000 |
+| 프리뷰·오디오 정리 | 라이브러리 진입 시 / 결과 후 재생 중인 버퍼 수 | 프리뷰 1개 재생, 스테이지 최대 2개(프리뷰 페이드 + 본곡), 결과 후 0개 |
+| 밝은 바탕 가독성 | 라이브러리 390×844 · 844×390 · 1280×800 · 360×640 캡처 | **수정**: 배경의 프리뷰 좌표 표기(`AFTERIMAGE // BAR n.n`)가 지평선 높이에서 트랙 정보 줄과 겹쳤다 → 오른쪽 여백에 세로로 옮김(`library-backdrop.js`). 네 크기에서 겹침 없음 |
+| 모바일·가로 | `matrix.cjs` 390×844 · 844×390 · 1280×800 | PASS (가로 PLAY 노출, 44 px 터치 영역, 가로 넘침 0) |
+| 저사양·성능 | `perf` CPU×1 / ×4 / ×4 + 저사양 모드, 390×844 | AFTERLIGHT 라이브러리·스테이지 p95 16.8 ms, 50 ms 초과 프레임 0(×4에서 라이브러리 최대 33 ms) |
+| 광과민 | `tools/luminance.html` 세 난이도 + EXPERT 844×390 | 최악 1.5회/초 (기준 < 3) PASS |
+| TRACK 01/02 회귀 | `npm test` · `validate-chart` · matrix | 185개 중 184 통과 · 0 실패 · 1 건너뜀(기준선과 동일), LOST SIGNAL 66/66 · SYNAPTIC ERROR 66/66 OK |
+
+**QA 플래그 `?autopilot`**: 개발·검수 전용. 기준 플레이어가 스테이지·연습을 조작하고, 그 결과는 기록 저장소에 쓰지 않으며 결과 화면에 그 사실을 표시한다. 플래그가 없으면 모듈을 불러오지도 않는다(일반 플레이 경로 변화 없음).
 
 ---
 

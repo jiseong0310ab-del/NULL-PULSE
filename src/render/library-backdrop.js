@@ -219,9 +219,10 @@ export function afterlightBackdrop(p, W, H, t, o = {}) {
     p.rect(mx - 1.5, hy - mh, 3, mh, { fill: GOLD, alpha: (idx === Math.floor(beat) % 4 ? 0.55 : 0.28) * k });
   });
 
-  // Preview coordinate readout in crisp Ink
+  // Preview coordinate readout in crisp Ink, set vertically in the right gutter below the horizon:
+  // on the horizon itself it ran into the library's track meta line (Phase VI QA, 390 px portrait)
   const where = live > 0.5 ? `AFTERIMAGE // BAR ${String(bar + 1).padStart(2, '0')}.${(Math.floor(beat) % 4) + 1}` : 'AFTERLIGHT // B♭ MAJOR';
-  p.micro(where, W * 0.94, hy - 8, { size: 8.5, fill: FG, align: 'right', alpha: 0.45 * k });
+  p.micro(where, W - 14, hy + 14, { size: 8.5, fill: FG, alpha: 0.45 * k, rotate: PI / 2 });
 
   // Oversized wire "03" softly bleeding off the right margin
   const size = Math.min(W, H) * 0.6;
