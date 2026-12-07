@@ -1,20 +1,24 @@
-// Canvas renderer for chart playback. Pure function of (song time, state) apart from the
-// short-lived FX memory (particles, dash tear, HUD counters) — it never advances time itself,
-// so it can be driven by Conductor.audibleTime() in the game, in the preview, or by a fixed
-// clock in tools/frames.html.
+// Canvas renderer for chart playback. Pure function of (song time, state) apart from short-lived
+// FX memory (particles, HUD counters) — it never advances time itself, so it can be driven by
+// Conductor.audibleTime() in the game, in the preview, or by a fixed clock in tools/frames.html.
 //
-// Layer stack (bottom → top). Only BG/MID are ever displaced by FX, so what is drawn on the
-// hazard layer is always exactly where geometry.js says it is.
+// Layer stack (bottom → top). Only BG/MID are ever displaced or masked by FX, so what is drawn
+// on the hazard layer is always exactly where geometry.js says it is.
 //
-//   BG      grid, coordinate rulers, registration marks           drawSpace / drawFurniture
-//   MID     section poster composition + chart typography         presentation.draw / drawText
-//   MID-FX  glitch slices, laser cuts, local inversions, cut card  drawMidFX
-//   HAZARD  telegraphs (white, ink halo) → lethal (solid red)      drawLaser / Block / Ring / Gate / Orb
-//   FX      dash tear, pixel shards, player reticle                drawPlayer / drawParticles
-//   HUD     score, chain, integrity, phase, progress as poster     poster-hud.js
+//   BG      ground colour (scheme), grid, coordinate furniture        paintScene / drawSpace / drawFurniture
+//   MID     section composition + typography (track presentation)    presentation.draw
+//   MID-FX  section mask transitions, glitch slices, laser cuts       paintScene ×2 / drawMidFX
+//   HAZARD  telegraph (scheme line + halo) → lethal (hazard pattern)  drawLaser / Block / Ring / Gate / Orb
+//   FX      dash tear, pixel shards, player                           drawTear / drawParticles / drawPlayer
+//   HUD     poster HUD                                                poster-hud.js
+//
+// Hazard pattern (identical on every ground): SIGNAL fill + ink 45° stripes + ink contour +
+// paper outer contour. Decoration never uses that combination.
 import { arenaRect, laserLines, blockCentre, ringRadius, toPx, gateGap, gateWidth, orbCenter, CORE } from '../chart/geometry.js';
 import { chartTimeline } from '../chart/timeline.js';
 import * as M from './motifs.js';
+import * as S from './shapes.js';
+import * as T from './lettering.js';
 import { drawHUD } from './poster-hud.js';
 
 export const PALETTE = { bg: M.INK, fg: M.PAPER, acc: M.SIGNAL };
@@ -62,16 +66,15 @@ export class ArenaRenderer {
     }
   }
 
-  drawParticles(t) {
+  drawParticles(t, sch) {
     const { ctx } = this;
     ctx.save(); ctx.lineWidth = 1;
     for (const p of this.particles) {
       if (t < p.start || t >= p.until || !Number.isFinite(p.until)) continue;
       const age = t - p.start, k = 1 - age / (p.until - p.start);
-      // snap shards to a 2px grid: pixel debris, not smooth sparks
       const x = Math.round((p.x + p.dx * age) / 2) * 2, y = Math.round((p.y + p.dy * age) / 2) * 2;
       ctx.globalAlpha = k;
-      ctx.fillStyle = ctx.strokeStyle = p.hot ? SIGNAL : PAPER;
+      ctx.fillStyle = ctx.strokeStyle = p.hot ? SIGNAL : sch.fg;
       if (p.ring) ctx.strokeRect(x + 0.5, y + 0.5, p.size + 2, p.size + 2); else ctx.fillRect(x, y, p.size, p.size);
     }
     ctx.restore();
@@ -79,10 +82,11 @@ export class ArenaRenderer {
 
   /**
    * @param {number} t   song time (s)
-   * @param {object} s   { track, game?, flash, low, reduced, bass, player?, hud?, lastHitT?, clearT?, mercyUntil?, invertUntil? }
+   * @param {object} s   { track, flash, low, reduced, bass, player?, hud?, lastHitT?, clearT?, mercyUntil?, invertUntil? }
    */
   draw(t, s) {
     const main = this.ctx, { W, H, rect } = this, tr = s.track, tempo = tr.tempo, spb = tempo.spb(0);
+    const pres = tr.presentation;
     const d = tempo.describe(Math.max(0, t));
     const timeline = chartTimeline(tr.chart);
     const space = timeline.space(t), effects = timeline.effects(t);
@@ -96,31 +100,38 @@ export class ArenaRenderer {
     }
     const motion = !s.reduced, rich = motion && !s.low;
     const layered = rich && this.layerCtx != null;
+    const section = sectionAt(tr, t);
+    const st = {
+      W, H, rect, d, spb, space, effects, live, motion, rich, low: !!s.low, layered, dpr: this.dpr,
+      calm: clamp(1 - pressure * 0.065, 0.42, 1),
+      section, cx: rect.l + rect.w / 2, cy: rect.t + rect.h / 2,
+      glitch: 0, glitchSeed: 0, band: { top: null, bottom: null },
+      scheme: S.SCHEMES[pres?.scheme?.(section, t) ?? 'dark'],
+    };
+    const scheme = st.scheme;
+
+    // ---- BG + MID, with a mask transition at section starts
     const ctx = layered ? this.layerCtx : main;
-    this.ctx = ctx; // BG/MID drawers paint here
+    this.ctx = ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
-    const st = {
-      layered,
-      W, H, rect, d, spb, space, effects, live, motion, rich, low: !!s.low,
-      calm: clamp(1 - pressure * 0.065, 0.42, 1),
-      section: sectionAt(tr, t), cx: rect.l + rect.w / 2, cy: rect.t + rect.h / 2,
-      glitch: 0, glitchSeed: 0, furniture: 1,
-    };
-
     const hitAge = t - (s.lastHitT ?? -Infinity);
     const shatter = space?.mode === 'shatter' ? Math.max(0, 1 - (t - space.tHit) / 0.33) : 0;
-    const shake = Math.max(shatter * 6, Math.max(0, 1 - hitAge / 0.23) * 7);
-
-    // ---- BG + MID (may shake, may be sliced)
-    ctx.save();
-    if (rich && shake > 0.2) ctx.translate((hash(Math.floor(t * 60)) - 0.5) * shake, (hash(Math.floor(t * 60), 7) - 0.5) * shake);
-    this.drawSpace(t, s, d, spb, space, effects);
-    tr.presentation?.draw(ctx, rect, t, s, d, space, effects, st);
-    this.drawFurniture(t, s, st);
-    this.drawText(t, s, st);
-    ctx.restore();
+    st.shake = rich ? Math.max(shatter * 6, Math.max(0, 1 - hitAge / 0.23) * 7) : 0;
+    const tx = this.transition(t, s, st);
+    if (!tx) this.paintScene(ctx, t, s, st, section);
+    else {
+      this.paintScene(ctx, t, s, st, tx.from);
+      ctx.save();
+      if (tx.fade) ctx.globalAlpha = tx.u;
+      else if (tx.clip) ctx.clip(tx.clip);
+      else { ctx.beginPath(); tx.mask(ctx); ctx.clip(); }
+      this.paintScene(ctx, t, s, st, tx.to);
+      ctx.restore();
+      if (!tx.fade && tx.edge) tx.edge(ctx);
+    }
+    st.scheme = scheme;
+    if (!pres?.ownsText) this.drawText(t, s, st);
     this.ctx = main;
     main.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     main.globalCompositeOperation = 'source-over'; main.globalAlpha = 1;
@@ -129,16 +140,16 @@ export class ArenaRenderer {
 
     // ---- HAZARDS
     if (!cleared) for (const e of live) {
-      if (e.type === 'laser') this.drawLaser(e, t, spb);
-      else if (e.type === 'block') this.drawBlock(e, t, spb);
-      else if (e.type === 'ring') this.drawRing(e, t);
-      else if (e.type === 'gate') this.drawGate(e, t);
-      else if (e.type === 'orb') this.drawOrb(e, t);
+      if (e.type === 'laser') this.drawLaser(e, t, spb, scheme);
+      else if (e.type === 'block') this.drawBlock(e, t, spb, scheme);
+      else if (e.type === 'ring') this.drawRing(e, t, scheme);
+      else if (e.type === 'gate') this.drawGate(e, t, scheme);
+      else if (e.type === 'orb') this.drawOrb(e, t, scheme);
     }
 
     // ---- FX + player
     if (s.player) this.drawTear(s, t, st);
-    if (motion) this.drawParticles(t);
+    if (motion) this.drawParticles(t, scheme);
     if (s.player) this.drawPlayer(s, t, st);
 
     // ---- HUD
@@ -148,8 +159,55 @@ export class ArenaRenderer {
     if (s.flash && s.invertUntil != null && t < s.invertUntil) M.invertRect(main, 0, 0, W, H);
   }
 
+  /** Section mask transition, or null. Reduced motion turns a ground change into a cross-fade. */
+  transition(t, s, st) {
+    const tr = s.track, sec = st.section, pres = tr.presentation, spec = sec && pres?.transitions?.[sec.id];
+    if (!spec) return null;
+    const dur = spec.beats * st.spb, age = t - sec.start;
+    if (age < 0 || age >= dur) return null;
+    const from = tr.sections[tr.sections.indexOf(sec) - 1];
+    if (!from) return null;
+    const u = age / dur, { W, H, cx, cy } = st;
+    const regrounds = (pres.scheme?.(from, t) ?? 'dark') !== (pres.scheme?.(sec, t) ?? 'dark');
+    if (!st.motion) return regrounds ? { from, to: sec, u: ease(u), fade: true } : null;
+    const k = ease(u);
+    if (spec.mask === 'diagonal') return { from, to: sec, u, mask: c => S.diagonalPath(c, W, H, k), edge: c => this.maskEdge(c, () => S.diagonalPath(c, W, H, k)) };
+    if (spec.mask === 'blinds') return { from, to: sec, u, mask: c => S.blindsPath(c, W, H, 9, u, 0.55) };
+    if (spec.mask === 'iris') {
+      const r = Math.hypot(W, H) * 0.6 * (u ** 1.6);
+      const circle = c => { c.moveTo(cx + r, cy); c.arc(cx, cy, r, 0, TAU); };
+      return { from, to: sec, u, mask: circle, edge: c => this.maskEdge(c, () => circle(c)) };
+    }
+    if (spec.mask === 'type') {
+      // the next scene is seen through its own word, which grows until it covers the field
+      const size = H * (0.16 + 9 * u ** 3), word = spec.word ?? sec.name;
+      const path = T.wordPath(word, cx, cy - size / 2, size, { aspect: 0.72, align: 'center' });
+      return { from, to: sec, u, clip: path, edge: c => { c.save(); c.strokeStyle = SIGNAL; c.lineWidth = 3; c.stroke(path); c.restore(); } };
+    }
+    return null;
+  }
+
+  maskEdge(c, build) {
+    c.save(); c.strokeStyle = SIGNAL; c.lineWidth = 4; c.beginPath(); build(); c.stroke(); c.restore();
+  }
+
+  /** One complete BG+MID painting of a section in its own scheme. */
+  paintScene(ctx, t, s, st, sec) {
+    const tr = s.track, prev = st.scheme;
+    const sch = S.SCHEMES[tr.presentation?.scheme?.(sec, t) ?? 'dark'];
+    st.scheme = sch;
+    ctx.save();
+    ctx.fillStyle = sch.bg; ctx.fillRect(0, 0, this.W, this.H);
+    if (st.shake > 0.2) ctx.translate((hash(Math.floor(t * 60)) - 0.5) * st.shake, (hash(Math.floor(t * 60), 7) - 0.5) * st.shake);
+    this.drawSpace(t, s, st.d, st.spb, st.space, st.effects, sch);
+    tr.presentation?.draw(ctx, this.rect, t, s, st.d, st.space, st.effects, st, sec);
+    this.drawFurniture(t, s, st, sch, sec);
+    ctx.restore();
+    st.scheme = prev;
+  }
+
   // ------------------------------------------------------------------ BG: space
-  drawSpace(t, s, d, spb, sp, effects) {
+  drawSpace(t, s, d, spb, sp, effects, sch) {
     const { ctx, W, H } = this;
     if (!sp) return;
     const u = t - sp.tHit, mode = sp.mode;
@@ -165,7 +223,7 @@ export class ArenaRenderer {
     if (mode === 'grid-dense' || mode === 'snap') gap = 28;
     if (mode === 'shatter') { gap = 28; split = 22 * Math.exp(-u / 0.35); alpha = 0.11; }
     if (mode === 'rotate45') { gap = 28; rot = Math.PI / 4 * ease(u / 0.35); }
-    if (mode === 'drift') { gap = 36; alpha = 0.06; drift = 1; }
+    if (mode === 'drift') { gap = 36; alpha = 0.08; drift = 1; }
     if (mode === 'invert-grid') { gap = 28; }
     if (mode === 'collapse') { gap = 28; scale = 1 - 0.9 * ease(u / (sp.dur * spb || 1)); alpha = 0.10 * (1 - 0.7 * ease(u / (sp.dur * spb || 1))); }
     if (mode === 'grid-dense') scale *= 1 - beatPulse * 0.06;
@@ -176,7 +234,7 @@ export class ArenaRenderer {
     const cx = W / 2, cy = this.rect.t + this.rect.h / 2;
     ctx.save();
     ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(scale, scale);
-    ctx.strokeStyle = `rgba(255,255,255,${clamp(alpha, 0, 0.3).toFixed(3)})`; ctx.lineWidth = 1;
+    ctx.strokeStyle = S.tint(sch, clamp(alpha, 0, 0.3)); ctx.lineWidth = 1;
     const R = Math.hypot(W, H);
     const quadrants = split > 0.3 ? [[-1, -1], [1, -1], [1, 1], [-1, 1]] : [[0, 0]];
     for (const [qx, qy] of quadrants) {
@@ -192,9 +250,8 @@ export class ArenaRenderer {
         ctx.moveTo(-R, y + off); ctx.lineTo(R, y - off);
       }
       ctx.stroke();
-      // grid intersections every 4 cells get a "+" (coordinate lattice)
       if (!s.low) {
-        ctx.fillStyle = `rgba(255,255,255,${clamp(alpha * 3.2, 0, 0.5).toFixed(3)})`;
+        ctx.fillStyle = S.tint(sch, clamp(alpha * 3.2, 0, 0.5));
         const g4 = gap * 4;
         for (let x = -Math.ceil(R / g4) * g4; x <= R; x += g4) for (let y = -Math.ceil(R / g4) * g4; y <= R; y += g4) {
           if (Math.abs(x) > W || Math.abs(y) > H) continue;
@@ -203,143 +260,64 @@ export class ArenaRenderer {
       }
       ctx.restore();
     }
-    // axes + ticks: the "coordinate" identity of TRACK 01
-    ctx.strokeStyle = `rgba(255,255,255,${clamp(alpha * 2.2, 0, 0.5).toFixed(3)})`;
+    ctx.strokeStyle = S.tint(sch, clamp(alpha * 2.2, 0, 0.5));
     ctx.beginPath(); ctx.moveTo(-R, 0); ctx.lineTo(R, 0); ctx.moveTo(0, -R); ctx.lineTo(0, R); ctx.stroke();
-    ctx.fillStyle = `rgba(255,255,255,${clamp(alpha * 3, 0, 0.6).toFixed(3)})`;
+    ctx.fillStyle = S.tint(sch, clamp(alpha * 3, 0, 0.6));
     for (let k = -8; k <= 8; k++) { if (!k) continue; const big = k % 2 === 0; ctx.fillRect(k * gap - 0.5, big ? -4 : -2, 1, big ? 8 : 4); ctx.fillRect(big ? -4 : -2, k * gap - 0.5, big ? 8 : 4, 1); }
     if (mode === 'invert-grid' && u < spb && s.flash) {
-      ctx.fillStyle = `rgba(255,255,255,${(0.16 * (1 - u / spb)).toFixed(3)})`;
+      ctx.fillStyle = S.tint(sch, 0.16 * (1 - u / spb));
       for (let x = -4; x <= 4; x++) for (let y = -6; y <= 6; y++) if ((x + y) & 1) ctx.fillRect(x * gap, y * gap, gap, gap);
     }
     ctx.restore();
   }
 
   // ------------------------------------------------------------------ BG: poster furniture
-  /** Arena frame, edge rulers, registration marks, vertical title. Shared by every scene. */
-  drawFurniture(t, s, st) {
-    const { ctx, rect, W } = this, sp = st.space, tr = s.track;
-    let a = st.furniture * (t < 0 ? 0.6 : 1), keep = 1, drift = 0;
+  drawFurniture(t, s, st, sch, sec) {
+    const { ctx, rect, W } = this, sp = st.space, tr = s.track, fg = sch.fg;
+    let a = (t < 0 ? 0.6 : 1) * (tr.presentation?.furniture?.(sec, t, st) ?? 1), keep = 1, drift = 0;
     if (sp?.mode === 'void') a *= 0.25;
-    if (sp?.mode === 'drift') a *= 0.45;
     if (sp?.mode === 'collapse') { const u = ease((t - sp.tHit) / ((sp.dur || 16) * st.spb)); keep = 1 - u * 0.95; drift = u * 26; }
-    if (st.section?.id === 'final') drift = Math.max(drift, 5 * ease((t - st.section.start) / (st.section.end - st.section.start)));
     if (a <= 0.01) return;
     const seed = 41;
-    M.frame(ctx, rect.l, rect.t, rect.w, rect.h, { segs: 6, gapFrac: 0.08, drift, keep, seed, alpha: 0.2 * a });
-    M.ruler(ctx, rect.l, rect.t, rect.w, { step: rect.w / 40, major: 5, tick: 3, majorTick: 7, alpha: 0.42 * a, labels: !s.low, keep, seed: seed + 1, labelEvery: 2 });
-    M.ruler(ctx, rect.l, rect.t, rect.h, { vertical: true, step: rect.w / 40, major: 5, tick: 3, majorTick: 7, alpha: 0.42 * a, labels: !s.low, keep, seed: seed + 2, labelEvery: 2 });
-    M.ruler(ctx, rect.r, rect.t, rect.h, { vertical: true, side: -1, step: rect.w / 20, major: 4, tick: 2, majorTick: 5, alpha: 0.3 * a, keep, seed: seed + 3 });
+    M.frame(ctx, rect.l, rect.t, rect.w, rect.h, { segs: 6, gapFrac: 0.08, drift, keep, seed, alpha: 0.22 * a, color: fg });
+    M.ruler(ctx, rect.l, rect.t, rect.w, { step: rect.w / 40, major: 5, tick: 3, majorTick: 7, alpha: 0.45 * a, labels: !s.low, keep, seed: seed + 1, labelEvery: 2, color: fg });
+    M.ruler(ctx, rect.l, rect.t, rect.h, { vertical: true, step: rect.w / 40, major: 5, tick: 3, majorTick: 7, alpha: 0.45 * a, labels: !s.low, keep, seed: seed + 2, labelEvery: 2, color: fg });
+    M.ruler(ctx, rect.r, rect.t, rect.h, { vertical: true, side: -1, step: rect.w / 20, major: 4, tick: 2, majorTick: 5, alpha: 0.3 * a, keep, seed: seed + 3, color: fg });
     for (const [x, y, i] of [[rect.l, rect.t, 0], [rect.r, rect.t, 1], [rect.l, rect.b, 2], [rect.r, rect.b, 3]]) {
       if (keep < 1 && hash(seed, i, 77) > keep) continue;
-      M.registration(ctx, x, y, 6, { alpha: 0.55 * a });
+      M.registration(ctx, x, y, 6, { alpha: 0.6 * a, color: fg });
     }
-    const sec = st.section, b = st.d;
+    const b = st.d;
     const label = `${tr.no} ${tr.title} — ${tr.key ?? ''} — ${tr.bpm} BPM — ${sec ? sec.name : t < 0 ? 'SYNC' : 'EOT'} — ${String(Math.max(1, b.bar)).padStart(2, '0')}.${t < 0 ? 0 : b.beat}`;
-    M.micro(ctx, label, W - 5, rect.t + 14, { rotate: Math.PI / 2, size: 7, alpha: 0.45 * a });
-    M.micro(ctx, `Φ ${(st.cx / W).toFixed(3)} / ${(st.cy / this.H).toFixed(3)}`, rect.r - 6, rect.b - 6, { align: 'right', size: 7, alpha: 0.35 * a });
+    M.micro(ctx, label, W - 5, rect.t + 14, { rotate: Math.PI / 2, size: 7, alpha: 0.5 * a, color: fg });
   }
 
-  // ------------------------------------------------------------------ MID: typography
+  // ------------------------------------------------------------------ MID: generic typography
+  /** Chart text events in NP GRID — used by tracks whose presentation does not own its type. */
   drawText(t, s, st) {
-    const { ctx, W, rect } = this, spb = st.spb, calm = st.calm, motion = st.motion;
+    const { ctx, W, rect } = this, spb = st.spb, fg = st.scheme.fg;
     for (const e of st.effects) {
       if (e.type !== 'text') continue;
       if (e.tHit > t) break;
       const u = t - e.tHit, dur = (e.dur || 2) * spb;
       if (u > dur) continue;
       const life = u / dur, fade = life < 0.85 ? 1 : 1 - (life - 0.85) / 0.15;
-      const enter = motion ? ease(u / 0.16) : 1, seed = e.id * 13 + Math.floor(t * 18);
-      const at = e.at ? `${String(e.at[0]).padStart(2, '0')}.${e.at[1]}` : '';
-      switch (e.style) {
-        case 'type': {
-          const n = Math.floor(u * 28), str = e.text.slice(0, n);
-          const x = rect.l + 20, y = rect.t + 22;
-          ctx.save(); M.monoFont(ctx, 12, 700); ctx.textAlign = 'left'; ctx.fillStyle = PAPER; ctx.globalAlpha = 0.92 * fade;
-          ctx.fillText(str, x, y);
-          const w = M.measure(ctx, str);
-          if (n < e.text.length + 6 || Math.floor(st.d.beatFloat * 2) % 2) ctx.fillRect(x + w + 2, y - 9, 7, 11);
-          ctx.globalAlpha = 0.3 * fade; ctx.fillRect(x + w + 14, y - 4, Math.max(0, rect.r - 18 - (x + w + 14)), 1);
-          ctx.restore();
-          M.micro(ctx, `[${at}] TX`, x, y - 13, { size: 7, alpha: 0.5 * fade });
-          break;
-        }
-        case 'stamp': {
-          // cropped poster word, entering as two slices that lock together
-          const size = M.fitSize(ctx, e.text, rect.h * 0.4, rect.w * 1.1, 0.84);
-          const a = (0.62 - 0.4 * ease(life * 1.4)) * fade * calm;
-          const high = e.id % 2 === 1, x = rect.l - size * 0.05;
-          const y = high ? rect.t + size * 0.82 : rect.b - size * 0.08;
-          const split = { at: 0.52, dx: 26 * (1 - enter) };
-          if (!st.low) M.cutText(ctx, e.text, x + 6, y + 4, size, { mode: 'hatch', color: SIGNAL, alpha: a * 0.9, split });
-          M.cutText(ctx, e.text, x, y, size, { mode: 'stroke', alpha: a * 1.3, lineWidth: 1.5, split });
-          M.micro(ctx, `${at} // ${e.text}`, rect.l + 20, high ? y + 14 : y - size * 0.78 - 6, { size: 8, alpha: 0.7 * fade });
-          break;
-        }
-        case 'fade': {
-          // breakdown words: medium weight, lots of air, placed around the field
-          const size = M.fitSize(ctx, e.text, rect.w * 0.2, rect.w * 0.8, 0.84);
-          const a = Math.sin(Math.PI * clamp(life, 0, 1)) * 0.5 * calm;
-          const slot = e.id % 3, right = slot === 1;
-          const x = right ? rect.r - 18 : rect.l + 18, y = rect.t + rect.h * [0.24, 0.5, 0.8][slot];
-          M.micro(ctx, `${at} // SIGNAL STATE`, x, y - size * 0.78 - 8, { size: 8, align: right ? 'right' : 'left', alpha: a * 1.4 });
-          M.cutText(ctx, e.text, x, y, size, { align: right ? 'right' : 'left', alpha: a, cuts: motion ? 1 : 0, shift: 3 * (1 - enter), seed: e.id });
-          ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = PAPER;
-          ctx.fillRect(right ? x - rect.w * 0.6 : x, y + 8, rect.w * 0.6 * ease(life * 3), 1); ctx.restore();
-          break;
-        }
-        case 'split': case 'huge': {
-          const huge = e.style === 'huge';
-          const size = M.fitSize(ctx, e.text, rect.h * (huge ? 0.3 : 0.27), W * 0.98, 0.84) * (motion ? 1 + 0.12 * (1 - ease(u / 0.3)) : 1);
-          const a = (0.8 - 0.6 * ease(life * 1.3)) * fade * calm;
-          const y = st.cy + size * 0.37;
-          if (huge) {
-            if (!st.low) M.cutText(ctx, e.text, W / 2 + 7, y + 5, size, { align: 'center', mode: 'hatch', color: SIGNAL, alpha: a * 0.8, cuts: 3, shift: motion ? 18 * Math.exp(-u / 0.2) : 0, seed: e.id });
-            M.cutText(ctx, e.text, W / 2, y, size, { align: 'center', mode: 'stroke', lineWidth: 1.75, alpha: a * 1.2, cuts: 3, shift: motion ? 14 * Math.exp(-u / 0.2) : 0, seed: e.id + 1 });
-          } else {
-            const split = { at: 0.5, dx: motion ? 30 * Math.exp(-u / 0.25) + 3 : 3 };
-            if (!st.low) M.cutText(ctx, e.text, W / 2 + 6, y + 4, size, { align: 'center', mode: 'hatch', color: SIGNAL, alpha: a * 0.7, split });
-            M.cutText(ctx, e.text, W / 2, y, size, { align: 'center', alpha: a * 0.55, split });
-          }
-          M.micro(ctx, `${at} — ${e.text} — ${at}`, W / 2, y + 16, { align: 'center', size: 8, alpha: 0.6 * fade });
-          break;
-        }
-        case 'scroll': {
-          // marquee ticker band — a brutal running header across the field
-          const y = rect.t + 30, h = 22, a = fade * Math.min(1, u / 0.12);
-          ctx.save(); ctx.globalAlpha = 0.8 * a; ctx.fillStyle = INK; ctx.fillRect(0, y, W, h);
-          ctx.globalAlpha = 0.75 * a; ctx.fillStyle = PAPER; ctx.fillRect(0, y, W, 1); ctx.fillRect(0, y + h - 1, W, 1);
-          M.monoFont(ctx, 11, 800); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-          const chunk = `${e.text}  ▪  ${at}  ▪  `, cw = M.measure(ctx, chunk);
-          const off = motion ? (u * 90) % cw : 0;
-          for (let x = -off; x < W; x += cw) ctx.fillText(chunk, x, y + h / 2 + 1);
-          ctx.restore();
-          break;
-        }
-        case 'glitch': {
-          const res = clamp(u / 0.45, 0, 1), chars = '01#/\\_-=+*';
-          const str = [...e.text].map((ch, i) => (ch === ' ' || hash(i, Math.floor(t * 30)) < res ? ch : chars[Math.floor(hash(i * 3, Math.floor(t * 30)) * chars.length)])).join('');
-          const size = M.fitSize(ctx, e.text, rect.h * 0.2, rect.w * 0.96, 0.84);
-          const y = st.cy + size * 0.37;
-          if (!st.low) M.cutText(ctx, str, W / 2 + 5, y + 3, size, { align: 'center', mode: 'hatch', color: SIGNAL, alpha: 0.9 * fade * calm });
-          M.cutText(ctx, str, W / 2, y, size, { align: 'center', alpha: 0.9 * fade * calm, cuts: 3, shift: motion ? 12 * (1 - res) : 0, seed });
-          if (motion && res < 1) st.glitch = Math.max(st.glitch, 8 * (1 - res));
-          break;
-        }
+      if (e.style === 'type' || e.style === 'scroll') {
+        M.micro(ctx, e.text.slice(0, Math.floor(u * 28)), rect.l + 20, rect.t + 24, { size: 12, weight: 700, alpha: 0.9 * fade, color: fg });
+        continue;
       }
+      const size = T.fit(e.text, rect.h * 0.3, rect.w * 0.95);
+      T.draw(ctx, e.text, W / 2, st.cy, { size, align: 'center', valign: 'middle', color: fg, alpha: 0.6 * fade * st.calm, mode: 'stencil' });
     }
   }
 
   // ------------------------------------------------------------------ MID-FX
   drawMidFX(t, s, st, hitAge, shatter) {
-    const { ctx, layer, dpr, W, H, rect } = this;
+    const { ctx, layer, dpr, rect } = this;
     if (st.layered) {
-      // glitch slices: hits, shatter, and whatever the scene asked for
       let amount = st.glitch, seed = st.glitchSeed, bands = 2;
       if (hitAge < 0.18) { amount = Math.max(amount, 16 * (1 - hitAge / 0.18)); bands = 4; seed = 911; }
       if (shatter > 0.05) { amount = Math.max(amount, 24 * shatter); bands = 6; seed = 17; }
-      const sec = st.section, sAge = sec ? t - sec.start : Infinity;
-      if (sAge >= 0 && sAge < 0.14) { amount = Math.max(amount, 14); bands = Math.max(bands, 4); seed = sec.from; }
       if (amount > 0.5) {
         const k = Math.floor(t * 24), list = [];
         for (let i = 0; i < bands; i++) {
@@ -348,7 +326,7 @@ export class ArenaRenderer {
         }
         M.sliceBands(ctx, layer, dpr, list);
       }
-      // the poster is physically cut along big lasers at the moment they fire
+      // big lasers physically cut the poster (and the lettering on it) as they fire
       let cuts = 0;
       for (const e of st.live) {
         if (e.type !== 'laser' || e.width < 12 || cuts >= 1) continue;
@@ -360,59 +338,44 @@ export class ArenaRenderer {
       }
     }
     if (st.motion) {
-      // short local inversion where the player was struck / pierced (BG only — hazards keep their colour)
       const im = this.memo.impact;
       if (im && t - im.t >= 0 && t - im.t < (im.kind === 'just' ? 0.07 : 0.09)) {
         const r = im.kind === 'just' ? 30 : 38;
         M.invertRect(ctx, im.x - r, im.y - r, r * 2, r * 2);
       }
-      // hard cut card on every section downbeat
-      const sec = st.section;
-      if (sec) {
-        const age = t - sec.start, h = clamp(H * 0.11, 52, 88), y = st.cy - h / 2;
-        const idx = s.track.sections.indexOf(sec) + 1;
-        if (age >= 0 && age < 0.11) {
-          ctx.save(); ctx.fillStyle = PAPER; ctx.fillRect(0, y, W, h); ctx.restore();
-          const size = h * 1.32;
-          M.cutText(ctx, sec.name, rect.l - 4, y + h * 0.98, size, { color: INK, clip: [0, y, W, h], squash: 0.78 });
-          M.micro(ctx, `SECTION 0${idx} / BAR ${String(sec.from).padStart(2, '0')}`, rect.r, y + 12, { color: INK, align: 'right', alpha: 1, size: 8 });
-        } else if (age >= 0.11 && age < 0.7) {
-          const k = 1 - (age - 0.11) / 0.59, dx = -60 * ease((age - 0.11) / 0.59);
-          ctx.save(); ctx.globalAlpha = 0.5 * k; ctx.fillStyle = PAPER; ctx.fillRect(0, y, W, 1); ctx.fillRect(0, y + h - 1, W, 1); ctx.restore();
-          M.cutText(ctx, sec.name, rect.l - 4 + dx, y + h * 0.98, h * 1.32, { mode: 'stroke', alpha: 0.4 * k * st.calm, clip: [0, y, W, h], squash: 0.78 });
-        }
-      }
     }
   }
 
   // ------------------------------------------------------------------ hazards
-  // Telegraph = white hairline over an ink halo (readable over type and cut cards).
-  // Lethal = solid red, exact collision geometry, white marks only *outside* the shape.
-  drawLaser(e, t, spb) {
+  /** Lethal surface: paper rim, ink rim, signal body, ink caution stripes. */
+  lethal(shape, ctx = this.ctx) {
+    ctx.save();
+    ctx.fillStyle = PAPER; shape(3); ctx.fill();
+    ctx.fillStyle = INK; shape(2); ctx.fill();
+    ctx.fillStyle = SIGNAL; shape(0); ctx.fill();
+    ctx.globalAlpha = 0.34; ctx.fillStyle = M.texture(ctx, '/', INK, 7, 2); shape(0); ctx.fill();
+    ctx.restore();
+  }
+
+  drawLaser(e, t, spb, sch) {
     const { ctx, rect, W, H } = this, active = t >= e.tHit, lines = laserLines(e, rect, t);
     ctx.save();
-    const band = (l, s0, s1, half) => {
-      const nx = -l.uy * half, ny = l.ux * half;
-      ctx.beginPath();
-      ctx.moveTo(l.x + l.ux * s0 + nx, l.y + l.uy * s0 + ny); ctx.lineTo(l.x + l.ux * s1 + nx, l.y + l.uy * s1 + ny);
-      ctx.lineTo(l.x + l.ux * s1 - nx, l.y + l.uy * s1 - ny); ctx.lineTo(l.x + l.ux * s0 - nx, l.y + l.uy * s0 - ny);
-      ctx.closePath(); ctx.fill();
-    };
     if (active) {
       const age = t - e.tHit, w = e.width;
       for (const l of lines) {
         const span = M.lineSpan(l.x, l.y, l.ux, l.uy, W, H, w + 8);
         if (!span) continue;
         const [s0, s1] = span;
-        ctx.globalAlpha = 0.85; ctx.fillStyle = INK; band(l, s0, s1, w / 2 + 2);
-        ctx.globalAlpha = 1; ctx.fillStyle = SIGNAL; band(l, s0, s1, w / 2);
-        // cutting-mat ticks just outside both edges
-        ctx.fillStyle = PAPER; ctx.globalAlpha = age < 0.12 ? 0.95 : 0.5;
-        const nx = -l.uy, ny = l.ux, step = w >= 10 ? 22 : 34;
-        for (let p = Math.ceil(s0 / step) * step; p < s1; p += step) {
-          for (const sg of [-1, 1]) {
-            const ox = l.x + l.ux * p + nx * sg * (w / 2 + 3), oy = l.y + l.uy * p + ny * sg * (w / 2 + 3);
-            ctx.fillRect(ox - 1, oy - 1, 2, 2);
+        this.lethal(grow => {
+          const half = w / 2 + grow, nx = -l.uy * half, ny = l.ux * half;
+          ctx.beginPath();
+          ctx.moveTo(l.x + l.ux * s0 + nx, l.y + l.uy * s0 + ny); ctx.lineTo(l.x + l.ux * s1 + nx, l.y + l.uy * s1 + ny);
+          ctx.lineTo(l.x + l.ux * s1 - nx, l.y + l.uy * s1 - ny); ctx.lineTo(l.x + l.ux * s0 - nx, l.y + l.uy * s0 - ny); ctx.closePath();
+        });
+        if (age < 0.12) { // impact: rim ticks
+          ctx.fillStyle = sch.fg; const nx = -l.uy, ny = l.ux;
+          for (let p = Math.ceil(s0 / 22) * 22; p < s1; p += 22) for (const sg of [-1, 1]) {
+            ctx.fillRect(l.x + l.ux * p + nx * sg * (w / 2 + 6) - 1.5, l.y + l.uy * p + ny * sg * (w / 2 + 6) - 1.5, 3, 3);
           }
         }
       }
@@ -422,15 +385,14 @@ export class ArenaRenderer {
       const len = Math.hypot(W, H) * 1.5;
       for (const l of lines) {
         const x1 = l.x - l.ux * len, y1 = l.y - l.uy * len, x2 = l.x + l.ux * len, y2 = l.y + l.uy * len;
-        ctx.globalAlpha = 0.55; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.setLineDash([]);
+        ctx.globalAlpha = 0.7; ctx.strokeStyle = sch.bg; ctx.lineWidth = 4; ctx.setLineDash([]);
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-        ctx.globalAlpha = 0.35 + 0.65 * u; ctx.strokeStyle = PAPER; ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.45 + 0.55 * u; ctx.strokeStyle = sch.fg; ctx.lineWidth = near ? 1.5 : 1;
         ctx.setLineDash(near ? [] : [6, 6]); ctx.lineDashOffset = -t * 40;
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-        // ruler ticks along the coming cut
         const span = M.lineSpan(l.x, l.y, l.ux, l.uy, W, H);
         if (span && lines.length <= 4) {
-          ctx.globalAlpha = 0.45 * u; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.beginPath();
+          ctx.globalAlpha = 0.5 * u; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.beginPath();
           const nx = -l.uy, ny = l.ux, first = Math.ceil(span[0] / 16);
           for (let i = first; i * 16 < span[1]; i++) {
             const tl = i % 4 === 0 ? 5 : 2.5, px = l.x + l.ux * i * 16, py = l.y + l.uy * i * 16;
@@ -438,10 +400,9 @@ export class ArenaRenderer {
           }
           ctx.stroke();
         }
-        if (near) {
-          // pre-fire compression: the corridor squeezes onto the real width
+        if (near) { // pre-fire compression onto the real width
           const off = e.width / 2 + 26 * (1 - ease(k));
-          ctx.globalAlpha = 0.4 + 0.5 * k; ctx.setLineDash([2, 4]); ctx.lineDashOffset = 0;
+          ctx.globalAlpha = 0.45 + 0.5 * k; ctx.setLineDash([2, 4]); ctx.lineDashOffset = 0;
           for (const sgn of [-1, 1]) {
             const ox = -l.uy * off * sgn, oy = l.ux * off * sgn;
             ctx.beginPath(); ctx.moveTo(x1 + ox, y1 + oy); ctx.lineTo(x2 + ox, y2 + oy); ctx.stroke();
@@ -449,105 +410,86 @@ export class ArenaRenderer {
         }
       }
       if (e.sweep) {
-        ctx.globalAlpha = 0.3 * u; ctx.setLineDash([4, 8]);
+        ctx.globalAlpha = 0.35 * u; ctx.setLineDash([4, 8]); ctx.strokeStyle = sch.fg;
         for (const l of laserLines(e, rect, e.tEnd)) {
-          ctx.beginPath(); ctx.moveTo(l.x - l.ux * len, l.y - l.uy * len);
-          ctx.lineTo(l.x + l.ux * len, l.y + l.uy * len); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(l.x - l.ux * len, l.y - l.uy * len); ctx.lineTo(l.x + l.ux * len, l.y + l.uy * len); ctx.stroke();
         }
       }
       ctx.setLineDash([]); ctx.globalAlpha = 1;
-      // anchor: diamond with a countdown square inside, on an ink plate
       const { x, y } = lines[0], r = e.width > 8 ? 10 : 7;
-      ctx.fillStyle = INK; dia(ctx, x, y, r + 2, true);
-      ctx.strokeStyle = PAPER; ctx.lineWidth = 1; dia(ctx, x, y, r, false);
-      const q = r * 0.7 * u; ctx.fillStyle = PAPER; ctx.fillRect(x - q / 2, y - q / 2, q, q);
-      if (e.width >= 12 && u > 0.3) M.micro(ctx, `Ø${e.width} ${e.angles.map(a => String(a).padStart(3, '0')).join('/')}°`, x + r + 5, y - r - 2, { size: 7, alpha: 0.8 });
+      ctx.fillStyle = sch.bg; dia(ctx, x, y, r + 2.5, true);
+      ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.25; dia(ctx, x, y, r, false);
+      const q = r * 0.7 * u; ctx.fillStyle = SIGNAL; ctx.fillRect(x - q / 2, y - q / 2, q, q);
+      if (e.width >= 12 && u > 0.3) M.micro(ctx, `Ø${e.width} ${e.angles.map(a => String(a).padStart(3, '0')).join('/')}°`, x + r + 5, y - r - 2, { size: 7, alpha: 0.85, color: sch.fg });
       if (e.phase && near) {
-        // Outward chevrons mark a phase opportunity, with edges traced above.
         const { ux, uy } = lines[0];
-        ctx.strokeStyle = SIGNAL;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = SIGNAL; ctx.lineWidth = 2;
         for (const sign of [-1, 1]) {
           const ox = x - uy * sign * (e.width / 2 + 12), oy = y + ux * sign * (e.width / 2 + 12);
           ctx.beginPath();
-          ctx.moveTo(ox - ux * 6 + uy * sign * 5, oy - uy * 6 - ux * sign * 5);
-          ctx.lineTo(ox, oy);
-          ctx.lineTo(ox + ux * 6 + uy * sign * 5, oy + uy * 6 - ux * sign * 5);
-          ctx.stroke();
+          ctx.moveTo(ox - ux * 6 + uy * sign * 5, oy - uy * 6 - ux * sign * 5); ctx.lineTo(ox, oy);
+          ctx.lineTo(ox + ux * 6 + uy * sign * 5, oy + uy * 6 - ux * sign * 5); ctx.stroke();
         }
       }
     }
     ctx.restore();
   }
 
-  drawBlock(e, t, spb) {
+  drawBlock(e, t, spb, sch) {
     const { ctx, rect } = this;
     const [cx, cy] = blockCentre(e, rect, t, spb), size = e.size * rect.w, half = size / 2;
     const x = cx - half, y = cy - half;
     ctx.save();
     if (t >= e.tHit) {
       const age = t - e.tHit;
-      ctx.fillStyle = INK; ctx.globalAlpha = 0.85; ctx.fillRect(x - 2, y - 2, size + 4, size + 4);
-      ctx.globalAlpha = 1; ctx.fillStyle = SIGNAL; ctx.fillRect(x, y, size, size);
-      // print error: scan cut-outs and dropped pixels inside the tile
-      ctx.fillStyle = INK;
-      for (let i = -1; i <= 1; i++) ctx.fillRect(x + 3, cy + i * size / 5, size - 6, 1);
-      for (let i = 0; i < 5; i++) {
-        const px = x + 4 + hash(e.id, i) * (size - 10), py = y + 4 + hash(e.id, i, 3) * (size - 10);
-        ctx.fillRect(Math.round(px), Math.round(py), 3, 3);
-      }
-      // registration slip: white plate offset for the first instant, then crop marks
-      ctx.strokeStyle = PAPER; ctx.lineWidth = 1;
-      if (age < 0.1) { ctx.globalAlpha = 0.9; ctx.strokeRect(x - 4.5, y + 3.5, size, size); }
-      ctx.globalAlpha = 0.85; M.brackets(ctx, x - 5, y - 5, size + 10, size + 10, Math.min(8, half));
+      this.lethal(g => { ctx.beginPath(); ctx.rect(x - g, y - g, size + g * 2, size + g * 2); });
+      ctx.fillStyle = INK; // print error: dropped pixels
+      for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(x + 5 + hash(e.id, i) * (size - 12)), Math.round(y + 5 + hash(e.id, i, 3) * (size - 12)), 3, 3);
+      if (age < 0.1) { ctx.strokeStyle = sch.fg; ctx.lineWidth = 1; ctx.strokeRect(x - 6.5, y + 4.5, size, size); }
+      M.brackets(ctx, x - 7, y - 7, size + 14, size + 14, Math.min(9, half), { alpha: 0.9, color: sch.fg, width: 1.5 });
     } else {
       const u = (t - e.tWarn) / (e.tHit - e.tWarn);
-      ctx.globalAlpha = 0.14 * u + 0.04; ctx.fillStyle = M.texture(ctx, '/', PAPER, 6, 1); ctx.fillRect(x, y, size, size);
-      ctx.globalAlpha = 0.5; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.strokeRect(x, y, size, size);
-      ctx.strokeStyle = PAPER; ctx.lineWidth = 1; ctx.globalAlpha = 0.4 + 0.6 * u;
+      ctx.globalAlpha = 0.18 * u + 0.05; ctx.fillStyle = M.texture(ctx, '/', sch.fg, 6, 1); ctx.fillRect(x, y, size, size);
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = sch.bg; ctx.lineWidth = 4; ctx.strokeRect(x, y, size, size);
+      ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.25; ctx.globalAlpha = 0.5 + 0.5 * u;
       ctx.setLineDash([4, 4]); ctx.strokeRect(x, y, size, size); ctx.setLineDash([]);
-      ctx.globalAlpha *= 0.35; ctx.strokeRect(x + 3.5, y - 3.5, size, size); // mis-registered ghost
-      ctx.globalAlpha = 0.4 + 0.6 * u;
-      const c = Math.min(10, half * 0.5); // corner brackets
+      const c = Math.min(10, half * 0.5);
       ctx.beginPath();
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const bx = cx + sx * half, by = cy + sy * half;
         ctx.moveTo(bx, by - sy * c); ctx.lineTo(bx, by); ctx.lineTo(bx - sx * c, by);
       }
-      ctx.stroke();
-      ctx.fillStyle = PAPER; ctx.fillRect(x, cy + half + 3, size * u, 2); // countdown bar
-      if (size >= 36) M.micro(ctx, `ERR.${String(e.id).padStart(3, '0')}`, x + 3, y + 9, { size: 7, alpha: 0.75 * u });
+      ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = SIGNAL; ctx.fillRect(x, cy + half + 4, size * u, 3);
+      if (size >= 36) M.micro(ctx, `ERR.${String(e.id).padStart(3, '0')}`, x + 3, y + 9, { size: 7, alpha: 0.85 * u, color: sch.fg });
     }
     ctx.restore();
   }
 
-  drawRing(e, t) {
+  drawRing(e, t, sch) {
     const { ctx, rect } = this;
     const [x, y] = toPx(rect, e.x, e.y), gap = e.gap * Math.PI / 180, half = e.half * Math.PI / 180;
     ctx.save();
     if (t >= e.tHit) {
       const r = Math.max(0, ringRadius(e, rect, t));
       ctx.lineCap = 'round';
-      ctx.strokeStyle = INK; ctx.globalAlpha = 0.85; ctx.lineWidth = e.width + 4;
-      ctx.beginPath(); ctx.arc(x, y, r, gap + half, gap + TAU - half); ctx.stroke();
-      ctx.globalAlpha = 1; ctx.strokeStyle = SIGNAL; ctx.lineWidth = e.width;
-      ctx.beginPath(); ctx.arc(x, y, r, gap + half, gap + TAU - half); ctx.stroke();
-      M.arc(ctx, x, y, r + e.width / 2 + 5, gap + half, gap + TAU - half, { alpha: 0.6, ticks: 10, tickLen: 3, width: 0.01 });
+      for (const [col, w] of [[PAPER, e.width + 6], [INK, e.width + 4], [SIGNAL, e.width]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y, r, gap + half, gap + TAU - half); ctx.stroke();
+      }
     } else {
       const r0 = e.r0 * Math.hypot(rect.w, rect.h);
       for (const k of [1, 0.56, 0.28]) {
-        ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.globalAlpha = 0.5; ctx.setLineDash([]);
+        ctx.strokeStyle = sch.bg; ctx.lineWidth = 4; ctx.globalAlpha = 0.6; ctx.setLineDash([]);
         ctx.beginPath(); ctx.arc(x, y, r0 * k, gap + half, gap + TAU - half); ctx.stroke();
-        ctx.strokeStyle = PAPER; ctx.lineWidth = 1; ctx.globalAlpha = 1; ctx.setLineDash([5, 7]);
+        ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.25; ctx.globalAlpha = 1; ctx.setLineDash([5, 7]);
         ctx.beginPath(); ctx.arc(x, y, r0 * k, gap + half, gap + TAU - half); ctx.stroke();
       }
       ctx.setLineDash([]);
-      M.arc(ctx, x, y, r0 + 6, gap + half, gap + TAU - half, { alpha: 0.5, ticks: 6, tickLen: 3, width: 0.01, majorEvery: 5 });
     }
     ctx.restore();
   }
 
-  drawGate(e, t) {
+  drawGate(e, t, sch) {
     const { ctx, W, H, rect } = this, active = t >= e.tHit;
     const [lo, hi] = gateGap(e, rect, t);
     const width = gateWidth(e, rect);
@@ -556,114 +498,104 @@ export class ArenaRenderer {
     const panels = vertical ? [[0, y, lo, width], [hi, y, W - hi, width]] : [[x, 0, width, lo], [x, hi, width, H - hi]];
     ctx.save();
     if (active) {
-      ctx.globalAlpha = e.depth ? 0.62 : 1;
-      ctx.fillStyle = SIGNAL; for (const p of panels) ctx.fillRect(...p);
-      // shutter slats
-      ctx.globalAlpha *= 0.45; ctx.fillStyle = M.texture(ctx, '-', INK, 6, 1);
-      for (const p of panels) ctx.fillRect(...p);
-      // the opening is framed in white: that is where to go
-      ctx.globalAlpha = 0.95; ctx.fillStyle = PAPER;
-      if (vertical) { ctx.fillRect(lo + 2, y - 6, 1, width + 12); ctx.fillRect(hi - 3, y - 6, 1, width + 12); }
-      else { ctx.fillRect(x - 6, lo + 2, width + 12, 1); ctx.fillRect(x - 6, hi - 3, width + 12, 1); }
+      this.lethal(g => { ctx.beginPath(); for (const [px, py, pw, ph] of panels) ctx.rect(px - g, py - g, pw + g * 2, ph + g * 2); });
+      ctx.globalAlpha = 0.95; ctx.fillStyle = sch.fg; // the opening is framed: that is where to go
+      if (vertical) { ctx.fillRect(lo + 4, y - 8, 2, width + 16); ctx.fillRect(hi - 6, y - 8, 2, width + 16); }
+      else { ctx.fillRect(x - 8, lo + 4, width + 16, 2); ctx.fillRect(x - 8, hi - 6, width + 16, 2); }
     } else {
       const u = (t - e.tWarn) / (e.tHit - e.tWarn);
-      ctx.globalAlpha = 0.18 * u; ctx.fillStyle = M.texture(ctx, '-', PAPER, 5, 1);
+      ctx.globalAlpha = 0.2 * u; ctx.fillStyle = M.texture(ctx, '-', sch.fg, 5, 1);
       for (const p of panels) ctx.fillRect(...p);
-      ctx.globalAlpha = 0.5; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = sch.bg; ctx.lineWidth = 4;
       for (const p of panels) ctx.strokeRect(...p);
-      ctx.strokeStyle = PAPER; ctx.lineWidth = 1; ctx.setLineDash([5, 7]); ctx.globalAlpha = 0.45 + 0.5 * u;
+      ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.25; ctx.setLineDash([5, 7]); ctx.globalAlpha = 0.5 + 0.5 * u;
       for (const p of panels) ctx.strokeRect(...p);
       if (e.gapEnd != null) {
         const [from, to] = gateGap(e, rect, e.tEnd);
         ctx.globalAlpha *= 0.6;
-        if (vertical) ctx.strokeRect(from, y, to - from, width);
-        else ctx.strokeRect(x, from, width, to - from);
-        // travel arrow for a sliding opening
-        ctx.setLineDash([]); ctx.globalAlpha = 0.8 * u;
-        const a0 = (lo + hi) / 2, a1 = (from + to) / 2, mid = vertical ? y + width / 2 : x + width / 2;
+        if (vertical) ctx.strokeRect(from, y, to - from, width); else ctx.strokeRect(x, from, width, to - from);
+        ctx.setLineDash([]); ctx.globalAlpha = 0.85 * u;
+        const a0 = (lo + hi) / 2, a1 = (from + to) / 2, mid = vertical ? y + width / 2 : x + width / 2, sg = Math.sign(a1 - a0);
         ctx.beginPath();
-        if (vertical) { ctx.moveTo(a0, mid); ctx.lineTo(a1, mid); ctx.moveTo(a1 - Math.sign(a1 - a0) * 6, mid - 4); ctx.lineTo(a1, mid); ctx.lineTo(a1 - Math.sign(a1 - a0) * 6, mid + 4); }
-        else { ctx.moveTo(mid, a0); ctx.lineTo(mid, a1); ctx.moveTo(mid - 4, a1 - Math.sign(a1 - a0) * 6); ctx.lineTo(mid, a1); ctx.lineTo(mid + 4, a1 - Math.sign(a1 - a0) * 6); }
+        if (vertical) { ctx.moveTo(a0, mid); ctx.lineTo(a1, mid); ctx.moveTo(a1 - sg * 6, mid - 4); ctx.lineTo(a1, mid); ctx.lineTo(a1 - sg * 6, mid + 4); }
+        else { ctx.moveTo(mid, a0); ctx.lineTo(mid, a1); ctx.moveTo(mid - 4, a1 - sg * 6); ctx.lineTo(mid, a1); ctx.lineTo(mid + 4, a1 - sg * 6); }
         ctx.stroke();
       }
     }
     ctx.restore();
   }
 
-  drawOrb(e, t) {
+  drawOrb(e, t, sch) {
     const { ctx, rect } = this, active = t >= e.tHit;
     const [x, y] = orbCenter(e, rect, t);
     ctx.save();
     if (!active) {
-      ctx.strokeStyle = PAPER; ctx.globalAlpha = 0.45; ctx.setLineDash([3, 5]);
+      ctx.strokeStyle = sch.fg; ctx.globalAlpha = 0.5; ctx.setLineDash([3, 5]);
       ctx.beginPath(); ctx.moveTo(x, y);
       for (let i = 1; i <= 10; i++) ctx.lineTo(...orbCenter(e, rect, e.tHit + (e.tEnd - e.tHit) * i / 10));
       ctx.stroke(); ctx.setLineDash([]);
-      ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(x, y, e.radius, 0, TAU); ctx.stroke();
-      M.crosshair(ctx, x, y, e.radius + 6, { gap: e.radius + 1, alpha: 0.8 });
+      ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.arc(x, y, e.radius, 0, TAU); ctx.stroke();
+      M.crosshair(ctx, x, y, e.radius + 6, { gap: e.radius + 1, alpha: 0.85, color: sch.fg });
     } else {
-      for (let k = 3; k >= 1; k--) { // vector ghosts along the path
+      for (let k = 3; k >= 1; k--) {
         const [gx, gy] = orbCenter(e, rect, t - k * 0.045);
-        ctx.globalAlpha = 0.18 * (4 - k); ctx.strokeStyle = PAPER; ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.2 * (4 - k); ctx.strokeStyle = sch.fg; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(gx, gy, e.radius, 0, TAU); ctx.stroke();
       }
-      ctx.globalAlpha = 0.85; ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, e.radius + 2, 0, TAU); ctx.fill();
-      ctx.globalAlpha = 1; ctx.fillStyle = SIGNAL; ctx.beginPath(); ctx.arc(x, y, e.radius, 0, TAU); ctx.fill();
-      ctx.fillStyle = INK; ctx.fillRect(x - e.radius * 0.6, y - 0.5, e.radius * 1.2, 1); ctx.fillRect(x - 0.5, y - e.radius * 0.6, 1, e.radius * 1.2);
+      ctx.globalAlpha = 1;
+      this.lethal(g => { ctx.beginPath(); ctx.arc(x, y, e.radius + g, 0, TAU); });
     }
     ctx.restore();
   }
 
   // ------------------------------------------------------------------ player
-  /** Dash = vector tear: speed lines + scan-distorted ghosts from the dash origin. */
   drawTear(s, t, st) {
-    const { ctx } = this, p = s.player;
+    const { ctx } = this, p = s.player, fg = st.scheme.fg;
     if (!st.motion || !(t >= p.dashAt) || t > p.dashUntil + 0.16 || p.fromX == null) return;
     const after = Math.max(0, t - p.dashUntil), k = 1 - after / 0.16;
     const x0 = p.fromX, y0 = p.fromY, dx = p.x - x0, dy = p.y - y0, len = Math.hypot(dx, dy);
     if (len < 4) return;
     const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-    ctx.save(); ctx.lineWidth = 1; ctx.strokeStyle = PAPER; ctx.fillStyle = PAPER;
-    for (const [o, a] of [[-7, 0.35], [0, 0.8], [7, 0.35], [-13, 0.18], [13, 0.18]]) {
-      const cut = 0.12 + hash(o + 20, Math.floor(p.dashAt * 50)) * 0.3; // tear starts at different points
+    ctx.save(); ctx.lineWidth = 1; ctx.strokeStyle = fg; ctx.fillStyle = fg;
+    for (const [o, a] of [[-7, 0.35], [0, 0.85], [7, 0.35], [-13, 0.2], [13, 0.2]]) {
+      const cut = 0.12 + hash(o + 20, Math.floor(p.dashAt * 50)) * 0.3;
       ctx.globalAlpha = a * k; ctx.beginPath();
       ctx.moveTo(x0 + dx * cut + nx * o, y0 + dy * cut + ny * o); ctx.lineTo(p.x - ux * 16 + nx * o, p.y - uy * 16 + ny * o); ctx.stroke();
     }
-    // scan strips: horizontal slivers displaced across the path
     const seed = Math.floor(p.dashAt * 50);
     for (let i = 0; i < 9; i++) {
       const q = (i + 0.5) / 9, sx = x0 + dx * q, sy = y0 + dy * q;
       const w = 10 + hash(seed, i) * 22, off = (hash(seed, i, 4) * 2 - 1) * 10;
       ctx.globalAlpha = (0.25 + 0.5 * q) * k;
-      ctx.fillRect(sx - w / 2 + off, sy + (hash(seed, i, 9) * 2 - 1) * 8, w, i % 3 ? 1 : 2);
+      ctx.fillStyle = i % 4 === 0 ? SIGNAL : fg;
+      ctx.fillRect(sx - w / 2 + off, sy + (hash(seed, i, 9) * 2 - 1) * 8, w, i % 3 ? 1 : 3);
     }
-    // ghost reticles
-    for (const q of [0.3, 0.6]) M.brackets(ctx, x0 + dx * q - 12, y0 + dy * q - 12, 24, 24, 5, { alpha: 0.35 * k * q });
+    for (const q of [0.3, 0.6]) M.brackets(ctx, x0 + dx * q - 12, y0 + dy * q - 12, 24, 24, 5, { alpha: 0.4 * k * q, color: fg });
     ctx.restore();
   }
 
+  /** Double-contrast player: readable on ink, paper and pink grounds alike. */
   drawPlayer(s, t, st) {
-    const { ctx, rect } = this, p = s.player, dashing = t < p.dashUntil && t >= p.dashAt;
+    const { ctx, rect } = this, p = s.player, dashing = t < p.dashUntil && t >= p.dashAt, sch = st.scheme;
     const pulse = st.motion ? (1 - st.d.phase) ** 4 : 0;
     const R = (dashing ? 19 : 14) + pulse * 2.5;
     ctx.save();
-    // reticle: square brackets + hairline cross, rotating a quarter turn per bar on the beat
-    const rot = st.motion ? (Math.floor(st.d.beatFloat) % 4) * Math.PI / 8 * (st.d.beatFloat > 0 ? 1 : 0) : 0;
+    const rot = st.motion && t >= 0 ? (Math.floor(st.d.beatFloat) % 4) * Math.PI / 8 : 0;
     ctx.translate(p.x, p.y); ctx.rotate(rot);
-    M.brackets(ctx, -R, -R, R * 2, R * 2, 5, { alpha: 0.95, width: 1.25 });
-    ctx.globalAlpha = 0.5; ctx.fillStyle = PAPER;
-    ctx.fillRect(-R - 6, -0.5, 4, 1); ctx.fillRect(R + 2, -0.5, 4, 1); ctx.fillRect(-0.5, -R - 6, 1, 4); ctx.fillRect(-0.5, R + 2, 1, 4);
+    M.brackets(ctx, -R, -R, R * 2, R * 2, 6, { alpha: 0.9, color: sch.bg, width: 4 });
+    M.brackets(ctx, -R, -R, R * 2, R * 2, 6, { alpha: 1, color: sch.fg, width: 1.75 });
     ctx.restore();
     ctx.save();
-    ctx.globalAlpha = t < (s.mercyUntil ?? -Infinity) ? (Math.floor(t * 20) % 2 ? 0.35 : 0.7) : 1;
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(p.x, p.y, CORE + 2, 0, TAU); ctx.fill();
-    ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(p.x, p.y, CORE, 0, TAU); ctx.fill();
-    ctx.fillStyle = INK; ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+    ctx.globalAlpha = t < (s.mercyUntil ?? -Infinity) ? (Math.floor(t * 20) % 2 ? 0.35 : 0.75) : 1;
+    ctx.fillStyle = sch.bg; ctx.beginPath(); ctx.arc(p.x, p.y, CORE + 5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, CORE + 3, 0, TAU); ctx.stroke();
+    ctx.fillStyle = sch.fg; ctx.beginPath(); ctx.arc(p.x, p.y, CORE, 0, TAU); ctx.fill();
+    ctx.fillStyle = SIGNAL; ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
     ctx.restore();
-    if (dashing) { ctx.save(); ctx.strokeStyle = SIGNAL; ctx.lineWidth = 1.5; dia(ctx, p.x, p.y, 11, false); ctx.restore(); }
+    if (dashing) { ctx.save(); ctx.strokeStyle = SIGNAL; ctx.lineWidth = 2; dia(ctx, p.x, p.y, 12, false); ctx.restore(); }
     if (!st.low) {
       const nx = (p.x - rect.l) / rect.w, ny = (p.y - rect.t) / rect.h;
-      M.micro(ctx, `${nx.toFixed(2)}·${ny.toFixed(2)}`, p.x + R + 4, p.y + R + 8, { size: 7, alpha: 0.5 });
+      M.micro(ctx, `${nx.toFixed(2)}·${ny.toFixed(2)}`, p.x + R + 4, p.y + R + 8, { size: 7, alpha: 0.6, color: sch.fg });
     }
   }
 }

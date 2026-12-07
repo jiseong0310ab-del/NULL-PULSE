@@ -23,6 +23,7 @@ import { ArenaRenderer } from '../src/render/arena-renderer.js';
 import { StageRun, DASH_COOLDOWN } from '../src/engine/stage.js';
 import { hazardDistance, arenaRect } from '../src/chart/geometry.js';
 
+await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search);
 const W = Number(q.get('w')) || 390, H = Number(q.get('h')) || 700, dpr = Number(q.get('dpr')) || 1;
 const variant = TRACK.difficulties.find(d => d.id === q.get('difficulty')) ?? TRACK.difficulties[0];
