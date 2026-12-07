@@ -16,9 +16,9 @@ function withStorage(entries, fn) {
 
 test('the shelf holds only playable tracks; the rest is IN PRODUCTION', () => {
   const m = libraryModel(TRACKS);
-  assert.deepEqual(m.shelf.map(t => t.id), ['lost-signal', 'synaptic-error']);
-  assert.deepEqual(m.production.map(t => t.id), ['afterlight', 'zero-division', 'after-the-end']);
-  assert.equal(m.countLabel, '02');
+  assert.deepEqual(m.shelf.map(t => t.id), ['lost-signal', 'synaptic-error', 'afterlight']);
+  assert.deepEqual(m.production.map(t => t.id), ['zero-division', 'after-the-end']);
+  assert.equal(m.countLabel, '03');
   assert.equal(m.total, 5);
   assert.ok(m.production.every(t => typeof t.load !== 'function'), 'nothing in production can be loaded');
 });

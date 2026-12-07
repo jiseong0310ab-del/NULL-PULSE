@@ -23,13 +23,13 @@ export const TRACKS = [
     load: () => import('./synaptic-error/track.js').then(m => m.TRACK),
   },
   {
-    id: 'afterlight', no: '03', title: 'AFTERLIGHT', status: 'concept', theme: THEMES.afterlight,
+    id: 'afterlight', no: '03', title: 'AFTERLIGHT', status: 'playable', theme: THEMES.afterlight,
     // numbers follow docs/AFTERLIGHT_CONCEPT.md (§4): 146 BPM × 64 bars = 105.2 s, B♭ major
     bpm: 146, bars: 64, lengthSec: 105.2, levels: [5, 8, 11],
-    genre: 'Emotional Artcore / Ambient Breaks (planned)', key: 'B♭ major (planned)',
+    genre: 'Emotional Artcore / Ambient Breaks', key: 'B♭ major',
     mood: '찬란한 노스탤지어 — 폭주 뒤의 잔광, 안도, 여운',
     space: 'afterimage — light bands and gold rules on a pale field (docs/AFTERLIGHT_CONCEPT.md)',
-    unlock: { after: 'synaptic-error', rank: 'C' },
+    load: () => import('./afterlight/track.js').then(m => m.TRACK),
   },
   {
     id: 'zero-division', no: '04', title: 'ZERO DIVISION', status: 'concept', theme: THEMES['zero-division'],

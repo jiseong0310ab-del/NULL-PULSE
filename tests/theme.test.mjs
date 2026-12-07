@@ -35,10 +35,10 @@ test('roadmap order and ids are stable (records are keyed by id)', () => {
   for (const t of TRACKS) assert.equal(typeof t.load === 'function', t.status === 'playable', `${t.id}: only playable tracks load`);
 });
 
-test('registry timing agrees with itself and with the AFTERLIGHT concept (146 BPM, 64 bars, B♭ major)', () => {
+test('registry timing agrees with itself and with AFTERLIGHT (146 BPM, 64 bars, B♭ major)', () => {
   for (const t of TRACKS) assert.ok(Math.abs(t.lengthSec - t.bars * 4 * 60 / t.bpm) < 0.1, `${t.id}: ${t.bars} bars @ ${t.bpm} ≠ ${t.lengthSec}s`);
   const afterlight = TRACKS.find(t => t.id === 'afterlight');
   assert.deepEqual([afterlight.bpm, afterlight.bars, afterlight.lengthSec], [146, 64, 105.2]);
   assert.match(afterlight.key, /^B♭ major/);
-  assert.equal(afterlight.status, 'concept', 'not made yet: never listed as playable');
+  assert.equal(afterlight.status, 'playable');
 });

@@ -16,7 +16,11 @@
 | P1 리듬 엔진 확장 & 밝은 바탕 가독성 | 완료 | `HOLD NODE`, `ECHO LINK`, `AFTERIMAGE HAZARD`, `HORIZON BEAM`, `paper` 바탕 WCAG `<3:1` 대비 대체, 튜토리얼 7단계, 단위 테스트 82/82 통과 |
 | P2 AFTERLIGHT 아트 디렉션·UI·연출 | 완료 | 35mm 아날로그 콜라주 플레이트 3종(`build-afterlight-plates.py`), `afterlightArt`·`afterlightResult`·`afterlightBackdrop`·`drift` 진입·주간 종이 UI(`data-ground="paper"`)·7구간 독립 연출(`presentation.js`) |
 | P3 독립 채보 3종 & 리듬 빌드 | 완료 | NORMAL Lv.05(113) / HARD Lv.08(169) / EXPERT Lv.11(212), `build-rhythm.mjs` 양보 0, `validate-chart.mjs` 66/66 통과, `afterlight-stage.test.mjs` 27/27 통과 |
-| P4 통합 승격 & 종합 QA | 진행 중 | `registry.js` `playable` 승격, 전체 회귀·헤드리스 Chromium 모바일/가로/저사양/광과민/성능/스크린샷, 문서 마무리 |
+| P4 통합 승격 & 종합 QA | 플레이 활성화 완료 / QA 진행 중 | `registry.js` `playable` 및 동적 로드 등록, 라이브러리 3곡 / 9개 난이도. 등록·라이브러리 테스트 11/11 통과(복구 ZIP에 동일 변경 적용). 전체 회귀·브라우저·광과민·성능·실기기 검수는 별도 확인 필요 |
+
+### 복구 및 활성화 (2026-12-08)
+
+- Gemini P0–P3 원본 트리 복구 후 PR #9로 main에 병합 (`5c874071`). 사용자 요청으로 AFTERLIGHT를 제한 없이 선택 가능한 세 번째 곡으로 등록했다. 기존 음원, 채보, 기록 키, 엔진은 이 활성화 작업에서 수정하지 않았다. P4 최종 검수를 완료했다고 간주하지 않는다.
 
 ### P0 완료 요약 (상세: [AFTERLIGHT_COMPOSITION](AFTERLIGHT_COMPOSITION.md))
 

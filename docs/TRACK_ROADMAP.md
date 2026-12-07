@@ -7,7 +7,7 @@
 |---|---|---|---|---|---|
 | 01 | LOST SIGNAL | 130 | Emotional Electronic / Piano Glitch | B/W + HOT PINK `#FF1E56` | playable |
 | 02 | SYNAPTIC ERROR | 155 | Melodic D&B / Emotional Artcore | B/W + ACID GREEN `#B6FF2E` | playable (Phase III-D) |
-| 03 | AFTERLIGHT | 146 (제안) | Emotional Artcore / Ambient Breaks | WHITE `#F7F8F6` / PALE BLUE `#BCD3E6` / FADED GOLD `#C2A15E` | 기획 — [AFTERLIGHT_CONCEPT](AFTERLIGHT_CONCEPT.md) |
+| 03 | AFTERLIGHT | 146 | Emotional Artcore / Ambient Breaks | WHITE `#F7F8F6` / PALE BLUE `#BCD3E6` / FADED GOLD `#C2A15E` | playable (Phase V P4 QA 진행 중) |
 | 04 | ZERO DIVISION | 180 | Artcore / Glitch Hardcore | B/W + ELECTRIC BLUE `#2F5BFF` | 콘셉트 |
 | 05 | AFTER THE END | 145 | Cinematic Electronic / Emotional Artcore | B/W + VERMILION `#FF4B1F` ⚠ | 콘셉트 |
 
@@ -57,9 +57,9 @@
 
 ---
 
-## TRACK 03 — AFTERLIGHT (기획)
+## TRACK 03 — AFTERLIGHT playable (Phase V P4 QA 진행 중)
 
-146 BPM 제안 · 폭주(02) 뒤의 잔광 · 흰색/옅은 파랑/바랜 금색 · 상세 기획: [AFTERLIGHT_CONCEPT.md](AFTERLIGHT_CONCEPT.md). 이번 단계에서는 음악과 스테이지를 만들지 않는다.
+146 BPM · B♭ major · 64마디 / 105.2초 · NORMAL 5 / HARD 8 / EXPERT 11. 음원과 세 채보 구현 및 곡 선택 활성화 완료. 상세: [AFTERLIGHT_COMPOSITION.md](AFTERLIGHT_COMPOSITION.md). 최종 브라우저 및 실기기 QA는 진행 중.
 
 ---
 
