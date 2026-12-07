@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NULL//PULSE — luminance / flash check</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; padding: 14px; background: #1b1b1f; color: #ddd; font: 600 11px ui-monospace, Menlo, monospace; }
+  canvas.plot { display: block; background: #09090B; outline: 1px solid #333; margin: 6px 0 14px; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<pre id="out">rendering…</pre>
+<script type="module">
+// Photosensitivity QA: renders every frame of a track at `fps` with the real ArenaRenderer while the
+// reference player (src/engine/autopilot.js) plays, measures the mean relative luminance of the whole
+// frame and of each quadrant (≈ 25 % of the screen each), and counts flashes the WCAG 2.3.1 way:
+// a flash is a pair of opposing luminance changes of ≥ 10 % where the darker state is below 0.80.
+// More than 3 flashes in any 1-second window fails.
+//
+//   tools/luminance.html?track=synaptic-error&difficulty=normal&w=390&h=700&fps=60[&flash][&reduced][&low][&from=0&to=110]
+// Result: document.body.dataset.result (JSON) — read by a headless runner.
+import { TRACKS } from '../src/tracks/registry.js';
+import { ArenaRenderer } from '../src/render/arena-renderer.js';
+import { StageRun } from '../src/engine/stage.js';
+import { Autopilot } from '../src/engine/autopilot.js';
+import { arenaRect } from '../src/chart/geometry.js';
+import { judgementFeedback } from '../src/app/judgement.js';
+
+await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
+const q = new URLSearchParams(location.search);
+const entry = TRACKS.find(t => t.id === (q.get('track') ?? 'lost-signal'));
+const TRACK = await entry.load();
+const W = Number(q.get('w')) || 390, H = Number(q.get('h')) || 700, fps = Number(q.get('fps')) || 60;
+const variant = TRACK.difficulties.find(d => d.id === q.get('difficulty')) ?? TRACK.difficulties[0];
+const track = { ...TRACK, chart: variant.chart, rhythm: variant.rhythm };
+const flags = { reduced: q.has('reduced'), low: q.has('low'), flash: q.has('flash') && !q.has('reduced') };
+const rect = arenaRect(W, H), spb = track.tempo.spb(0);
+const t0 = Number(q.get('from') ?? -3 * spb), t1 = Math.min(Number(q.get('to') ?? Infinity), track.endAt ?? track.clearAt + 2);
+const flashAt = track.presentation?.invertAt ? track.tempo.posToSec(...track.presentation.invertAt) : Infinity;
+
+const canvas = document.createElement('canvas'), r = new ArenaRenderer(canvas);
+r.resize(W, H, 1);
+const small = document.createElement('canvas'); small.width = 32; small.height = 32;
+const sctx = small.getContext('2d', { willReadFrequently: true });
+const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const LUT = Float32Array.from({ length: 256 }, (_, i) => lin(i));
+
+let feedback = null;
+const run = new StageRun({ track, mode: 'stage', rect, from: t0, feedback: (e, t, p) => {
+  if (e.kind !== 'dash') feedback = judgementFeedback(e, t);
+  if (e.kind !== 'dash' && !flags.reduced) r.burst(p.x, p.y, t, e.kind === 'rhythm' ? (e.rating === 'PERFECT' ? 'just' : e.rating === 'MISS' ? 'graze' : 'good') : e.kind, flags.low);
+} });
+const pilot = new Autopilot(run);
+const series = [[], [], [], [], []]; // whole, TL, TR, BL, BR
+const times = [];
+const started = performance.now();
+for (let t = t0; t <= t1; t += 1 / fps) {
+  while (!run.result && run.t < t) { pilot.steer(); run.step(); }
+  const count = track.tempo.secToBeat(t);
+  r.draw(t, {
+    game: true, track, ...flags, bass: 0.35, notes: run.rhythm.visible(t), resolved: run.rhythm.resolved(t), player: run.player, lastHitT: run.lastHitT, clearT: track.clearAt,
+    mercyUntil: run.keeper.mercyUntil, invertUntil: t >= flashAt ? flashAt + 0.055 : -Infinity,
+    hud: { score: run.score, combo: run.rhythm.combo, accuracy: run.rhythm.accuracy, integrity: run.keeper.integrityLeft, integrityMax: 4, dash: run.charge(t),
+      count: count < 0 && count >= -3.1 ? Math.min(3, Math.ceil(-count)) : '', mode: 'stage', difficulty: variant.label, feedback },
+  });
+  sctx.drawImage(canvas, 0, 0, 32, 32);
+  const px = sctx.getImageData(0, 0, 32, 32).data, sums = [0, 0, 0, 0, 0];
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const i = (y * 32 + x) * 4, L = 0.2126 * LUT[px[i]] + 0.7152 * LUT[px[i + 1]] + 0.0722 * LUT[px[i + 2]];
+    sums[0] += L; sums[1 + (y >= 16 ? 2 : 0) + (x >= 16 ? 1 : 0)] += L;
+  }
+  series[0].push(sums[0] / 1024); for (let k = 1; k < 5; k++) series[k].push(sums[k] / 256);
+  times.push(t);
+}
+
+// WCAG flash counting on a luminance series. Turning points are confirmed once the signal has moved
+// back by ≥ 0.1 (with the darker state < 0.8); each move between consecutive turning points is one
+// transition, and two transitions make one flash.
+function flashes(L) {
+  const turns = [];
+  let dir = 0, hi = 0, lo = 0, ext = 0;
+  for (let i = 1; i < L.length; i++) {
+    if (dir === 0) {
+      if (L[i] > L[hi]) hi = i;
+      if (L[i] < L[lo]) lo = i;
+      if (L[hi] - L[i] >= 0.1 && L[i] < 0.8) { turns.push(hi); dir = -1; ext = i; }
+      else if (L[i] - L[lo] >= 0.1 && L[lo] < 0.8) { turns.push(lo); dir = 1; ext = i; }
+    } else if (dir > 0) {
+      if (L[i] >= L[ext]) ext = i;
+      else if (L[ext] - L[i] >= 0.1 && L[i] < 0.8) { turns.push(ext); dir = -1; ext = i; }
+    } else {
+      if (L[i] <= L[ext]) ext = i;
+      else if (L[i] - L[ext] >= 0.1 && L[ext] < 0.8) { turns.push(ext); dir = 1; ext = i; }
+    }
+  }
+  if (dir !== 0) turns.push(ext);
+  const trans = turns.slice(1).map(i => times[i]);
+  let worst = 0, at = null;
+  for (let a = 0, b = 0; b < trans.length; b++) {
+    while (trans[b] - trans[a] > 1) a++;
+    const n = (b - a + 1) / 2;
+    if (n > worst) { worst = n; at = trans[b]; }
+  }
+  return { transitions: trans.length, worstPerSecond: worst, at };
+}
+const names = ['frame', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
+const report = names.map((name, k) => ({ name, ...flashes(series[k]), min: Math.min(...series[k]), max: Math.max(...series[k]) }));
+const worst = Math.max(...report.map(x => x.worstPerSecond));
+const result = {
+  track: TRACK.id, difficulty: variant.id, w: W, h: H, fps, flags, frames: times.length, ms: Math.round(performance.now() - started),
+  worstFlashesPerSecond: worst, pass: worst <= 3, report: report.map(x => ({ ...x, at: x.at == null ? null : +x.at.toFixed(3), min: +x.min.toFixed(3), max: +x.max.toFixed(3) })),
+};
+document.getElementById('out').textContent = JSON.stringify(result, null, 2);
+// luminance plot (whole frame)
+const plot = document.createElement('canvas'); plot.className = 'plot'; plot.width = 1200; plot.height = 160;
+const pc = plot.getContext('2d'); pc.strokeStyle = '#B6FF2E'; pc.beginPath();
+series[0].forEach((L, i) => { const x = i / series[0].length * 1200, y = 155 - L * 150; i ? pc.lineTo(x, y) : pc.moveTo(x, y); }); pc.stroke();
+document.body.append(plot);
+document.body.dataset.result = JSON.stringify(result);
+document.body.dataset.ready = 'true';
+</script>
+</body>
+</html>
