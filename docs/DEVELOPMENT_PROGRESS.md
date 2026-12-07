@@ -3,9 +3,9 @@
 > 이 문서는 작업이 중단되어도 다른 개발자/AI가 즉시 이어받을 수 있도록 유지되는 인계 문서다.
 > 작업 단위가 끝날 때마다 갱신·커밋·푸시한다.
 
-## PHASE VI — 13 TRACK MASTER PLAN & PRODUCTION SYSTEM (진행 중)
+## PHASE VI — 13 TRACK MASTER PLAN & PRODUCTION SYSTEM (완료 — Draft PR #10 검토 대기)
 
-- 기준: main `543394e` (PR #9 AFTERLIGHT 병합 + 활성화). 작업 브랜치 `claude/null-pulse-phase-3-rhythm-tracks-6rrigm`(PR #8 병합 후 main에서 다시 시작), Draft PR은 아래 표에 기록.
+- 기준: main `543394e` (PR #9 AFTERLIGHT 병합 + 활성화). 작업 브랜치 `claude/null-pulse-phase-3-rhythm-tracks-6rrigm`(PR #8 병합 후 main에서 다시 시작), Draft PR [#10](https://github.com/jiseong0310ab-del/NULL-PULSE/pull/10). main에 직접 병합하지 않았다.
 - 목표: 5곡 로드맵 → 13곡 콘셉트 앨범. 이번 단계는 **계획·제작 표준·병렬 개발 체계·13곡 인프라·자동 테스트·AFTERLIGHT 최종 검수**까지다. TRACK 04–13의 음원·채보는 만들지 않는다(곡마다 별도 작업).
 - 기준선(main `543394e`): `npm test` 185개 중 184 통과 · 0 실패 · 1 건너뜀(`build/afterlight.wav` 미생성 시 렌더 다이내믹스 검사).
 
@@ -13,10 +13,10 @@
 |---|---|---|
 | VI-0 저장소 분석·Draft PR | 완료 | Draft PR #10 |
 | VI-1 AFTERLIGHT 최종 검수·수정 | 완료 (실기기 제외) | 아래 VI-1 결과. 실기기(iPhone·Android) 검수는 **미수행** |
-| VI-2 13곡 인프라·자동 테스트 | 대기 | |
-| VI-3 앨범 마스터 플랜·TRACK 04–13 콘셉트 명세 | 대기 | |
-| VI-4 제작 표준·병렬 개발 체계 | 대기 | |
-| VI-5 종합 검증·인계 | 대기 | |
+| VI-2 13곡 인프라·자동 테스트 | 완료 | 매니페스트 13개, 게이트형 레지스트리, 제작 게이트 도구, 아트 플러그인, 메모리 예산 오디오 캐시, 정렬·필터 모델, 테스트 4파일 |
+| VI-3 앨범 마스터 플랜·TRACK 04–13 콘셉트 명세 | 완료 | `ALBUM_MASTER_PLAN`, `docs/tracks/04…13`, `ENGINE_EXTENSIONS`(E1–E7 RFC), `TRACK_ROADMAP` 13곡 |
+| VI-4 제작 표준·병렬 개발 체계 | 완료 | `TRACK_PRODUCTION_STANDARD`, `PARALLEL_DEVELOPMENT`, `TECH_SPEC` 갱신 |
+| VI-5 종합 검증·인계 | 완료 | 아래 "종합 검증"과 "다음 단계" |
 
 ### VI-1 AFTERLIGHT 최종 검수 결과 (헤드리스 Chromium · Playwright, 2026-12-07)
 
@@ -34,9 +34,47 @@
 | 모바일·가로 | `matrix.cjs` 390×844 · 844×390 · 1280×800 | PASS (가로 PLAY 노출, 44 px 터치 영역, 가로 넘침 0) |
 | 저사양·성능 | `perf` CPU×1 / ×4 / ×4 + 저사양 모드, 390×844 | AFTERLIGHT 라이브러리·스테이지 p95 16.8 ms, 50 ms 초과 프레임 0(×4에서 라이브러리 최대 33 ms) |
 | 광과민 | `tools/luminance.html` 세 난이도 + EXPERT 844×390 | 최악 1.5회/초 (기준 < 3) PASS |
-| TRACK 01/02 회귀 | `npm test` · `validate-chart` · matrix | 185개 중 184 통과 · 0 실패 · 1 건너뜀(기준선과 동일), LOST SIGNAL 66/66 · SYNAPTIC ERROR 66/66 OK |
+| TRACK 01/02 회귀 | `npm test` · `validate-chart` · matrix | 185개 중 184 통과 · 0 실패 · 1 건너뜀(기준선과 동일), LOST SIGNAL 66/66 · SYNAPTIC ERROR 66/66 · AFTERLIGHT 66/66 OK |
 
 **QA 플래그 `?autopilot`**: 개발·검수 전용. 기준 플레이어가 스테이지·연습을 조작하고, 그 결과는 기록 저장소에 쓰지 않으며 결과 화면에 그 사실을 표시한다. 플래그가 없으면 모듈을 불러오지도 않는다(일반 플레이 경로 변화 없음).
+
+### VI-2 · VI-3 · VI-4 결과 요약
+
+- **앨범 설계** ([ALBUM_MASTER_PLAN](ALBUM_MASTER_PLAN.md)): 4막 + 코다, 모티프 S의 13가지 연산, 곡 사이 이음(앞 곡의 끝음 → 다음 곡의 시작), 5축 호흡 곡선(BPM ≠ 난이도), 13곡 팔레트, 권장 제작 순서. 합계 ≈ 27분 3초.
+- **곡별 명세** (`docs/tracks/04…13`): 음악(조성·화성·BPM·마디·길이·모티프·음색·섹션·감정·이음·클라이맥스·믹스 목표), 게임 디자인(핵심 기믹, **기존 엔진 / 확장 구분**, 난이도별 독립 설계, 모바일, 공정성), 아트(팔레트·커버·타이포·심볼·공간·음악 반응·전환·라이브러리·진입·랭크별 포스터), 체크리스트·열린 질문.
+- **엔진 확장 RFC** ([ENGINE_EXTENSIONS](ENGINE_EXTENSIONS.md)): E1 박자표, E2 직사각 구역, E3 컴파일 매크로, E4 힘의 장, E5 아레나 프레임, E6 노트별 반경·STILL, E7 런타임 기억(연출 전용). 전부 옵트인, 판정·점수 불변. **구현하지 않았다**(곡별 P1에서 구현).
+- **AFTER THE END 이동**: 05 → 13. ID `after-the-end` 유지(기록 키 호환), 버밀리언 강조색(위험색과 27°) 폐기 → 종이 바탕 핫핑크.
+- **인프라**: 곡별 `manifest.js` 13개, 매니페스트에서 만드는 레지스트리(스키마가 깨진 `playable` 자동 강등), 테마의 무채색 예외·곡 간 구별 검사, 제작 게이트 `tools/track-gate.mjs`(P0–P4), 구현된 확장 목록 `src/engine/extensions.js`, 곡별 아트 플러그인 `src/render/track-art.js`, 렌더러 이름 규약, 메모리 예산 디코드 캐시(160 MB / 저사양 72 MB), `previewWindow` 수정(초를 박으로 넘기던 버그 — 템포 변화가 있는 곡에서만 영향, 기존 3곡은 결과 동일), 정렬·필터·막 묶음 모델, 레지스트리 기반 타이틀 곡 목록. 곡을 추가할 때 공용 파일을 고칠 필요가 없게 했다([PARALLEL_DEVELOPMENT](PARALLEL_DEVELOPMENT.md) §1).
+- **제작 표준·병렬 개발**: [TRACK_PRODUCTION_STANDARD](TRACK_PRODUCTION_STANDARD.md)(디렉터리 규약, P0–P4 산출물·자동/사람 완료 기준·테스트·상태 변경, 인계 블록), [PARALLEL_DEVELOPMENT](PARALLEL_DEVELOPMENT.md)(소유권, 브랜치·병합, RFC, 충돌 규칙, 작업자 분담 예시).
+- TRACK 04–13의 음원·채보는 만들지 않았다. 10곡 모두 `concept` / `P0`이며 곡 선택에 나오지 않는다(라이브러리 IN PRODUCTION `+10`, 색인에 "계획" 수치로만 표시).
+
+### 종합 검증 (VI-5, 최종 코드 기준)
+
+| 항목 | 결과 |
+|---|---|
+| `npm test` | 208개 중 207 통과 · 0 실패 · 1 건너뜀(`build/afterlight.wav` 미생성 — 기준선과 같은 항목). 신규: `registry` 10 · `track-gate` 5 · `audio-cache` 4 · 라이브러리 3 · 테마 2(버밀리언 검사 1개 대체) |
+| `npm run tracks:status` | 01–03 P0–P4 모두 ✓ · 04–13 P0에서 정지(작곡 전) · 앨범 13곡 27:03 · 종료 코드 0 |
+| `npm run validate:all` | 실행 중 — 결과는 다음 커밋에 기록 |
+| 실제 앱 완주 (최종 코드) | `index.html?autopilot` AFTERLIGHT EXPERT: 64/64마디, 스테이지 클리어 S, SYNC 99%, 기록 키 0개, 결과 후 재생 버퍼 0, 콘솔 오류 0 |
+| 브라우저 스모크 | 타이틀 곡 목록 "TR.04–13 · 10 TRACKS — IN PRODUCTION", 라이브러리 `03 PLAYABLE / 13`, 문 `+10 IN PRODUCTION`, 색인 13행(곡별 팔레트 견본, 스크롤), SYNAPTIC ERROR 스테이지 시작, 콘솔 오류·경고 0 |
+| 화면 매트릭스 | 390×844 · 844×390 · 1280×800 · 360×640 PASS |
+| 실기기 | **미수행** (iPhone Safari · Android Chrome 모두) |
+
+### 열린 문제
+
+- 실기기 검수 미수행: AFTERLIGHT 전체, 시작 시 top-level await(코드가 이미 Safari 15.4+ 기능을 쓰므로 지원 범위는 그대로라고 판단, 실기기 확인 필요), 저사양 오디오 예산의 실제 메모리.
+- 정렬·필터는 모델과 테스트만 있고 화면 UI는 없다(현재 3곡). 플레이 가능 곡이 6곡 이상이 되면 라이브러리에 추가 권장.
+- 라이브러리 진입 스타일은 `fall`·`snap`·`drift` 세 가지뿐이다. 명세의 새 진입(04 `split` 등)은 `stage-entry.js` 변경이라 RFC가 필요하다.
+- 마스터 플랜의 "앨범 모드(곡 사이 2 s 연속 재생)"는 설계만 있다.
+- `?autopilot` 기준 플레이어는 60 Hz 프레임 경계에서 입력해 판정이 0–17 ms 늦게 기록된다(EARLY 0 / LATE 다수). 게임 판정 문제가 아니라 기준 플레이어의 입력 양자화다.
+- 결과 포스터의 AFTERLIGHT 전용 색 구성은 `posters.js` 안의 특수 분기로 남아 있다(내장 그림 곡이라 유지). 새 곡은 `art.js`의 `result`로 처리한다.
+
+### 다음 단계
+
+1. 사람이 Draft PR #10을 검토·병합.
+2. [PARALLEL_DEVELOPMENT](PARALLEL_DEVELOPMENT.md) §6에 따라 곡·확장 담당을 정하고 [TRACK_ROADMAP](TRACK_ROADMAP.md)에 적는다.
+3. 첫 착수 권장: E3 CHART MACROS RFC 확정 → 05 FALSE MEMORY P0(작곡·음원). 동시에 09 SILENT BLUE P0 가능(E6는 P1에서).
+4. 실기기에서 AFTERLIGHT와 Phase VI 변경을 확인하고 이 문서에 결과를 기록.
 
 ---
 
