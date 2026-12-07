@@ -2,6 +2,7 @@
 """Developer analysis for rendered tracks (optional; needs numpy, scipy, matplotlib).
 
   python3 tools/analyze-audio.py build/lost-signal.wav [--png build/spectrogram.png] [--json build/analysis.json]
+  python3 tools/analyze-audio.py build/synaptic-error.wav --track synaptic-error
 
 Reports integrated loudness (ITU-R BS.1770 K-weighting with gating), per-section loudness,
 peak, crest factor, spectral band balance, discontinuity ("click") candidates, and the
@@ -12,8 +13,11 @@ import numpy as np
 from scipy.io import wavfile
 from scipy import signal
 
-BPM = 130; SPS = 60 / BPM / 4; LEAD_IN = 0.5
-SECTIONS = [('INTRO', 1, 8), ('BUILD', 9, 16), ('DROP', 17, 28), ('BREAKDOWN', 29, 36), ('FINAL DROP', 37, 44), ('OUTRO', 45, 48)]
+TRACKS = {
+    'lost-signal': (130, [('INTRO', 1, 8), ('BUILD', 9, 16), ('DROP', 17, 28), ('BREAKDOWN', 29, 36), ('FINAL DROP', 37, 44), ('OUTRO', 45, 48)]),
+    'synaptic-error': (155, [('INTRO', 1, 8), ('BUILD', 9, 16), ('DROP A', 17, 32), ('SWITCH', 33, 40), ('BREAK', 41, 48), ('DROP B', 49, 64), ('OUTRO', 65, 68)]),
+}
+BPM, SECTIONS = TRACKS['lost-signal']; SPS = 60 / BPM / 4; LEAD_IN = 0.5
 
 
 def kweight(x, fs):
@@ -50,8 +54,11 @@ def integrated(x, fs):
 
 
 def main():
+    global BPM, SECTIONS, SPS
     ap = argparse.ArgumentParser(); ap.add_argument('wav'); ap.add_argument('--png'); ap.add_argument('--json')
+    ap.add_argument('--track', default='lost-signal', choices=sorted(TRACKS))
     a = ap.parse_args()
+    BPM, SECTIONS = TRACKS[a.track]; SPS = 60 / BPM / 4
     fs, x = wavfile.read(a.wav)
     x = x.astype(np.float64)
     if x.dtype.kind == 'i': x /= 32768

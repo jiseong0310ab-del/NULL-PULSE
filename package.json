@@ -6,6 +6,7 @@
   "description": "NULL//PULSE — music-driven rhythm action game (static web).",
   "scripts": {
     "render": "node tools/render-track.mjs lost-signal",
+    "render:synaptic-error": "node tools/render-track.mjs synaptic-error",
     "art": "node tools/build-art.mjs",
     "test": "node --test tests/*.test.mjs",
     "validate": "node tools/validate-chart.mjs",

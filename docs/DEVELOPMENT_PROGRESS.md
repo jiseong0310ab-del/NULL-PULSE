@@ -65,9 +65,14 @@
 - 로드맵 01–05로 갱신(AFTERLIGHT 03 신설, ZERO DIVISION 04, AFTER THE END 05). ID 유지, `concept`은 곡 선택 비노출.
 - AFTER THE END 버밀리언은 위험면과 색상 차 27° → 테스트가 "출시 불가"로 표시(제작 시 해결 필요).
 
-## 진행 중인 작업
+### D. SYNAPTIC ERROR (진행 중)
 
-- D: SYNAPTIC ERROR 작곡·렌더·채보·프레젠테이션.
+- **D-1 작곡·렌더 완료.** `src/tracks/synaptic-error/score.js`(155 BPM, 68마디, C#m → 49마디 Dm), `tools/dsp/dnb.mjs`(리스 베이스, 브레이크 킥/스네어, 라이드, 테이프 스톱), `tools/render-synaptic-error.mjs`(`node tools/render-track.mjs synaptic-error`).
+  - 모티프: 1마디 S = C#–E–G#–F#(TRACK 01과 같은 3+3+2 음정), 훅은 16분 3음 압축 + 옥타브 도약, BREAK는 2분음표 확대, DROP B는 훅 +1반음 + 카운터 멜로디, 아웃트로는 D단조 S 후 D 한 음.
+  - 측정(자동): LUFS −11.9 통합, 섹션 RMS INTRO −18.7 / BUILD −15.0 / DROP A −13.9 / SWITCH −14.2 / BREAK −17.9 / DROP B −13.8 / OUTRO −17.0 dBFS. 리미터 최대 5.4 dB, 1 dB 초과 9.7 %. 천장 −2 dBFS(−1이면 MP3 디코드 피크 1.09로 클립).
+  - 렌더는 결정적(재렌더 PCM 해시 동일). TRACK 01 PCM 해시 `45fdceb054694cab` 그대로(렌더러 분리).
+  - 화성 검사: 강박 반음 충돌 7곳 중 의도한 maj7/9th 6곳 유지, G#sus4 위 B#(24·56마디) 1곳 수정.
+  - 사람의 청취 검수는 하지 않았다.
 
 ## 발견한 오류 (미해결)
 
@@ -76,9 +81,7 @@
 
 ## 다음 작업
 
-1. D-1 SYNAPTIC ERROR 악보(`src/tracks/synaptic-error/score.js`) + 악기(리스 베이스, 브레이크비트).
-2. D-2 렌더 파이프라인 일반화(`tools/render-track.mjs <id>`), MP3 + audio-meta.
-3. D-3 공격 채보 3종 + 리듬 채보(build-rhythm) + NEURAL OVERLOAD 프레젠테이션 + 앨범 아트.
+1. D-3 공격 채보 3종 + 리듬 채보(build-rhythm) + NEURAL OVERLOAD 프레젠테이션 + 앨범 아트.
 4. E AFTERLIGHT 기획서, F 종합 검수.
 
 ## 실기기 미검증 항목
