@@ -33,16 +33,17 @@ export function rankFor(syncRate, hits, cleared) {
 
 export class ScoreKeeper {
   /** @param {{hazardCount:number, beatSec:number}} o */
-  constructor({ hazardCount, beatSec, rhythm }) {
+  constructor({ hazardCount, beatSec, rhythm, integrity = SCORING.integrity }) {
     this.rhythm = rhythm;
+    this.integrity = integrity;
     this.phaseAttacks = new Set(rhythm?.notes.filter(n => n.type === 'phase').map(n => n.attackId));
     this.hazardCount = hazardCount; this.beatSec = beatSec;
     this.score = 0; this.combo = 0; this.maxCombo = 0; this.hits = 0;
     this.grazed = new Set(); this.just = 0; this.good = 0; this.lastGrazeT = -1e9; this.mercyUntil = -1;
     this.timed = new Set(); this.dashes = 0; this.final = null;
   }
-  get integrityLeft() { return Math.max(0, SCORING.integrity - this.hits); }
-  get failed() { return this.hits >= SCORING.integrity; }
+  get integrityLeft() { return Math.max(0, this.integrity - this.hits); }
+  get failed() { return this.hits >= this.integrity; }
 
   _chainCheck(t) { if (t - this.lastGrazeT > SCORING.comboKeep * this.beatSec) this.combo = 0; }
 
@@ -110,7 +111,7 @@ export class ScoreKeeper {
   }
 
   syncRate(progress = 1) {
-    const survival = 1 - this.hits / SCORING.integrity;
+    const survival = Math.max(0, 1 - this.hits / this.integrity);
     if (this.rhythm) {
       const phases = this.phaseTotal ??= this.rhythm.notes.filter(n => n.type === 'phase').length;
       const advanced = Math.min(1, (this.rhythm.phaseBreaks + 0.25 * this.grazed.size) / Math.max(1, phases));
@@ -144,6 +145,9 @@ export class ScoreKeeper {
 export const records = {
   key: (id, difficulty) => `nullpulse.stage.v3.best.${id}.${difficulty}`,
   get(id, difficulty) { try { return JSON.parse(localStorage.getItem(this.key(id, difficulty))) || null; } catch { return null; } },
+  /** v2 (graze-scored) best, kept read-only: never rewritten, never compared with v3 scores. */
+  legacyKey: (id, difficulty) => `nullpulse.stage.best.${id}.${difficulty}`,
+  legacy(id, difficulty) { try { return JSON.parse(localStorage.getItem(this.legacyKey(id, difficulty))) || null; } catch { return null; } },
   put(id, difficulty, result) {
     if (result.mode !== 'stage') return { record: this.get(id, difficulty), newBest: false };
     const prev = this.get(id, difficulty);

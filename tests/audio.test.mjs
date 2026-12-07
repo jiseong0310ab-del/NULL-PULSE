@@ -60,3 +60,55 @@ test('render dynamics: intro and breakdown clearly quieter than the drops', { sk
   let peak = 0; for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
   assert.ok(peak <= 10 ** (-1 / 20) + 1e-6, 'master ceiling −1 dBFS');
 });
+
+// ---------------------------------------------------------------- TRACK 02 — SYNAPTIC ERROR
+import { AUDIO_META as SE_META } from '../src/tracks/synaptic-error/audio-meta.js';
+import * as SE_SCORE from '../src/tracks/synaptic-error/score.js';
+
+const seMp3 = new URL(`../${SE_META.file}`, import.meta.url);
+test('SYNAPTIC ERROR: asset exists, matches its metadata, stays small', () => {
+  assert.ok(existsSync(seMp3), 'mp3 missing — run node tools/render-track.mjs synaptic-error');
+  const buf = readFileSync(seMp3);
+  assert.equal(buf.length, SE_META.mp3Bytes);
+  assert.equal(createHash('sha256').update(buf).digest('hex').slice(0, 16), SE_META.mp3Sha256_16);
+  assert.ok(buf.length < 3.5e6);
+  assert.equal(SE_META.renderedWith, 'tools/render-synaptic-error.mjs');
+});
+
+test('SYNAPTIC ERROR: 68 bars @155 = song length; lead-in anchors bar 1; sections from the score', () => {
+  assert.ok(Math.abs(SE_META.songSec - 68 * 4 * 60 / 155) < 1e-5);
+  assert.ok(SE_META.syncOnsetSec >= SE_META.leadInSec && SE_META.syncOnsetSec < SE_META.leadInSec + 0.01);
+  assert.deepEqual(SE_META.sections.map(s => [s.id, s.fromBar, s.toBar]), SE_SCORE.SECTIONS.map(s => [s.id, s.from, s.to]));
+  const dropB = SE_META.sections.find(s => s.id === 'drop-b');
+  assert.ok(Math.abs(dropB.start - 48 * 16 * SE_SCORE.SEC_PER_STEP) < 1e-9);
+});
+
+test('SYNAPTIC ERROR decoded MP3: onset recovers bar 1; no clipping', { skip: !hasFfmpeg && 'ffmpeg not installed' }, () => {
+  const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', seMp3.pathname, '-f', 'f32le', '-ac', '2', '-ar', '44100', '-'], { maxBuffer: 64 << 20 });
+  const f = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4), n = f.length / 2;
+  const L = new Float32Array(n), R = new Float32Array(n);
+  let peak = 0;
+  for (let i = 0; i < n; i++) { L[i] = f[2 * i]; R[i] = f[2 * i + 1]; peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); }
+  const on = detectOnset([L, R], 44100);
+  assert.ok(Math.abs(on - SE_META.syncOnsetSec) < 0.002, `decoder offset ${(on - SE_META.syncOnsetSec) * 1000} ms`);
+  assert.ok(peak < 1, `decoded peak ${peak}`);
+  assert.ok(Math.abs(n / 44100 - SE_META.fileSec) < 0.06);
+});
+
+const seWav = new URL('../build/synaptic-error.wav', import.meta.url);
+test('SYNAPTIC ERROR render dynamics: piano intro, BREAK and tape stop sit under the drops', { skip: !existsSync(seWav) && 'build/synaptic-error.wav not rendered' }, () => {
+  const b = readFileSync(seWav), data = new Float32Array(b.buffer, b.byteOffset + 44, (b.length - 44) / 4);
+  const sps = SE_SCORE.SEC_PER_STEP;
+  const rmsDb = (bar0, bar1) => {
+    const s0 = Math.round((0.5 + (bar0 - 1) * 16 * sps) * 44100), s1 = Math.round((0.5 + bar1 * 16 * sps) * 44100);
+    let acc = 0; for (let i = s0 * 2; i < s1 * 2; i++) acc += data[i] ** 2;
+    return 10 * Math.log10(acc / ((s1 - s0) * 2));
+  };
+  const intro = rmsDb(1, 4), dropA = rmsDb(17, 32), brk = rmsDb(42, 44), dropB = rmsDb(49, 64), stop = rmsDb(66, 66);
+  assert.ok(dropA - intro > 6, `intro ${intro.toFixed(1)} vs drop A ${dropA.toFixed(1)}`);
+  assert.ok(dropB - brk > 6, `break ${brk.toFixed(1)} vs drop B ${dropB.toFixed(1)}`);
+  assert.ok(dropB >= dropA - 0.5, 'DROP B is at least as dense as DROP A');
+  assert.ok(dropA - stop > 4, 'the tape stop drains the energy');
+  let peak = 0; for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+  assert.ok(peak <= 10 ** (-1 / 20) + 1e-6, 'master ceiling −1 dBFS');
+});

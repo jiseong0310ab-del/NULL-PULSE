@@ -13,82 +13,54 @@
 </head>
 <body>
 <script type="module">
-// Visual QA sheet: renders the real ArenaRenderer at fixed song times while a perfect-knowledge
-// autopilot plays the chart (same driver as tests/playthrough.test.mjs), so every frame shows
-// the exact poster, hazards, player and HUD a player would see at that moment.
+// Visual QA sheet: renders the real ArenaRenderer at fixed song times while the reference player
+// (src/engine/autopilot.js — the same pilot the tests use) plays the chart, rhythm notes included,
+// so every frame shows the exact poster, attacks, PULSE SYNC notes, player and HUD of that moment.
 //
-//   tools/frames.html?t=0.2,31,52&w=390&h=700&difficulty=hard&dash=52&reduced&low&flash
-import { TRACK } from '../src/tracks/lost-signal/track.js';
+//   tools/frames.html?track=lost-signal&t=0.2,31,52&w=390&h=700&difficulty=hard&reduced&low&flash
+//   &theme=synaptic-error   (QA only: render with another track's TrackVisualTheme)
+import { TRACKS } from '../src/tracks/registry.js';
 import { ArenaRenderer } from '../src/render/arena-renderer.js';
 import { StageRun } from '../src/engine/stage.js';
-import { hazardDistance, arenaRect } from '../src/chart/geometry.js';
+import { Autopilot } from '../src/engine/autopilot.js';
+import { arenaRect } from '../src/chart/geometry.js';
+import { judgementFeedback } from '../src/app/judgement.js';
+import { THEMES } from '../src/render/theme.js';
 
 await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search);
+const entry = TRACKS.find(t => t.id === (q.get('track') ?? 'lost-signal'));
+const TRACK = await entry.load();
 const W = Number(q.get('w')) || 390, H = Number(q.get('h')) || 700, dpr = Number(q.get('dpr')) || 1;
 const variant = TRACK.difficulties.find(d => d.id === q.get('difficulty')) ?? TRACK.difficulties[0];
-const track = { ...TRACK, chart: variant.chart, rhythm: variant.rhythm };
+const track = { ...TRACK, chart: variant.chart, rhythm: variant.rhythm, theme: THEMES[q.get('theme')] ?? TRACK.theme };
 const spb = track.tempo.spb(0);
-// default sheet: the review moments of docs/VISUAL_SYSTEM.md (intro, build, drop entry, drop middle,
-// paper void entry + body, final entry, climax, outro, last poster)
-const times = (q.get('t') ?? '-0.8,12.2,22.4,29.6,40.5,52.2,56.5,66.7,78.35,84.6,88.2').split(',').map(Number).sort((a, b) => a - b);
-const dashes = new Set((q.get('dash') ?? '22.4').split(',').filter(Boolean).map(Number));
+const times = (q.get('t') ?? TRACK.presentation?.reviewTimes?.join(',') ?? '-0.8,12.2,22.4,29.6,40.5,52.2,56.5,66.7,78.35,84.6,88.2')
+  .split(',').map(Number).sort((a, b) => a - b);
 const flags = { reduced: q.has('reduced'), low: q.has('low'), flash: q.has('flash') };
 const rect = arenaRect(W, H);
-
-function nextDrag(run) {
-  const { x, y } = run.player;
-  let best = -Infinity, direction = [0, 0];
-  for (const radius of [0, 27, 65, 108]) {
-    for (let i = 0; i < (radius ? 16 : 1); i++) {
-      const angle = i * Math.PI / 8;
-      const dx = Math.max(rect.l - x, Math.min(rect.r - x, Math.cos(angle) * radius));
-      const dy = Math.max(rect.t - y, Math.min(rect.b - y, Math.sin(angle) * radius));
-      const distance = Math.hypot(dx, dy);
-      let merit = -distance * 0.08;
-      for (let dt = 0.025; dt <= 0.65; dt += 0.025) {
-        const t = run.t + dt, ratio = distance ? Math.min(1, dt * 410 / distance) : 0;
-        let margin = 41;
-        for (const e of run.timeline.active(t)) {
-          if (t < e.tHit || t >= e.tEnd) continue;
-          margin = Math.min(margin, hazardDistance(e, rect, x + dx * ratio, y + dy * ratio, t, spb));
-        }
-        merit += margin < 12 ? (margin - 20) * (1 - dt * 0.7) * 5 : margin * 0.03;
-      }
-      if (merit > best) { best = merit; direction = [dx / 1.25, dy / 1.25]; }
-    }
-  }
-  return direction;
-}
 
 const events = [];
 let feedback = null;
 const from = -3 * spb;
 const run = new StageRun({ track, mode: 'stage', rect, from, feedback: (e, t, p) => {
-  events.push({ kind: e.kind, t, x: p.x, y: p.y });
-  if (e.kind !== 'dash') feedback = { kind: e.kind, word:e.rating, t, dash: Boolean(e.dash) };
+  events.push({ kind: e.kind, t, x: p.x, y: p.y, rating: e.rating });
+  if (e.kind !== 'dash') feedback = judgementFeedback(e, t);
 } });
-let tick = 0;
+const pilot = new Autopilot(run, { lateMs: Number(q.get('late')) || 0 });
 for (const T of times) {
-  const dashAt = dashes.has(T) ? T - 0.09 : null;
-  while (!run.result && from + tick / 60 < T) {
-    tick++;
-    const now = from + tick / 60;
-    if (dashAt != null && now >= dashAt && now - 1 / 60 < dashAt) run.dash(1, -0.35, now);
-    if (tick % 3 === 0 && run.t < track.clearAt) { run.release(); run.drag(...nextDrag(run)); }
-    run.advance(now);
-  }
+  while (!run.result && run.t < T) { pilot.steer(); run.step(); }
   const t = Math.max(run.t, T);
   const fig = document.createElement('figure'), canvas = document.createElement('canvas');
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   const r = new ArenaRenderer(canvas);
   r.resize(W, H, dpr);
-  for (const e of events) if (t - e.t < 0.5 && e.kind !== 'dash' && !flags.reduced) r.burst(e.x, e.y, e.t, e.kind, flags.low);
+  for (const e of events) if (t - e.t < 0.5 && e.kind !== 'dash' && !flags.reduced) r.burst(e.x, e.y, e.t, e.kind === 'rhythm' ? (e.rating === 'PERFECT' ? 'just' : e.rating === 'MISS' ? 'graze' : 'good') : e.kind, flags.low);
   const d = track.tempo.describe(Math.max(0, t)), sec = track.sections.find(s => t >= s.start && t < s.end);
   const count = track.tempo.secToBeat(t);
   r.draw(t, {
-    game: true, track, ...flags, bass: 0.35, notes: run.rhythm.visible(t), player: run.player, lastHitT: run.lastHitT, clearT: track.clearAt,
-    mercyUntil: run.keeper.mercyUntil, invertUntil: flags.flash ? track.tempo.posToSec(...track.presentation.invertAt) + 0.055 : -Infinity,
+    game: true, track, ...flags, bass: 0.35, notes: run.rhythm.visible(t), resolved: run.rhythm.resolved(t), player: run.player, lastHitT: run.lastHitT, clearT: track.clearAt,
+    mercyUntil: run.keeper.mercyUntil, invertUntil: flags.flash && track.presentation?.invertAt ? track.tempo.posToSec(...track.presentation.invertAt) + 0.055 : -Infinity,
     hud: {
       score: run.score, combo: run.rhythm.combo, accuracy: run.rhythm.accuracy, integrity: run.keeper.integrityLeft, integrityMax: 4,
       dash: run.charge(t),
@@ -96,7 +68,7 @@ for (const T of times) {
     },
   });
   const cap = document.createElement('figcaption');
-  cap.textContent = `${t.toFixed(2)}s · BAR ${d.bar}.${d.beat} · ${sec?.name ?? (t < 0 ? 'COUNT-IN' : 'END')}${dashes.has(T) ? ' · DASH' : ''}`;
+  cap.textContent = `${t.toFixed(2)}s · BAR ${d.bar}.${d.beat} · ${sec?.name ?? (t < 0 ? 'COUNT-IN' : 'END')} · ${variant.label} · COMBO ${run.rhythm.combo}`;
   fig.append(canvas, cap); document.body.append(fig);
 }
 document.body.dataset.ready = 'true';

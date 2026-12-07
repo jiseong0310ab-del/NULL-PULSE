@@ -106,6 +106,24 @@ test('practice countdown and section end do not leak into stage records', () => 
   }
 });
 
+test('v2 records survive the v3 scoring: read-only, never rewritten or compared', () => {
+  const legacy = JSON.stringify({ score: 48210, rank: 'A', cleared: true });
+  const data = new Map([['nullpulse.stage.best.lost-signal.normal', legacy]]);
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => data.get(key), setItem: (key, value) => data.set(key, value),
+  } });
+  try {
+    assert.equal(records.get('lost-signal', 'normal'), null, 'a v2 score is not shown as a v3 best');
+    assert.deepEqual(records.legacy('lost-signal', 'normal'), JSON.parse(legacy));
+    assert.equal(records.put('lost-signal', 'normal', { mode: 'stage', score: 912000, rank: 'A', cleared: true, progress: 1 }).newBest, true);
+    assert.equal(data.get('nullpulse.stage.best.lost-signal.normal'), legacy, 'the v2 entry is untouched');
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete globalThis.localStorage;
+  }
+});
+
 test('laser width is constant through the end of the sweep; gate and orb share render geometry', () => {
   const [beam, gate, orb] = compileChart([
     { ...laser(2), width: 12, sweep: 45 },

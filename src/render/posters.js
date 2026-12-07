@@ -3,6 +3,7 @@
 import { INK, PAPER, SIGNAL, TAU, clamp, ease, hash, lerp } from './motifs.js';
 import * as T from './lettering.js';
 import * as V from './motion.js';
+import { THEMES, contrast } from './theme.js';
 
 const PI = Math.PI;
 
@@ -73,6 +74,112 @@ export function albumArt(p, S, t = 1e9, o = {}) {
   p.micro('EMOTIONAL ELECTRONIC / PIANO GLITCH', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7 });
 }
 
+/** Segmented heart outline (Vectorheart) as pen lines; `drawn` of `segs` segments. */
+function vectorHeart(p, cx, cy, size, { segs = 28, drawn = segs, width = 3, fill = PAPER, nodes = true, gap = 0.2, alpha = 1 } = {}) {
+  const s = size / 17, pt = u => { const a = u * TAU; return [cx + 16 * Math.sin(a) ** 3 * s, cy - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * s]; };
+  for (let i = 0; i < Math.min(segs, Math.floor(drawn)); i++) {
+    const [x0, y0] = pt((i + gap / 2) / segs), [x1, y1] = pt((i + 1 - gap / 2) / segs);
+    p.line(x0, y0, x1, y1, { stroke: fill, width, alpha });
+    if (nodes) { const [nx, ny] = pt(i / segs); p.rect(nx - width * 0.7, ny - width * 0.7, width * 1.4, width * 1.4, { fill, alpha }); }
+  }
+  return pt;
+}
+
+/** TRACK 02 — SYNAPTIC ERROR: neural mesh, an acid overload slab, the heart the melody draws. */
+export function synapticArt(p, S, t = 1e9, o = {}) {
+  const h01 = (...x) => Math.abs(hash(...x)), ACID = THEMES['synaptic-error'].accent, bass = o.bass ?? 0, k = V.expoOut(clamp(t / 1.1, 0, 1));
+  p.rect(0, 0, S, S, { fill: INK });
+  for (let i = 1; i < 12; i++) p.rect(S * i / 12, 0, 1, S, { fill: PAPER, alpha: 0.05 });
+  // overload slab: acid band across the lower third, cut by ink halftone, slides in from the left
+  const slabW = S * 1.1 * V.backOut(clamp(t / 0.7, 0, 1), 1.3), sy = S * 0.6, sh = S * 0.17 * (1 + bass * 0.08);
+  p.poly([[-S * 0.05, sy + sh * 0.25], [slabW - S * 0.05, sy], [slabW - S * 0.05, sy + sh], [-S * 0.05, sy + sh * 1.2]], { fill: ACID });
+  p.group({ clip: [0, sy - 2, S, sh * 1.3] }, q => q.dots(S * 0.45, sy - 2, S * 0.55, sh * 1.3, { cell: S * 0.018, fill: INK, from: 1, alpha: 0.5 }));
+  // neural mesh: jittered 6×6 nodes, edges to the nearest two
+  const nodes = [];
+  for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) nodes.push([S * (0.1 + 0.16 * i + (h01(i, j, 31) - 0.5) * 0.08), S * (0.12 + 0.15 * j + (h01(i, j, 32) - 0.5) * 0.08)]);
+  nodes.forEach(([x, y], n) => {
+    const near = nodes.map((b, m) => [Math.hypot(b[0] - x, b[1] - y), m]).filter(([, m]) => m !== n).sort((a, b) => a[0] - b[0]).slice(0, 2);
+    for (const [, m] of near) if (h01(n, m, 3) < k) p.line(x, y, nodes[m][0], nodes[m][1], { stroke: PAPER, width: Math.max(1, S / 700), alpha: 0.35 });
+    p.rect(x - S * 0.006, y - S * 0.006, S * 0.012, S * 0.012, { fill: PAPER, alpha: h01(n, 5) < 0.2 ? 1 : 0.7 });
+  });
+  // the Vectorheart, drawn segment by segment
+  const hx = S * 0.42, hy = S * 0.48, segs = 28, hs = S * 0.27 * (1 + bass * 0.04);
+  const pt = vectorHeart(p, hx, hy, hs, { segs, drawn: segs * k, width: Math.max(2, S * 0.012) });
+  const [dx, dy] = pt(0); // the dip of the heart: where the compressed signal enters
+  p.rect(dx - S * 0.018, dy - S * 0.018, S * 0.036, S * 0.036, { fill: ACID });
+  p.micro('C#5 E5 G#5 → C#6', dx + S * 0.03, dy + S * 0.006, { size: S * 0.017, fill: PAPER });
+  // lettering
+  const size = S * 0.13;
+  p.word('SYNAPTIC', S * 0.06, S * 0.05, size, { fill: PAPER, aspect: 0.66 });
+  p.word('ERROR', S * 0.06, S * 0.05 + size + S * 0.02, size * 0.86, { fill: PAPER, mode: 'stencil', gap: S * 0.005, aspect: 0.66 });
+  p.word('02', S * 0.95, S * 0.79, S * 0.17, { align: 'right', fill: PAPER, mode: 'wire', width: Math.max(1, S / 420) });
+  cropMarks(p, S * 0.035, S * 0.035, S * 0.93, S * 0.93, S * 0.035, { fill: PAPER, width: Math.max(1, S / 320) });
+  p.micro('NULL//PULSE  TR.02  155 BPM  C#m → Dm  01:45.3', S * 0.06, S * 0.955, { size: S * 0.018, fill: PAPER, alpha: 0.85 });
+  p.micro('MELODIC DRUM & BASS / EMOTIONAL ARTCORE', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7 });
+}
+
+/** Album art per track id (square, drawn with a pen; animated by t). */
+export const ALBUM_ART = { 'lost-signal': albumArt, 'synaptic-error': synapticArt };
+
+/**
+ * TRACK 02 result composition (replaces the shared rank figure): the neural mesh and the
+ * Vectorheart, completed as far as the run stayed in sync — one segment per 1/28 of SYNC RATE.
+ * S: a solid heart in the acid field. A: the overload slab. B: wire heart over halftone.
+ * C: a heart that stops half way. F/practice: the mesh severed, heart segments falling out.
+ */
+function synapticResult(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
+  const h01 = (...x) => Math.abs(hash(...x)), segs = 28;
+  const sync = o.practice ? 0.5 : clamp(o.syncRate ?? 0, 0, 1), drawn = Math.max(rank === 'F' ? 0 : 3, Math.round(segs * sync));
+  const broken = rank === 'F' || rank === 'P';
+  // the overload slab (A) sits behind everything
+  if (rank === 'A') {
+    const sy = H * 0.36, sh = H * 0.12;
+    p.poly([[-W * 0.05, sy + sh * 0.3], [W * 1.05 * k, sy], [W * 1.05 * k, sy + sh], [-W * 0.05, sy + sh * 1.25]], { fill: acc });
+    p.group({ clip: [0, sy - 2, W, sh * 1.4] }, q => q.dots(W * 0.5, sy - 2, W * 0.5, sh * 1.4, { cell: W * 0.02, fill: INK, from: 1, alpha: 0.45 }));
+  }
+  if (rank === 'B') p.dots(0, H * 0.3, W * 0.55, H * 0.3, { cell: W * 0.02, fill: INK, from: 3, alpha: 0.4 });
+  // neural mesh over the upper field: 5 × 5 jittered nodes, edges to the nearest two
+  const nodes = [];
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) nodes.push([W * (0.1 + 0.2 * i + (h01(i, j, 41) - 0.5) * 0.1), H * (0.08 + 0.12 * j + (h01(i, j, 42) - 0.5) * 0.06)]);
+  const lw = Math.max(1, W / 540);
+  nodes.forEach(([x, y], n) => {
+    const near = nodes.map((b, m) => [Math.hypot(b[0] - x, b[1] - y), m]).filter(([, m]) => m !== n).sort((a, b) => a[0] - b[0]).slice(0, 2);
+    for (const [, m] of near) {
+      if (h01(n, m, 7) > k) continue;
+      const [bx, by] = nodes[m];
+      if (broken && h01(n, m, 9) < 0.45) { // severed: only the first third, slipped
+        p.line(x, y, lerp(x, bx, 0.33), lerp(y, by, 0.33) + lw * 3, { stroke: fg, width: lw, alpha: 0.3 });
+        continue;
+      }
+      p.line(x, y, bx, by, { stroke: fg, width: lw, alpha: rank === 'S' ? 0.4 : 0.28 });
+    }
+    const lit = h01(n, 5) < sync, r = lw * 2.5;
+    p.rect(x - r, y - r, r * 2, r * 2, { fill: lit && rank !== 'S' ? acc : fg, alpha: lit ? 1 : 0.55 });
+    if (lit && bg === PAPER) p.rect(x - r, y - r, r * 2, r * 2, { stroke: INK, width: lw }); // acid needs an ink edge on paper
+  });
+  // the Vectorheart
+  const hx = W * 0.6, hy = H * 0.33, hs = W * 0.3, width = Math.max(2, W * (rank === 'S' ? 0.016 : rank === 'B' || rank === 'C' ? 0.006 : 0.011));
+  const shown = settle ? drawn : drawn * k;
+  if (!broken) {
+    const pt = vectorHeart(p, hx, hy, hs, { segs, drawn: shown, width, fill: fg, nodes: rank !== 'C', gap: rank === 'C' ? 0.45 : 0.2 });
+    const [dx, dy] = pt(0), sq = W * 0.034;
+    p.rect(dx - sq / 2, dy - sq / 2, sq, sq, { fill: rank === 'S' ? INK : acc });
+    if (bg === PAPER) p.rect(dx - sq / 2, dy - sq / 2, sq, sq, { stroke: INK, width: lw * 1.5 });
+    if (drawn < segs) { const [ex, ey] = pt(drawn / segs); p.rect(ex - sq * 0.3, ey - sq * 0.3, sq * 0.6, sq * 0.6, { stroke: fg, width: lw }); }
+  } else {
+    const pt = vectorHeart(p, hx, hy, hs, { segs, drawn: 0 });
+    for (let i = 0; i < segs; i++) { // every segment drops by its own amount; the misses fall furthest
+      const fall = (h01(i, 13) * 0.5 + (i % 4 === 1 ? 0.5 : 0)) * H * 0.16 * (settle ? 1 : k), slip = (h01(i, 14) - 0.5) * W * 0.03;
+      const [x0, y0] = pt((i + 0.1) / segs), [x1, y1] = pt((i + 0.9) / segs);
+      p.line(x0 + slip, y0 + fall, x1 + slip, y1 + fall + (h01(i, 15) - 0.5) * W * 0.02, { stroke: i % 4 === 1 ? acc : fg, width, alpha: 0.85 });
+    }
+  }
+  p.micro(`SYNAPSE ${String(o.practice ? 0 : drawn).padStart(2, '0')}/${segs}`, hx + hs * 0.95, hy + hs * 0.95, { size: Math.max(8, H * 0.014), fill: fg, align: 'right', alpha: 0.8 });
+}
+
+/** Result composition per track id; tracks without one use the shared rank figures. */
+const RESULT_ART = { 'synaptic-error': synapticResult };
+
 // ------------------------------------------------------------------ title poster
 export function titlePoster(p, W, H, t = 1e9, o = {}) {
   const beat = 60 / 130, b = t / beat, enter = clamp(t / 1.2, 0, 1);
@@ -102,72 +209,130 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
   const y = H * 0.07 + size * 2.4;
   p.rect(W * 0.05, y, W * 0.5, 4, { fill: PAPER });
   p.micro('RHYTHM ACTION / EXPERIMENTAL SIGNAL', W * 0.05, y + 18, { size: 9, fill: PAPER });
-  p.micro('TR.01 LOST SIGNAL  130 BPM  PLAYABLE', W * 0.05, y + 31, { size: 9, fill: PAPER, alpha: 0.7 });
-  p.micro('TR.02 SYNAPTIC ERROR  /  TR.03 ZERO DIVISION  /  TR.04 AFTER THE END', W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
+  const playable = o.playable ?? ['01'];
+  p.micro(`TR.01 LOST SIGNAL  130 BPM  PLAYABLE${playable.includes('02') ? '  /  TR.02 SYNAPTIC ERROR  155 BPM' : ''}`, W * 0.05, y + 31, { size: 9, fill: PAPER, alpha: 0.7 });
+  p.micro(`${playable.includes('02') ? '' : 'TR.02 SYNAPTIC ERROR  /  '}TR.03 AFTERLIGHT  /  TR.04 ZERO DIVISION  /  TR.05 AFTER THE END — IN PRODUCTION`, W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
   cropMarks(p, 10, 10, W - 20, H - 20, 16, { fill: PAPER, width: 1.5 });
-  p.micro('NULL//PULSE  V3  ART DIRECTION II', W - 6, H * 0.4, { size: 7, fill: PAPER, rotate: PI / 2, alpha: 0.6 });
+  p.micro('NULL//PULSE  V3  ART DIRECTION III', W - 6, H * 0.4, { size: 7, fill: PAPER, rotate: PI / 2, alpha: 0.6 });
 }
 
 // ------------------------------------------------------------------ result poster
-/** Rank-specific final poster. o = { rank, score, title, difficulty, newBest, noHit, practice, progress } */
+/**
+ * Rank-specific final poster — a standalone 4:5 print that is also saved/shared as a PNG.
+ * o = { rank, score, title, no, difficulty, level, newBest, noHit, practice, progress, syncRate,
+ *       accuracy, counts:{PERFECT,GREAT,GOOD,MISS}, early, late, maxCombo, phaseBreaks, phases,
+ *       hits, accent, date }
+ * The judgement record is set as data graphics (Experimental Editorial): a stacked distribution
+ * bar, an EARLY/LATE balance scale and the combo / break / hit line.
+ */
 export function resultPoster(p, W, H, t = 1e9, o = {}) {
-  const rank = o.practice ? 'P' : o.rank ?? 'F';
-  const scheme = { S: [SIGNAL, INK, PAPER], A: [INK, PAPER, SIGNAL], B: [PAPER, INK, SIGNAL], C: [INK, PAPER, PAPER], F: [INK, PAPER, SIGNAL], P: [INK, PAPER, SIGNAL] }[rank] ?? [INK, PAPER, SIGNAL];
+  const rank = o.practice ? 'P' : o.rank ?? 'F', ACC = o.accent ?? SIGNAL;
+  const scheme = { S: [ACC, INK, PAPER], A: [INK, PAPER, ACC], B: [PAPER, INK, ACC], C: [INK, PAPER, PAPER], F: [INK, PAPER, ACC], P: [INK, PAPER, ACC] }[rank] ?? [INK, PAPER, ACC];
   const [bg, fg, acc] = scheme;
+  // accent text must stay legible on its ground (ACID GREEN on paper is 1.2:1): fall back to ink
+  const weak = contrast(acc, bg) < 3, accText = weak ? fg : acc;
   const settle = t > 1e8, k = settle ? 1 : V.expoOut(clamp(t / 0.9, 0, 1));
+  const mx = W * 0.06, cw = W - mx * 2, ms = Math.max(8, H * 0.0165);  // margin, column, micro size
   p.rect(0, 0, W, H, { fill: bg });
   for (let i = 1; i < 6; i++) p.rect(W * i / 6, 0, 1, H, { fill: fg, alpha: 0.07 });
-  // composition per rank
-  if (rank === 'S') {
+  // composition per rank (a track can bring its own)
+  if (RESULT_ART[o.track]) RESULT_ART[o.track](p, W, H, t, o, scheme, rank, k, settle);
+  else if (rank === 'S') {
     p.band(W * 0.05, H * 1.02, W * 0.82, W * 0.2 * k, -PI / 2, -PI * 0.02, { fill: PAPER });
     p.disc(W * 0.85, H * 0.2, W * 0.12, { fill: INK });
   } else if (rank === 'A') {
-    p.wedge(W, 0, W * 0.62 * k, PI / 2, PI, { fill: SIGNAL });
+    p.wedge(W, 0, W * 0.62 * k, PI / 2, PI, { fill: ACC });
     signalFigure(p, { ox: -W * 0.02, oy: H * 1.0, R: W * 0.78, wMax: W * 0.12, grow: k, seed: 7, broken: -1 });
   } else if (rank === 'B') {
-    p.disc(W * 0.74 + 10, H * 0.3 + 8, W * 0.34 * k, { fill: SIGNAL });
+    p.disc(W * 0.74 + W * 0.025, H * 0.3 + W * 0.02, W * 0.34 * k, { fill: ACC });
     p.disc(W * 0.74, H * 0.3, W * 0.34 * k, { fill: INK });
-    p.dots(0, H * 0.5, W * 0.6, H * 0.5, { cell: 8, fill: INK, from: 3, alpha: 0.5 });
+    p.dots(0, H * 0.5, W * 0.6, H * 0.5, { cell: W * 0.02, fill: INK, from: 3, alpha: 0.5 });
   } else if (rank === 'C') {
-    for (let i = 1; i <= 5; i++) p.band(W * 0.7, H * 0.36, W * 0.07 * i * k, 1.5, 0, PI * 1.6, { fill: PAPER, alpha: 0.6 });
+    for (let i = 1; i <= 5; i++) p.band(W * 0.7, H * 0.36, W * 0.07 * i * k, Math.max(1.5, W * 0.004), 0, PI * 1.6, { fill: PAPER, alpha: 0.6 });
   } else {
     for (let i = 0; i < 26; i++) { // fragments falling out of the frame
-      const x = hash(i, 1) * W, y = H * 0.2 + hash(i, 2) * H * 0.6 + (settle ? 0 : (1 - k) * -60), s = 4 + hash(i, 3) * 18;
-      p.rect(x, y, s, s, { fill: i % 4 ? fg : acc, alpha: 0.85 });
+      const x = hash(i, 1) * W, y = H * 0.2 + hash(i, 2) * H * 0.5 + (settle ? 0 : (1 - k) * -60), sz = W * (0.01 + hash(i, 3) * 0.045);
+      p.rect(x, y, sz, sz, { fill: i % 4 ? fg : acc, alpha: 0.85 });
     }
   }
   // the rank letter, assembling
-  const big = rank === 'P' ? H * 0.2 : H * 0.6, word = rank === 'P' ? 'PRACTICE' : rank;
-  const size = Math.min(big, T.fit(word, big, W * 0.9));
+  const big = rank === 'P' ? H * 0.18 : H * 0.5, word = rank === 'P' ? 'PRACTICE' : rank;
+  const size = Math.min(big, T.fit(word, big, W * 0.9)), reg = W * 0.025;
   const asm = settle ? null : (gi, pi) => {
     const q = clamp((t - hash(gi, pi, 2) * 0.35) / 0.4, 0, 1);
     if (q <= 0) return null;
     const j = 1 - V.backOut(q, 2.2);
-    return { dx: (hash(gi, pi) - 0.5) * 90 * j, dy: -(hash(pi, gi)) * 90 * j };
+    return { dx: (hash(gi, pi) - 0.5) * W * 0.25 * j, dy: -(hash(pi, gi)) * W * 0.25 * j };
   };
   const broken = rank === 'F' ? (gi, pi, part) => ({ dy: part.row * 3 + hash(gi, pi) * 10, dx: (hash(pi, gi, 5) - 0.5) * 8, r: (hash(pi, 9) - 0.5) * 0.3 }) : null;
-  if (rank === 'C') p.word(word, W * 0.06, H * 0.08, size, { fill: fg, mode: 'wire', width: 2 });
-  else p.word(word, W * 0.06, H * 0.08, size, { fill: fg, mode: rank === 'B' ? 'stencil' : 'fill', gap: 5, part: asm ?? broken });
-  if (rank !== 'P' && rank !== 'C') p.word(word, W * 0.06 + 10, H * 0.08 + 10, size, { fill: rank === 'S' ? PAPER : acc, mode: 'wire', width: 1.5, alpha: 0.9 });
+  if (rank === 'C') p.word(word, mx, H * 0.07, size, { fill: fg, mode: 'wire', width: Math.max(2, W * 0.005) });
+  else p.word(word, mx, H * 0.07, size, { fill: fg, mode: rank === 'B' ? 'stencil' : 'fill', gap: W * 0.013, part: asm ?? broken });
+  if (rank !== 'P' && rank !== 'C') p.word(word, mx + reg, H * 0.07 + reg, size, { fill: rank === 'S' ? PAPER : acc, mode: 'wire', width: Math.max(1.5, W * 0.004), alpha: 0.9 });
   // stamps
-  const stampY = H * 0.655;
+  const stampY = H * 0.54, stamp = H * 0.04;
   if (o.newBest || o.noHit) {
     const label = [o.newBest ? 'NEW BEST' : '', o.noHit ? 'NO HIT' : ''].filter(Boolean).join(' / ');
     const sk = settle ? 1 : V.backOut(clamp((t - 0.5) / 0.35, 0, 1), 2);
-    p.group({ translate: [W * 0.06 + (1 - sk) * -W, stampY], rotate: -0.05 }, q => {
-      const sw = T.measure(label, H * 0.045) + 24;
-      q.rect(0, 0, sw, H * 0.045 + 16, { fill: rank === 'S' ? INK : SIGNAL });
-      q.word(label, 12, 8, H * 0.045, { fill: rank === 'S' ? SIGNAL : INK });
+    p.group({ translate: [mx + (1 - sk) * -W, stampY], rotate: -0.05 }, q => {
+      const sw = T.measure(label, stamp) + stamp * 0.6;
+      q.rect(0, 0, sw, stamp * 1.4, { fill: rank === 'S' ? INK : ACC });
+      q.word(label, stamp * 0.3, stamp * 0.2, stamp, { fill: rank === 'S' ? ACC : INK });
     });
   }
+  // ---- data block: judgement distribution, timing balance, combo line
+  const counts = o.counts, total = counts ? counts.PERFECT + counts.GREAT + counts.GOOD + counts.MISS : 0;
+  if (counts && total) {
+    const reveal = settle ? 1 : V.expoOut(clamp((t - 0.45) / 0.6, 0, 1));
+    let y = H * 0.625;
+    // an editorial panel in the ground colour keeps the record legible over any composition
+    p.rect(mx - ms * 0.6, y - ms * 1.5, cw + ms * 1.2, ms * 10.4, { fill: bg, alpha: 0.9 });
+    p.rect(mx - ms * 0.6, y - ms * 1.5, cw + ms * 1.2, Math.max(1, W * 0.003), { fill: fg });
+    p.micro(`ACCURACY ${(100 * (o.accuracy ?? 0)).toFixed(1)}%`, mx, y, { size: ms * 1.15, fill: fg });
+    p.micro(`SYNC RATE ${(100 * (o.syncRate ?? 0)).toFixed(1)}%`, mx + cw, y, { size: ms * 1.15, fill: fg, align: 'right' });
+    y += ms * 0.7;
+    const bh = H * 0.026, grades = [['PERFECT', fg, 'solid'], ['GREAT', fg, 'stencil'], ['GOOD', fg, 'wire'], ['MISS', acc, 'solid']];
+    let x = mx;
+    for (const [name, col, style] of grades) {
+      const w = cw * counts[name] / total * reveal;
+      if (w >= 0.5) {
+        if (style === 'solid') { p.rect(x, y, w, bh, { fill: col }); if (weak && col === acc) p.rect(x, y, w, bh, { stroke: fg, width: 1.5 }); }
+        else if (style === 'stencil') { p.rect(x, y, w, bh, { fill: col, alpha: 0.55 }); }
+        else p.rect(x + 0.75, y + 0.75, Math.max(0, w - 1.5), bh - 1.5, { stroke: col, width: 1.5 });
+      }
+      x += cw * counts[name] / total * reveal;
+    }
+    p.rect(mx, y + bh + 2, cw, 1, { fill: fg, alpha: 0.4 });
+    y += bh + ms * 1.55;
+    const cols = grades.map(([name]) => `${name} ${counts[name]}`);
+    cols.forEach((label, i) => p.micro(label, mx + cw * i / 4, y, { size: ms, fill: i === 3 && counts.MISS ? accText : fg }));
+    // EARLY | LATE balance
+    y += ms * 1.4;
+    const early = o.early ?? 0, late = o.late ?? 0, timed = Math.max(1, early + late), mid = mx + cw / 2, half = cw * 0.32;
+    p.rect(mid - half, y, half * 2, 1, { fill: fg, alpha: 0.5 });
+    p.rect(mid - 0.75, y - ms * 0.45, 1.5, ms * 0.9, { fill: fg });
+    p.rect(mid - half * early / timed * reveal, y - ms * 0.25, half * early / timed * reveal, ms * 0.5, { fill: fg });
+    p.rect(mid, y - ms * 0.25, half * late / timed * reveal, ms * 0.5, { fill: acc });
+    if (weak && late) p.rect(mid, y - ms * 0.25, half * late / timed * reveal, ms * 0.5, { stroke: fg, width: 1 });
+    p.micro(`EARLY ${early}`, mx, y + ms * 0.35, { size: ms, fill: fg });
+    p.micro(`LATE ${late}`, mx + cw, y + ms * 0.35, { size: ms, fill: fg, align: 'right' });
+    y += ms * 1.9;
+    const phases = o.phases ? `${o.phaseBreaks ?? 0}/${o.phases}` : String(o.phaseBreaks ?? 0);
+    p.micro(`MAX COMBO ${o.maxCombo ?? 0}`, mx, y, { size: ms, fill: fg });
+    p.micro(`PHASE BREAK ${phases}`, mx + cw / 2, y, { size: ms, fill: fg, align: 'center' });
+    p.micro(`HIT ${o.hits ?? 0}`, mx + cw, y, { size: ms, fill: o.hits ? accText : fg, align: 'right' });
+  }
   // score + meta
-  const digits = String(o.score ?? 0).padStart(6, '0'), zeros = Math.min(5, digits.match(/^0*/)[0].length), ds = H * 0.075;
-  const shown = settle ? digits : digits.slice(0, Math.max(0, Math.ceil(6 * clamp((t - 0.3) / 0.5, 0, 1))));
-  if (zeros) p.word(digits.slice(0, zeros), W * 0.06, H * 0.82, ds, { fill: fg, mode: 'wire', alpha: 0.4 });
+  const digits = String(o.score ?? 0).padStart(7, '0'), zeros = Math.min(6, digits.match(/^0*/)[0].length), ds = H * 0.075;
+  const shown = settle ? digits : digits.slice(0, Math.max(0, Math.ceil(7 * clamp((t - 0.3) / 0.5, 0, 1))));
+  const sy = H * 0.855;
+  if (zeros) p.word(digits.slice(0, zeros), mx, sy, ds, { fill: fg, mode: 'wire', alpha: 0.4 });
   const zw = zeros ? T.measure(digits.slice(0, zeros), ds) + T.cells(ds).cw * 0.55 : 0;
-  p.word(shown.slice(zeros), W * 0.06 + zw, H * 0.82, ds, { fill: fg });
-  p.micro(`${o.title ?? 'LOST SIGNAL'} / ${o.difficulty ?? 'NORMAL'} / SYNC ${Math.floor((o.progress ?? 1) * 100)}%`, W * 0.06, H * 0.8, { size: 9, fill: fg });
-  p.micro(o.practice ? 'PRACTICE RUN' : `RANK ${rank}`, W * 0.94, H * 0.8, { size: 9, fill: fg, align: 'right' });
-  cropMarks(p, 8, 8, W - 16, H - 16, 14, { fill: fg, width: 1.5 });
-  p.micro('NULL//PULSE  RESULT', W - 6, H * 0.06, { size: 7, fill: fg, rotate: PI / 2, alpha: 0.7 });
+  p.word(shown.slice(zeros), mx + zw, sy, ds, { fill: fg });
+  const tag = `${o.no ? 'TR.' + o.no + ' ' : ''}${o.title ?? 'LOST SIGNAL'} / ${o.difficulty ?? 'NORMAL'}${o.level ? ' LV' + o.level : ''}`;
+  p.micro(tag, mx, sy - ms * 0.7, { size: ms, fill: fg });
+  p.micro(o.practice ? 'PRACTICE RUN' : `RANK ${rank} / ${Math.floor((o.progress ?? 1) * 100)}%`, mx + cw, sy - ms * 0.7, { size: ms, fill: fg, align: 'right' });
+  if (o.date) p.micro(o.date, mx + cw, sy + ds + ms * 1.3, { size: ms * 0.85, fill: fg, align: 'right', alpha: 0.7 });
+  const cm = W * 0.02;
+  cropMarks(p, cm, cm, W - cm * 2, H - cm * 2, W * 0.036, { fill: fg, width: Math.max(1.5, W * 0.0035) });
+  p.micro('NULL//PULSE  RESULT', W - cm * 0.75, H * 0.06, { size: ms * 0.85, fill: fg, rotate: PI / 2, alpha: 0.7 });
 }

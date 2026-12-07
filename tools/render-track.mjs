@@ -19,7 +19,11 @@ import { detectOnset } from '../src/engine/sync-onset.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
 const trackId = process.argv[2] || 'lost-signal';
-if (trackId !== 'lost-signal') { console.error('only lost-signal is composed so far'); process.exit(1); }
+// Each later track has its own render module (its own instruments and mix); TRACK 01 stays here
+// unchanged so its committed MP3 keeps its hash.
+const RENDERERS = { 'synaptic-error': './render-synaptic-error.mjs' };
+if (RENDERERS[trackId]) { await import(RENDERERS[trackId]); process.exit(0); }
+if (trackId !== 'lost-signal') { console.error(`no renderer for ${trackId}`); process.exit(1); }
 
 const LEAD_IN = 0.5;   // seconds of digital silence before bar 1 (sync anchor + codec priming room)
 const TAIL = 4.2;      // reverb tail after bar 49

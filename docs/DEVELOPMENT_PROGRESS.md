@@ -1,0 +1,118 @@
+# NULL//PULSE — DEVELOPMENT PROGRESS (PHASE III)
+
+> 이 문서는 작업이 중단되어도 다른 개발자/AI가 즉시 이어받을 수 있도록 유지되는 인계 문서다.
+> 작업 단위가 끝날 때마다 갱신·커밋·푸시한다.
+
+- 작업 브랜치: `claude/null-pulse-phase-3-rhythm-tracks-6rrigm` (Draft PR #6)
+- 기준 커밋: `a2cf62bf6628156d22d69874446a09b65ff8432c` (PR #5 병합)
+- 작업 순서: A 엔진 완성 → B 그래픽 정밀화 → C 곡별 디자인 시스템 → D TRACK 02 → E TRACK 03 기획 → F 종합 검수
+
+## 현재 상태
+
+| 단계 | 상태 | 비고 |
+|---|---|---|
+| 00 브랜치/문서/Draft PR | 완료 | PR #6 (Draft) |
+| A RHYTHM ACTION CORE 완성 | 완료 | 명세: [TECH_SPEC](TECH_SPEC.md) 입력·PULSE SYNC·채보 생성·기록·튜토리얼 절 |
+| B ART DIRECTION III | 완료 | [VISUAL_SYSTEM §8-1](VISUAL_SYSTEM.md) |
+| C TRACK IDENTITY SYSTEM | 완료 | `src/render/theme.js`, [VISUAL_SYSTEM §9-1](VISUAL_SYSTEM.md), [TRACK_ROADMAP](TRACK_ROADMAP.md) |
+| D SYNAPTIC ERROR | 완료 | playable · [SYNAPTIC_ERROR_COMPOSITION](SYNAPTIC_ERROR_COMPOSITION.md) |
+| E AFTERLIGHT 기획 | 완료 | [AFTERLIGHT_CONCEPT](AFTERLIGHT_CONCEPT.md) — 음악·스테이지 미제작(concept 유지) |
+| F 종합 검수 | 진행 중 | |
+
+## 테스트 상태
+
+- 기준 커밋 `npm test`: 55개 중 54 통과, 1 건너뜀(`build/lost-signal.wav` 미렌더 — 다이내믹스 테스트는 WAV 렌더 후에만 실행).
+- 현재 `npm test`: **130개 중 130 통과, 0 실패, 0 건너뜀**(`build/lost-signal.wav`, `build/synaptic-error.wav`가 렌더된 상태. 새로 클론하면 WAV 조건부 다이내믹스 테스트 2개가 건너뜀 — `npm run render`, `npm run render:synaptic-error` 후 실행).
+  - `tests/synaptic-error-score.test.mjs` 8개: 형식·조성·DROP B = 훅 +1반음·모티프 변형(복사 아님)·음역·드럼·피벗 화음·아르페지오 구간.
+  - `tests/synaptic-error-stage.test.mjs`: 독립 채보 3종·NORMAL 5개 아레나 탈출·밀도·마지막 음 클리어·링 방향 전환·리듬 데이터 최신성·매핑·난이도별 비겹침/윤곽/전 PERFECT 경로(7개 필드)/+70 ms 늦은 플레이어·난이도 사다리·런타임 플레이스루·등록.
+  - `tests/audio.test.mjs`: SE 자산·메타, 타임라인, 디코드 온셋·클립 없음, 섹션 다이내믹스.
+  - `tests/result-poster.test.mjs`: TR.02 전용 결과 구성(SYNC RATE → 하트 분절 수).
+  - `tests/pulse-sync.test.mjs` 12개: 판정 창 경계, 진입 PERFECT vs HELD GOOD, CHAIN 독립 판정·LINK, −80 ms 이른 PHASE 대시 = GREAT, 반대 방향 대시 = CROSS BEAM MISS, 충전 중 대시 `denied` 1회, 더블탭 좌표·타임스탬프, 느리거나 먼 두 탭 거부, 드래그 중 두 번째 손가락 더블탭, 플릭 vs 느린 드래그, 튜토리얼 통과 조건, 보정 부호·편차.
+  - `tests/rhythm-chart.test.mjs`: 생성 데이터 최신성, 모든 액션 = 악보의 실제 음(MIDI 일치), 7개 필드 간격·도달성, 음높이 윤곽 ≥ 75 %, **7개 필드 전부에서 노히트 전 PERFECT 경로**(점수 1,000,000·S), +70 ms 늦은 플레이어 MISS 0·LATE 집계, 난이도 사다리.
+  - `tests/stage.test.mjs`: v2 기록 읽기 전용 보존 테스트 추가.
+
+## 완료한 작업
+
+### A. RHYTHM ACTION CORE
+
+감사에서 찾은 오류와 수정(기준 커밋 대비):
+
+| 영역 | 기존 문제 | 수정 |
+|---|---|---|
+| 더블탭 대시 | 첫 손가락이 조금만 움직여도 탭 기록이 지워져 드래그 중 더블탭이 불가능. 두 번째 손가락 무시 | 보조 포인터를 별도로 추적, 두 번째 탭 위치를 향해 대시 (`controls.js`) |
+| 입력 시각 | 콜백 처리 시점의 오디오 시간으로 판정 → 프레임 지연만큼 LATE 편향 | 이벤트 `timeStamp` 기반 `inputTime()` (게임·프리뷰 공통) |
+| 대시 거부 | 쿨다운 중 대시가 아무 피드백 없이 무시됨 | `denied` 이벤트 → HUD `CHARGING nn%` + 낮은 효과음, 걷기 유지 |
+| HELD | 노트 위에 서 있으면 MISS('ENTER ON BEAT') | 음표 시각에 원 안이면 창 끝에 GOOD(EARLY, `HELD`) |
+| CHAIN | 앞 링크 MISS가 뒤 링크 전부를 `BROKEN CHAIN` MISS로 만듦 | 링크별 독립 판정, 연속 성공 시 `LINK` |
+| PHASE BREAK | 빔이 켜진 뒤에만 횡단 인정 → ±130 ms 창 안의 EARLY 대시가 MISS | 창 안의 대시는 빔 발사 전 횡단도 인정, 반대편 경계 통과 필수 |
+| 채보 위치 | 노트 위치가 멜로디와 무관, 수작업 휴식 목록(`rhythm-rests.js`)이 화면비에 따라 깨짐 | 음높이 → 높이, 마디 → 진행 방향 보이싱 + 7개 필드 시뮬레이션 빌드(`tools/build-rhythm.mjs`) |
+| 가로 화면 | 667×300에서 45° 공격 위치가 달라져 경로가 깨짐 | 아레나 폭 ≤ 높이 × 0.78 |
+| 튜토리얼 | 시간이 지나면 성공 여부와 무관하게 진행 | 실제 성공 확인 후 진행, 실패 시 같은 단계 재시도, 목표 영역/방향 오차 표시 |
+| 보정 | 결과 적용 조건·편차 표시 없음 | 현재값 − 중앙값(이중 적용 없음), 편차 표시, 같으면 적용 버튼 숨김 |
+| 효과음 | 고정 음높이 | 곡의 키(`sfxRoot`) 기준 음정, LINK·PHASE·denied 전용음 |
+| 기록 | v3 키 전환으로 v2 기록이 화면에서 사라짐 | v2 기록을 읽기 전용으로 곡 선택에 표시 |
+
+난이도별 LOST SIGNAL 결과: NORMAL Lv4 99노트(정박, 2.5박 예고), HARD Lv7 135노트(3+3+2 당김음, 2박), EXPERT Lv10 170노트(2스텝 간격·6링크 체인, 1.75박). 공격 유지 193/204 · 105/113 · 152/171.
+
+### B. ART DIRECTION III
+
+- PULSE NOTE 재디자인: SYNC NODE 분절 수축 프레임(박마다 회전 홀드, 음이름·남은 박), PHASE BREAK 빔 균열 + 플레이어 쪽에서 그려지는 절단 벡터·셰브론·대기 위치, SIGNAL CHAIN 모듈 조립 경로(끝이 박에 링크 도달)·링크 번호.
+- 판정 해소 그래픽(잠금·링·흩어짐·절단)과 NP GRID 키네틱 판정 타이포(PERFECT 조립+오정합, GREAT 스텐실, GOOD 와이어, MISS 낙하, BREAK 슬릿) + EARLY/LATE 눈금.
+- 플레이어 = 브랜드 마크(`//` 코어, 8칸 충전 링, 방향 노치, 대시 늘어남, 성공 스냅, 거부 흔들림). 콤보 마일스톤 스탬프.
+- 튜토리얼 목표 영역 렌더링, 노트 설명 문구 갱신.
+- 결과 포스터: 판정 분포 막대, EARLY/LATE 저울, 콤보·BREAK·HIT, 곡 액센트. `포스터 저장`(PNG 1080×1350, 헤드리스 Chromium 다운로드 확인), `공유`(파일 공유 지원 브라우저).
+
+### C. TRACK IDENTITY SYSTEM
+
+- `TrackVisualTheme`(`src/render/theme.js`): accent / accentInk / hazard 분리, `validateTheme` 대비·색상 차 검사, 5곡 팔레트.
+- 렌더러·HUD·메뉴 CSS(`--accent`)가 테마를 따른다. 위험면은 모든 곡 핫핑크 공통. LOST SIGNAL은 화면 변화 없음(액센트 = 핫핑크).
+- 로드맵 01–05로 갱신(AFTERLIGHT 03 신설, ZERO DIVISION 04, AFTER THE END 05). ID 유지, `concept`은 곡 선택 비노출.
+- AFTER THE END 버밀리언은 위험면과 색상 차 27° → 테스트가 "출시 불가"로 표시(제작 시 해결 필요).
+
+### D. SYNAPTIC ERROR (완료 — 상세: [SYNAPTIC_ERROR_COMPOSITION](SYNAPTIC_ERROR_COMPOSITION.md))
+
+- **D-1 작곡·렌더 완료.** `src/tracks/synaptic-error/score.js`(155 BPM, 68마디, C#m → 49마디 Dm), `tools/dsp/dnb.mjs`(리스 베이스, 브레이크 킥/스네어, 라이드, 테이프 스톱), `tools/render-synaptic-error.mjs`(`node tools/render-track.mjs synaptic-error`).
+  - 모티프: 1마디 S = C#–E–G#–F#(TRACK 01과 같은 3+3+2 음정), 훅은 16분 3음 압축 + 옥타브 도약, BREAK는 2분음표 확대, DROP B는 훅 +1반음 + 카운터 멜로디, 아웃트로는 D단조 S 후 D 한 음.
+  - 측정(자동): 통합 −12.0 LUFS, 섹션 RMS INTRO −18.7 / BUILD −15.0 / DROP A −13.9 / SWITCH −14.2 / BREAK −17.9 / DROP B −13.8 / OUTRO −17.0 dBFS. 리미터 최대 5.4 dB, 1 dB 초과 9.7 %. 천장 −2 dBFS(−1이면 MP3 디코드 피크 1.09로 클립).
+  - 렌더는 결정적(재렌더 PCM 해시 동일). TRACK 01 PCM 해시 `45fdceb054694cab` 그대로(렌더러 분리).
+  - 화성 검사: 강박 반음 충돌 7곳 중 의도한 maj7/9th 6곳 유지, G#sus4 위 B#(24·56마디) 1곳 수정.
+  - 사람의 청취 검수는 하지 않았다.
+- **D-2 채보.** NORMAL Lv5(`chart.js`, 위험 268, 대시 없이 5개 아레나 탈출), HARD Lv8·EXPERT Lv11(`challenges.js`, 243·304) — 서로 독립. 킥 → 교차 빔/임팩트, 스네어 → 틈이 회전하는 수축 링(연속 링 같은 틈 금지), 아르페지오 → 레이저 런, SWITCH 큰 블록, BREAK 게이트, 66마디 비움.
+- **D-3 PULSE SYNC.** `rhythm.js` + `node tools/build-rhythm.mjs synaptic-error` → `rhythm-data.js`. 노트 127/191/246(NODE 102/138/133, CHAIN 20/46/104, PHASE 5/7/9). 피아노 → NODE(MIDI 일치), 킥 → PHASE BREAK, 아르페지오 → CHAIN, 브레이크비트 → SWITCH의 킥–스네어–킥 BREAK CHAIN(HARD·EXPERT). 임팩트 아래 노트 금지(`underImpact`), 드럼 체인 보이싱 전용 `pitch`. 양보 0·강제 휴식 0.
+- **D-4 연출.** NEURAL OVERLOAD(`presentation.js`): 섹션마다 구조가 다른 장면(INTRO 점등 / BUILD 조립·정지 / DROP 킥 파동·맥박 하트 / SWITCH 종이 반전·슬래브 / BREAK 잔상 / DROP B 두 번째 메시 / OUTRO 테이프 스톱). 반전 플래시 57.0 한 번.
+- **D-5 아트.** 앨범 아트 `synapticArt`, 전용 결과 포스터 `synapticResult`(SYNC RATE만큼 완성되는 하트). 결과 포스터의 액센트 글자는 바탕 대비 3:1 미만이면 잉크로 대체(액시드/종이 1.21:1).
+- **D-6 통합.** 레지스트리 `playable`, 곡 선택(액센트 `#B6FF2E`, 미리듣기 17마디부터 12 s), 난이도 3종, 연습(섹션 7개, 기록 미저장 — 헤드리스에서 `연습 종료`·저장 키 없음 확인), 프리뷰(`preview.html?track=synaptic-error&difficulty=expert`), 판정음 키 추종(C# → 49마디부터 D), 첫 실행 튜토리얼.
+
+### F. 종합 검수 (진행 중 — 중단 지점 기록)
+
+완료한 검사:
+- `npm test` 130/130 통과. `npm run validate`(LOST SIGNAL), `node tools/validate-chart.mjs synaptic-error`: 각 66개 검사 전부 통과.
+- 광과민: `tools/luminance.html`(신규) — 60 fps 전 프레임, 화면 전체 + 4분면 평균 휘도, WCAG 2.3.1 방식 플래시 계수. 두 곡 × (기본 / 플래시 켬 / 동작 줄이기 / 저사양 / EXPERT) 8회 전부 통과, 최악 1초당 2회(기준 3회 이하). 반전 플래시는 설정에서 켠 경우만, 동작 줄이기에서는 꺼짐. 빨간색 플래시 기준은 측정하지 않음.
+- 실제 앱(헤드리스 Chromium, DSF 2) 320×568 / 375×667 / 390×844 / 430×932: 타이틀·곡 선택(두 곡)·플레이·결과 화면, 곡 전환 시 `--accent` 변경(#FF1E56 ↔ #B6FF2E), 레벨 표시 4/7/10 · 5/8/11, 기록 저장(`nullpulse.stage.v3.best.<id>.normal`)과 곡 선택의 기록 표시, 가로 넘침 없음, 콘솔 오류 없음.
+- 연습 모드(SE DROP B): 진행·HUD `PRACTICE / DROP B`, 결과 `연습 종료`, 기록 키 미작성.
+
+**발견한 문제(미수정):**
+- 곡 선택 앨범 아트가 320·375 폭에서 위아래로 잘린다(정사각 아트를 가로가 더 긴 상자에 가운데 맞춤 → 위쪽 잘림). SYNAPTIC ERROR는 위쪽 `SYNAPTIC` 글자가 반쯤 잘리고, LOST SIGNAL도 `LOST` 윗변이 약간 잘린다. 수정 방향: `src/app/game.js` `posters.library`에서 `S = min(W, H)`로 정사각을 안에 맞추기(contain).
+- 실패한 판의 최종 점수가 플레이 중 HUD 점수보다 크게 낮아질 수 있다(실패 시 생존 30 % 몫이 0, 남은 노트 MISS — 기존 설계). UX 관찰로만 기록.
+
+남은 F 항목: 위 앨범 아트 수정, 일시정지/백그라운드·보정·튜토리얼의 두 곡 재확인, 성능 측정, 스크린샷 저장소 보관, PR 본문 갱신.
+
+### E. AFTERLIGHT 기획 (완료)
+
+`docs/AFTERLIGHT_CONCEPT.md`: 02의 마지막 D가 B♭ 장조의 3음으로 다시 들리는 연결, 146 BPM·64마디(105.2 s)·B♭ major(빌린 단조 화음), 7섹션 형식과 화성, 장조화 S(+4 +3 −2)·확대·3스텝 메아리 카논·역행, 훅 스케치, 게임 매핑(HOLD NODE·ECHO LINK·잔상 공격·지평선 빔), 난이도 Lv5/8/11과 예고·밀도 목표, 실측 대비가 붙은 팔레트(종이 위 금색 글자 금지), 긴 지평선 모션·광과민 규칙, 엔진 확장 P0–P2와 제작 순서, 앨범 아트 스케치. 음악·채보·스테이지는 만들지 않았고 레지스트리는 `concept` 그대로.
+
+## 발견한 오류 (미해결)
+
+- (해결) 우상단 판정 상세가 BAR 라벨과 겹침 → 판정 상세는 노트 옆 키네틱 타이포로 이동.
+- (해결) 튜토리얼 목표·판정 해소 미표시.
+
+## 다음 작업
+
+1. F: 두 곡 종합 검수 — 320/375/390/430 스크린샷, 저사양·동작 줄이기·광과민 검사, 성능, 곡 전환·기록, 일시정지/백그라운드, PR 본문 갱신.
+
+## 실기기 미검증 항목
+
+- iPhone Safari 실기기 터치/오디오 지연은 이 환경(헤드리스 Chromium)에서 확인할 수 없다.
+- 사람이 직접 음악을 청취한 품질 검증은 수행하지 않았다(자동 분석만 가능).
+- SYNAPTIC ERROR의 음색·믹스·테이프 스톱 인상과 NORMAL Lv5 체감 난이도는 사람의 확인이 필요하다.
+- 기준 플레이어가 전 PERFECT로 통과할 수 있다는 것은 경로의 존재 증명이며, 사람에게 편안한 채보라는 증명이 아니다. NORMAL의 체감 난이도는 실제 플레이 테스트가 필요하다.
