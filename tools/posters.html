@@ -27,10 +27,19 @@ function figure(label, W, H, paint) {
 }
 for (const W of [320, 390, 430]) figure(`TITLE ${W}`, W, Math.round(W * 1.72), (p, w, h) => titlePoster(p, w, h, t));
 figure('ALBUM ART', 390, 390, (p, w) => albumArt(p, w, t));
-const base = { score: 87420, title: 'LOST SIGNAL', difficulty: 'NORMAL', progress: 1 };
-for (const [rank, extra] of [['S', { newBest: true, noHit: true }], ['A', { newBest: true }], ['B', {}], ['C', {}], ['F', { score: 1520, progress: 0.31 }], ['P', { practice: true }]]) {
-  figure(`RESULT ${rank}`, 320, 400, (p, w, h) => resultPoster(p, w, h, t, { ...base, rank, ...extra }));
-}
+// Sample judgement records per rank (shape of ScoreKeeper.finish()).
+const rec = (P, G, g, M, extra = {}) => ({ counts: { PERFECT: P, GREAT: G, GOOD: g, MISS: M }, accuracy: (P + G * 0.8 + g * 0.5) / (P + G + g + M), ...extra });
+const base = { title: 'LOST SIGNAL', no: '01', difficulty: 'HARD', level: 7, progress: 1, phases: 6, date: '2026.12.07' };
+const ranks = [
+  ['S', { score: 987400, syncRate: 0.9874, newBest: true, noHit: true, maxCombo: 135, early: 21, late: 18, phaseBreaks: 6, hits: 0, ...rec(128, 7, 0, 0) }],
+  ['A', { score: 902150, syncRate: 0.9021, newBest: true, maxCombo: 88, early: 40, late: 31, phaseBreaks: 5, hits: 1, ...rec(101, 26, 5, 3) }],
+  ['B', { score: 781300, syncRate: 0.7813, maxCombo: 41, early: 52, late: 47, phaseBreaks: 4, hits: 2, ...rec(70, 40, 13, 12) }],
+  ['C', { score: 612000, syncRate: 0.612, maxCombo: 22, early: 61, late: 50, phaseBreaks: 2, hits: 3, ...rec(41, 44, 26, 24) }],
+  ['F', { score: 152000, syncRate: 0.152, progress: 0.31, maxCombo: 9, early: 13, late: 20, phaseBreaks: 0, hits: 4, ...rec(12, 9, 8, 13) }],
+  ['P', { practice: true, score: 0 }],
+];
+for (const [rank, extra] of ranks) figure(`RESULT ${rank}`, 320, 400, (p, w, h) => resultPoster(p, w, h, t, { ...base, rank, ...extra }));
+figure('RESULT A · EXPORT 1080×1350 (shown at 1/3)', 360, 450, (p, w, h) => p.group({ scale: 1 / 3 }, q => resultPoster(q, 1080, 1350, t, { ...base, ...ranks[1][1], rank: 'A' })));
 document.body.dataset.ready = 'true';
 </script>
 </body>

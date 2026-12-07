@@ -110,6 +110,9 @@ canvas.poster { touch-action: auto; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions .primary { flex: 1 1 60%; }
 .actions .secondary { flex: 1 1 30%; justify-content: center; }
+.poster-actions { margin-top: 8px; align-items: center; }
+.poster-actions .secondary { flex: 1 1 40%; }
+.poster-actions #poster-status { flex: 1 1 100%; min-height: 1em; font-size: .62rem; opacity: .75; }
 #status { margin-top: 8px; color: var(--muted); font: 700 .74rem var(--mono); }
 
 /* ---------------------------------------------------------------- play */

@@ -1,4 +1,5 @@
 import { judgementFeedback, judgementTone } from './judgement.js';
+import { renderPoster, posterName, canShareFiles, download, sharePoster } from './share.js';
 import { LESSONS, trainingChart, calibrationOffset, calibrationSpread, aimError, insideGoal, lessonPassed } from './training.js';
 import { TRACKS } from '../tracks/registry.js';
 import { ArenaRenderer } from '../render/arena-renderer.js';
@@ -555,7 +556,7 @@ function complete() {
   $('result-track').textContent = `${song.title} / ${difficulty.label}`;
   $('result-title').textContent = mode !== 'stage' ? '연습 종료' : result.cleared ? '스테이지 클리어' : '신호를 잃었습니다';
   // poster numerals: leading zeros as outlines, the earned digits solid
-  const digits = String(result.score).padStart(6, '0'), zeros = Math.min(digits.length - 1, digits.match(/^0*/)[0].length);
+  const digits = String(result.score).padStart(7, '0'), zeros = Math.min(digits.length - 1, digits.match(/^0*/)[0].length);
   const zeroSpan = document.createElement('span');
   zeroSpan.className = 'zeros'; zeroSpan.textContent = digits.slice(0, zeros);
   $('result-score').replaceChildren(zeroSpan, digits.slice(zeros));
@@ -595,11 +596,48 @@ function complete() {
     return row;
   }));
   $('next-track').hidden = mode !== 'stage' || !result.cleared || selection >= entries.length - 1;
-  resultState = { rank: result.rank, score: result.score, title: song.title, difficulty: difficulty.label,
-    newBest: mode === 'stage' && newBest, noHit: mode === 'stage' && result.noHit, practice: mode !== 'stage', progress: result.progress };
+  const phases = song.difficulties.find(d => d.id === difficulty.id)?.rhythm?.filter(n => n.type === 'phase').length;
+  resultState = { rank: result.rank, score: result.score, title: song.title, no: song.no, difficulty: difficulty.label, level: difficulty.level,
+    newBest: mode === 'stage' && newBest, noHit: mode === 'stage' && result.noHit, practice: mode !== 'stage', progress: result.progress,
+    syncRate: result.syncRate, accuracy: result.accuracy, counts: result.counts, early: result.early, late: result.late,
+    maxCombo: result.maxCombo, phaseBreaks: result.phaseBreaks, phases: mode === 'stage' ? phases : undefined, hits: result.hits, accent: song.theme?.accent,
+    date: new Date().toISOString().slice(0, 10).replace(/-/g, '.') };
   posters.result.stop();
   show('result');
+  preparePoster(mode === 'calibration' ? null : { ...resultState });
 }
+
+// ------------------------------------------------------------------ result poster image
+let posterFile = null, posterRequest = 0;
+async function preparePoster(state) {
+  const request = ++posterRequest;
+  posterFile = null;
+  $('poster-save').disabled = $('poster-share').disabled = true;
+  $('poster-status').textContent = '';
+  $('poster-actions').hidden = !state;
+  if (!state) return;
+  try {
+    const blob = await renderPoster((p, W, H, t) => resultPoster(p, W, H, t, state));
+    if (request !== posterRequest) return;
+    posterFile = new File([blob], posterName(state), { type: 'image/png' });
+    $('poster-save').disabled = false;
+    $('poster-share').hidden = !canShareFiles(posterFile);
+    $('poster-share').disabled = false;
+  } catch {
+    if (request === posterRequest) $('poster-status').textContent = '포스터 이미지를 만들지 못했습니다.';
+  }
+}
+$('poster-save').onclick = () => {
+  if (!posterFile) return;
+  download(posterFile, posterFile.name);
+  $('poster-status').textContent = `${posterFile.name} 저장`;
+};
+$('poster-share').onclick = async () => {
+  if (!posterFile) return;
+  const text = `NULL//PULSE ${resultState.title} ${resultState.difficulty} — ${resultState.practice ? 'PRACTICE' : 'RANK ' + resultState.rank} ${Number(resultState.score).toLocaleString('en-US')}`;
+  const outcome = await sharePoster(posterFile, text);
+  $('poster-status').textContent = outcome === 'shared' ? '공유했습니다' : outcome === 'saved' ? `${posterFile.name} 저장` : '';
+};
 
 function settingsUI() {
   for (const key of ['music', 'sfx', 'offset']) {

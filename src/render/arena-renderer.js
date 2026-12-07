@@ -1,4 +1,3 @@
-import { drawPulseNotes } from './pulse-notes.js';
 // Canvas renderer for chart playback. Pure function of (song time, state) apart from short-lived
 // FX memory (particles, HUD counters) — it never advances time itself, so it can be driven by
 // Conductor.audibleTime() in the game, in the preview, or by a fixed clock in tools/frames.html.
@@ -21,9 +20,14 @@ import * as M from './motifs.js';
 import * as S from './shapes.js';
 import * as T from './lettering.js';
 import { drawHUD } from './poster-hud.js';
+import { drawPulseNotes } from './pulse-notes.js';
+import { expoOut } from './motion.js';
 
 export const PALETTE = { bg: M.INK, fg: M.PAPER, acc: M.SIGNAL };
 const { INK, PAPER, SIGNAL, TAU, clamp, ease, hash } = M;
+
+/** The track's accent (detail colour). Hazards keep SIGNAL; see docs/VISUAL_SYSTEM.md §2. */
+export const accentOf = track => track?.theme?.accent ?? SIGNAL;
 
 export const sectionAt = (track, t) => track.sections.find(x => t >= x.start && t < x.end) ?? null;
 
@@ -138,6 +142,7 @@ export class ArenaRenderer {
     main.globalCompositeOperation = 'source-over'; main.globalAlpha = 1;
     if (layered) { main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.drawImage(this.layer, 0, 0); main.restore(); }
     this.drawMidFX(t, s, st, hitAge, shatter);
+    if (s.hud) this.drawComboStamp(t, s, st);
 
     // ---- HAZARDS
     if (!cleared) for (const e of live) {
@@ -148,7 +153,7 @@ export class ArenaRenderer {
       else if (e.type === 'orb') this.drawOrb(e, t, scheme);
     }
 
-    if (s.notes) drawPulseNotes(main, rect, s.notes, scheme);
+    drawPulseNotes(main, rect, t, s, st, accentOf(tr));
 
     // ---- FX + player
     if (s.player) this.drawTear(s, t, st);
@@ -160,6 +165,28 @@ export class ArenaRenderer {
 
     // Full-field inversion is opt-in and limited to a single chart accent.
     if (s.flash && s.invertUntil != null && t < s.invertUntil) M.invertRect(main, 0, 0, W, H);
+  }
+
+  /**
+   * Combo milestone (10, then every 25): a huge wire numeral behind the hazards for two beats.
+   * It is MID-layer decoration — never over an attack — and its accent plate is a deep tint.
+   */
+  drawComboStamp(t, s, st) {
+    const { ctx, rect } = this, combo = s.hud.combo ?? 0, memo = this.memo;
+    if (combo !== memo.stampCombo) {
+      if (combo > (memo.stampCombo ?? 0) && (combo === 10 || (combo >= 25 && combo % 25 === 0))) memo.stamp = { n: combo, t };
+      if (combo === 0) memo.stamp = null;
+      memo.stampCombo = combo;
+    }
+    const m = memo.stamp, age = m ? t - m.t : Infinity, dur = 2 * st.spb;
+    if (!m || age < 0 || age >= dur) return;
+    const k = age / dur, text = `×${m.n}`, size = T.fit(text, rect.h * 0.3, rect.w * 0.86);
+    const grow = st.motion ? 1 + 0.06 * expoOut(k * 3) : 1, fade = 1 - ease(Math.max(0, k - 0.5) / 0.5), sz = size * grow;
+    const x = st.cx, y = st.cy - sz / 2;
+    T.draw(ctx, text, x + 6, y + 6, { size: sz, align: 'center', color: accentOf(s.track), alpha: S.DEEP * fade });
+    T.draw(ctx, text, x, y, { size: sz, align: 'center', color: st.scheme.fg, mode: 'wire', lineWidth: 1.5, alpha: 0.75 * fade,
+      part: st.motion && k < 0.12 ? (gi, pi) => ({ dy: (hash(gi, pi) - 0.5) * 40 * (1 - k / 0.12) }) : null });
+    M.micro(ctx, `SYNC CHAIN ×${m.n}`, x, y + sz + 14, { size: 8, weight: 800, align: 'center', alpha: 0.9 * fade, color: st.scheme.fg });
   }
 
   /** Section mask transition, or null. Reduced motion turns a ground change into a cross-fade. */
@@ -577,25 +604,71 @@ export class ArenaRenderer {
     ctx.restore();
   }
 
-  /** Double-contrast player: readable on ink, paper and pink grounds alike. */
+  /**
+   * Player = the NULL//PULSE mark. A solid core cut by an accent "//" turned to the heading, a
+   * segmented PHASE charge ring (8 cells; closed = dash ready), a heading notch, and beat brackets
+   * that stretch along a dash, snap outward on a PERFECT or BREAK and shake when a dash is refused.
+   * Every part has a ground-coloured halo, so it reads on ink, paper and accent grounds alike.
+   */
   drawPlayer(s, t, st) {
-    const { ctx, rect } = this, p = s.player, dashing = t < p.dashUntil && t >= p.dashAt, sch = st.scheme;
-    const pulse = st.motion ? (1 - st.d.phase) ** 4 : 0;
-    const R = (dashing ? 19 : 14) + pulse * 2.5;
+    const { ctx, rect } = this, p = s.player, sch = st.scheme, accent = accentOf(s.track);
+    const dashing = t < p.dashUntil && t >= p.dashAt, motion = st.motion;
+    const pulse = motion ? (1 - st.d.phase) ** 4 : 0;
+    const charge = clamp(s.hud?.dash ?? 1, 0, 1), ready = charge >= 1;
+    let success = null;
+    for (const r of s.resolved ?? []) if (r.event.rating === 'PERFECT' || (r.n.type === 'phase' && r.event.rating !== 'MISS')) success = r;
+    const sAge = success ? t - success.t : Infinity, snap = motion && sAge >= 0 && sAge < 0.2 ? 1 - sAge / 0.2 : 0;
+    const dAge = t - (p.deniedAt ?? -Infinity), refused = dAge >= 0 && dAge < 0.25;
+    const shake = motion && refused ? Math.sin(dAge * 90) * 3 * (1 - dAge / 0.25) : 0;
+    const heading = Math.atan2(p.dy ?? -1, p.dx ?? 0);
+    const R = 17 + pulse * 2.5 + snap * 7;
+    // beat brackets
     ctx.save();
-    const rot = st.motion && t >= 0 ? (Math.floor(st.d.beatFloat) % 4) * Math.PI / 8 : 0;
-    ctx.translate(p.x, p.y); ctx.rotate(rot);
+    ctx.translate(p.x + shake, p.y);
+    if (dashing && motion) { ctx.rotate(heading); ctx.scale(1.4, 0.78); ctx.rotate(-heading); }
+    ctx.rotate(motion && t >= 0 ? (Math.floor(st.d.beatFloat) % 4) * Math.PI / 8 : 0);
     M.brackets(ctx, -R, -R, R * 2, R * 2, 6, { alpha: 0.9, color: sch.bg, width: 4 });
-    M.brackets(ctx, -R, -R, R * 2, R * 2, 6, { alpha: 1, color: sch.fg, width: 1.75 });
+    M.brackets(ctx, -R, -R, R * 2, R * 2, 6, { alpha: 1, color: snap ? accent : sch.fg, width: 1.75 });
     ctx.restore();
     ctx.save();
+    ctx.translate(p.x + shake, p.y);
     ctx.globalAlpha = t < (s.mercyUntil ?? -Infinity) ? (Math.floor(t * 20) % 2 ? 0.35 : 0.75) : 1;
-    ctx.fillStyle = sch.bg; ctx.beginPath(); ctx.arc(p.x, p.y, CORE + 5, 0, TAU); ctx.fill();
-    ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, CORE + 3, 0, TAU); ctx.stroke();
-    ctx.fillStyle = sch.fg; ctx.beginPath(); ctx.arc(p.x, p.y, CORE, 0, TAU); ctx.fill();
-    ctx.fillStyle = SIGNAL; ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+    const base = ctx.globalAlpha;
+    // halo disc
+    ctx.fillStyle = sch.bg; ctx.beginPath(); ctx.arc(0, 0, CORE + 7.5, 0, TAU); ctx.fill();
+    // PHASE charge ring: 8 cells from the top, clockwise
+    const lit = ready ? 8 : Math.floor(charge * 8);
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) {
+      const a0 = -Math.PI / 2 + i * TAU / 8 + 0.12, a1 = a0 + TAU / 8 - 0.24;
+      ctx.globalAlpha = base * (i < lit ? 1 : refused ? 0.8 : 0.28);
+      ctx.strokeStyle = !ready && refused && i >= lit ? accent : sch.fg;
+      ctx.beginPath(); ctx.arc(0, 0, CORE + 5, a0, a1); ctx.stroke();
+    }
+    ctx.globalAlpha = base;
+    // core + "//"
+    ctx.fillStyle = sch.fg; ctx.beginPath(); ctx.arc(0, 0, CORE, 0, TAU); ctx.fill();
+    // the brand cut: "//" at the logo's slant, independent of heading so the mark stays legible
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, CORE, 0, TAU); ctx.clip();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const o of [-2.6, 2.6]) { ctx.moveTo(o - 3.2, 7.5); ctx.lineTo(o + 3.2, -7.5); }
+    ctx.stroke();
     ctx.restore();
-    if (dashing) { ctx.save(); ctx.strokeStyle = SIGNAL; ctx.lineWidth = 2; dia(ctx, p.x, p.y, 12, false); ctx.restore(); }
+    // heading notch: accent when a dash is ready
+    const hx = Math.cos(heading), hy = Math.sin(heading), nx = -hy, ny = hx, r0 = CORE + 9;
+    ctx.beginPath(); ctx.moveTo(hx * (r0 + 6), hy * (r0 + 6)); ctx.lineTo(hx * r0 + nx * 4, hy * r0 + ny * 4); ctx.lineTo(hx * r0 - nx * 4, hy * r0 - ny * 4); ctx.closePath();
+    ctx.lineWidth = 3; ctx.strokeStyle = sch.bg; ctx.stroke();
+    ctx.fillStyle = ready ? accent : sch.fg; ctx.fill();
+    ctx.restore();
+    if (dashing) { // vector ahead of the dash
+      ctx.save(); ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      const hx = Math.cos(heading), hy = Math.sin(heading), nx = -hy, ny = hx;
+      ctx.beginPath();
+      for (const d of [24, 31]) { const cx = p.x + hx * d, cy = p.y + hy * d; ctx.moveTo(cx - hx * 5 + nx * 5, cy - hy * 5 + ny * 5); ctx.lineTo(cx, cy); ctx.lineTo(cx - hx * 5 - nx * 5, cy - hy * 5 - ny * 5); }
+      ctx.stroke(); ctx.restore();
+    }
     if (!st.low) {
       const nx = (p.x - rect.l) / rect.w, ny = (p.y - rect.t) / rect.h;
       M.micro(ctx, `${nx.toFixed(2)}·${ny.toFixed(2)}`, p.x + R + 4, p.y + R + 8, { size: 7, alpha: 0.6, color: sch.fg });

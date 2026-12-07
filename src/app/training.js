@@ -5,21 +5,22 @@
 // otherwise it repeats with a hint. Nothing here writes a stage record.
 import { compileChart } from '../chart/schema.js';
 import { toPx } from '../chart/geometry.js';
+import { indexChains } from '../chart/rhythm-data.js';
 
 export const AIM_TOLERANCE_DEG = 30;
 
 export const LESSONS = [
   { id: 'drag', title: '상대 좌표 드래그', help: '화면 어디서든 손가락을 끌어 코어를 표적 안으로 옮기세요.',
-    retry: '손가락을 떼지 말고 천천히 끌어 보세요.', goal: { x: .74, y: .32 }, beats: 8 },
+    retry: '손가락을 떼지 말고 천천히 끌어 보세요.', goal: { x: .74, y: .32, label: 'MOVE HERE' }, beats: 8 },
   { id: 'aim', title: '방향성 더블탭', help: '표적이 있는 쪽을 같은 자리에서 빠르게 두 번 탭하세요. 탭한 방향으로 대시합니다.',
-    retry: '코어가 아니라 표적 쪽 화면을 두 번 탭하세요.', goal: { x: .2, y: .28 }, beats: 8 },
+    retry: '코어가 아니라 표적 쪽 화면을 두 번 탭하세요.', goal: { x: .2, y: .28, label: 'DOUBLE-TAP AIM' }, beats: 8 },
   { id: 'flick', title: '플릭', help: '표적 방향으로 손가락을 빠르고 곧게 쓸어 대시하세요.',
-    retry: '짧고 빠르게, 표적 방향으로 곧게 쓸어 주세요.', goal: { x: .8, y: .74 }, beats: 8 },
-  { id: 'node', title: 'SYNC NODE', help: '바깥 고리가 원에 닿는 박자에 맞춰 원 안으로 들어가세요.',
-    retry: '미리 들어가 기다리지 말고, 고리가 닿는 순간 진입하세요.', beats: 8 },
-  { id: 'phase', title: 'PHASE BREAK', help: 'BRK 빔이 켜지는 박자에 빔 너머로 대시해 관통하세요.',
+    retry: '짧고 빠르게, 표적 방향으로 곧게 쓸어 주세요.', goal: { x: .8, y: .74, label: 'FLICK AIM' }, beats: 8 },
+  { id: 'node', title: 'SYNC NODE', help: '사각 프레임이 줄어들어 원에 닫히는 박자에 맞춰 원 안으로 들어가세요.',
+    retry: '미리 들어가 기다리지 말고, 프레임이 닫히는 순간 진입하세요.', beats: 8 },
+  { id: 'phase', title: 'PHASE BREAK', help: '점선 표시에 서서 기다렸다가, 화살표가 다 그려지는 박자에 빔 너머로 대시하세요.',
     retry: '빔 가까이에서 기다렸다가 박자에 맞춰 빔을 건너 대시하세요.', beats: 9 },
-  { id: 'chain', title: 'SIGNAL CHAIN', help: '이어진 신호를 박자마다 차례로 밟아 연결하세요.',
+  { id: 'chain', title: 'SIGNAL CHAIN', help: '자라나는 경로의 끝을 따라가며 박자마다 다음 신호를 밟으세요.',
     retry: '첫 신호부터 박자마다 한 칸씩 이동하세요.', beats: 8 },
 ];
 // Back-compat tuple view for older callers.
@@ -45,6 +46,7 @@ export function trainingChart(song, lesson) {
     links.forEach(([x, y], i) => rhythm.push(note('c' + i, 'chain', 3 + i, x, y, {
       previous: i ? 'c' + (i - 1) : undefined, next: i < links.length - 1 ? 'c' + (i + 1) : undefined })));
   }
+  indexChains(rhythm);
   return { chart, rhythm, goal: spec.goal ?? null, section: { start: 0, end: tempo.beatToSec(spec.beats) } };
 }
 

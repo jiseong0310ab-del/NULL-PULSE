@@ -109,12 +109,20 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
 }
 
 // ------------------------------------------------------------------ result poster
-/** Rank-specific final poster. o = { rank, score, title, difficulty, newBest, noHit, practice, progress } */
+/**
+ * Rank-specific final poster — a standalone 4:5 print that is also saved/shared as a PNG.
+ * o = { rank, score, title, no, difficulty, level, newBest, noHit, practice, progress, syncRate,
+ *       accuracy, counts:{PERFECT,GREAT,GOOD,MISS}, early, late, maxCombo, phaseBreaks, phases,
+ *       hits, accent, date }
+ * The judgement record is set as data graphics (Experimental Editorial): a stacked distribution
+ * bar, an EARLY/LATE balance scale and the combo / break / hit line.
+ */
 export function resultPoster(p, W, H, t = 1e9, o = {}) {
-  const rank = o.practice ? 'P' : o.rank ?? 'F';
-  const scheme = { S: [SIGNAL, INK, PAPER], A: [INK, PAPER, SIGNAL], B: [PAPER, INK, SIGNAL], C: [INK, PAPER, PAPER], F: [INK, PAPER, SIGNAL], P: [INK, PAPER, SIGNAL] }[rank] ?? [INK, PAPER, SIGNAL];
+  const rank = o.practice ? 'P' : o.rank ?? 'F', ACC = o.accent ?? SIGNAL;
+  const scheme = { S: [ACC, INK, PAPER], A: [INK, PAPER, ACC], B: [PAPER, INK, ACC], C: [INK, PAPER, PAPER], F: [INK, PAPER, ACC], P: [INK, PAPER, ACC] }[rank] ?? [INK, PAPER, ACC];
   const [bg, fg, acc] = scheme;
   const settle = t > 1e8, k = settle ? 1 : V.expoOut(clamp(t / 0.9, 0, 1));
+  const mx = W * 0.06, cw = W - mx * 2, ms = Math.max(8, H * 0.0165);  // margin, column, micro size
   p.rect(0, 0, W, H, { fill: bg });
   for (let i = 1; i < 6; i++) p.rect(W * i / 6, 0, 1, H, { fill: fg, alpha: 0.07 });
   // composition per rank
@@ -122,52 +130,97 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
     p.band(W * 0.05, H * 1.02, W * 0.82, W * 0.2 * k, -PI / 2, -PI * 0.02, { fill: PAPER });
     p.disc(W * 0.85, H * 0.2, W * 0.12, { fill: INK });
   } else if (rank === 'A') {
-    p.wedge(W, 0, W * 0.62 * k, PI / 2, PI, { fill: SIGNAL });
+    p.wedge(W, 0, W * 0.62 * k, PI / 2, PI, { fill: ACC });
     signalFigure(p, { ox: -W * 0.02, oy: H * 1.0, R: W * 0.78, wMax: W * 0.12, grow: k, seed: 7, broken: -1 });
   } else if (rank === 'B') {
-    p.disc(W * 0.74 + 10, H * 0.3 + 8, W * 0.34 * k, { fill: SIGNAL });
+    p.disc(W * 0.74 + W * 0.025, H * 0.3 + W * 0.02, W * 0.34 * k, { fill: ACC });
     p.disc(W * 0.74, H * 0.3, W * 0.34 * k, { fill: INK });
-    p.dots(0, H * 0.5, W * 0.6, H * 0.5, { cell: 8, fill: INK, from: 3, alpha: 0.5 });
+    p.dots(0, H * 0.5, W * 0.6, H * 0.5, { cell: W * 0.02, fill: INK, from: 3, alpha: 0.5 });
   } else if (rank === 'C') {
-    for (let i = 1; i <= 5; i++) p.band(W * 0.7, H * 0.36, W * 0.07 * i * k, 1.5, 0, PI * 1.6, { fill: PAPER, alpha: 0.6 });
+    for (let i = 1; i <= 5; i++) p.band(W * 0.7, H * 0.36, W * 0.07 * i * k, Math.max(1.5, W * 0.004), 0, PI * 1.6, { fill: PAPER, alpha: 0.6 });
   } else {
     for (let i = 0; i < 26; i++) { // fragments falling out of the frame
-      const x = hash(i, 1) * W, y = H * 0.2 + hash(i, 2) * H * 0.6 + (settle ? 0 : (1 - k) * -60), s = 4 + hash(i, 3) * 18;
-      p.rect(x, y, s, s, { fill: i % 4 ? fg : acc, alpha: 0.85 });
+      const x = hash(i, 1) * W, y = H * 0.2 + hash(i, 2) * H * 0.5 + (settle ? 0 : (1 - k) * -60), sz = W * (0.01 + hash(i, 3) * 0.045);
+      p.rect(x, y, sz, sz, { fill: i % 4 ? fg : acc, alpha: 0.85 });
     }
   }
   // the rank letter, assembling
-  const big = rank === 'P' ? H * 0.2 : H * 0.6, word = rank === 'P' ? 'PRACTICE' : rank;
-  const size = Math.min(big, T.fit(word, big, W * 0.9));
+  const big = rank === 'P' ? H * 0.18 : H * 0.5, word = rank === 'P' ? 'PRACTICE' : rank;
+  const size = Math.min(big, T.fit(word, big, W * 0.9)), reg = W * 0.025;
   const asm = settle ? null : (gi, pi) => {
     const q = clamp((t - hash(gi, pi, 2) * 0.35) / 0.4, 0, 1);
     if (q <= 0) return null;
     const j = 1 - V.backOut(q, 2.2);
-    return { dx: (hash(gi, pi) - 0.5) * 90 * j, dy: -(hash(pi, gi)) * 90 * j };
+    return { dx: (hash(gi, pi) - 0.5) * W * 0.25 * j, dy: -(hash(pi, gi)) * W * 0.25 * j };
   };
   const broken = rank === 'F' ? (gi, pi, part) => ({ dy: part.row * 3 + hash(gi, pi) * 10, dx: (hash(pi, gi, 5) - 0.5) * 8, r: (hash(pi, 9) - 0.5) * 0.3 }) : null;
-  if (rank === 'C') p.word(word, W * 0.06, H * 0.08, size, { fill: fg, mode: 'wire', width: 2 });
-  else p.word(word, W * 0.06, H * 0.08, size, { fill: fg, mode: rank === 'B' ? 'stencil' : 'fill', gap: 5, part: asm ?? broken });
-  if (rank !== 'P' && rank !== 'C') p.word(word, W * 0.06 + 10, H * 0.08 + 10, size, { fill: rank === 'S' ? PAPER : acc, mode: 'wire', width: 1.5, alpha: 0.9 });
+  if (rank === 'C') p.word(word, mx, H * 0.07, size, { fill: fg, mode: 'wire', width: Math.max(2, W * 0.005) });
+  else p.word(word, mx, H * 0.07, size, { fill: fg, mode: rank === 'B' ? 'stencil' : 'fill', gap: W * 0.013, part: asm ?? broken });
+  if (rank !== 'P' && rank !== 'C') p.word(word, mx + reg, H * 0.07 + reg, size, { fill: rank === 'S' ? PAPER : acc, mode: 'wire', width: Math.max(1.5, W * 0.004), alpha: 0.9 });
   // stamps
-  const stampY = H * 0.655;
+  const stampY = H * 0.54, stamp = H * 0.04;
   if (o.newBest || o.noHit) {
     const label = [o.newBest ? 'NEW BEST' : '', o.noHit ? 'NO HIT' : ''].filter(Boolean).join(' / ');
     const sk = settle ? 1 : V.backOut(clamp((t - 0.5) / 0.35, 0, 1), 2);
-    p.group({ translate: [W * 0.06 + (1 - sk) * -W, stampY], rotate: -0.05 }, q => {
-      const sw = T.measure(label, H * 0.045) + 24;
-      q.rect(0, 0, sw, H * 0.045 + 16, { fill: rank === 'S' ? INK : SIGNAL });
-      q.word(label, 12, 8, H * 0.045, { fill: rank === 'S' ? SIGNAL : INK });
+    p.group({ translate: [mx + (1 - sk) * -W, stampY], rotate: -0.05 }, q => {
+      const sw = T.measure(label, stamp) + stamp * 0.6;
+      q.rect(0, 0, sw, stamp * 1.4, { fill: rank === 'S' ? INK : ACC });
+      q.word(label, stamp * 0.3, stamp * 0.2, stamp, { fill: rank === 'S' ? ACC : INK });
     });
   }
+  // ---- data block: judgement distribution, timing balance, combo line
+  const counts = o.counts, total = counts ? counts.PERFECT + counts.GREAT + counts.GOOD + counts.MISS : 0;
+  if (counts && total) {
+    const reveal = settle ? 1 : V.expoOut(clamp((t - 0.45) / 0.6, 0, 1));
+    let y = H * 0.625;
+    // an editorial panel in the ground colour keeps the record legible over any composition
+    p.rect(mx - ms * 0.6, y - ms * 1.5, cw + ms * 1.2, ms * 10.4, { fill: bg, alpha: 0.9 });
+    p.rect(mx - ms * 0.6, y - ms * 1.5, cw + ms * 1.2, Math.max(1, W * 0.003), { fill: fg });
+    p.micro(`ACCURACY ${(100 * (o.accuracy ?? 0)).toFixed(1)}%`, mx, y, { size: ms * 1.15, fill: fg });
+    p.micro(`SYNC RATE ${(100 * (o.syncRate ?? 0)).toFixed(1)}%`, mx + cw, y, { size: ms * 1.15, fill: fg, align: 'right' });
+    y += ms * 0.7;
+    const bh = H * 0.026, grades = [['PERFECT', fg, 'solid'], ['GREAT', fg, 'stencil'], ['GOOD', fg, 'wire'], ['MISS', acc, 'solid']];
+    let x = mx;
+    for (const [name, col, style] of grades) {
+      const w = cw * counts[name] / total * reveal;
+      if (w >= 0.5) {
+        if (style === 'solid') p.rect(x, y, w, bh, { fill: col });
+        else if (style === 'stencil') { p.rect(x, y, w, bh, { fill: col, alpha: 0.55 }); }
+        else p.rect(x + 0.75, y + 0.75, Math.max(0, w - 1.5), bh - 1.5, { stroke: col, width: 1.5 });
+      }
+      x += cw * counts[name] / total * reveal;
+    }
+    p.rect(mx, y + bh + 2, cw, 1, { fill: fg, alpha: 0.4 });
+    y += bh + ms * 1.55;
+    const cols = grades.map(([name]) => `${name} ${counts[name]}`);
+    cols.forEach((label, i) => p.micro(label, mx + cw * i / 4, y, { size: ms, fill: i === 3 && counts.MISS ? acc : fg }));
+    // EARLY | LATE balance
+    y += ms * 1.4;
+    const early = o.early ?? 0, late = o.late ?? 0, timed = Math.max(1, early + late), mid = mx + cw / 2, half = cw * 0.32;
+    p.rect(mid - half, y, half * 2, 1, { fill: fg, alpha: 0.5 });
+    p.rect(mid - 0.75, y - ms * 0.45, 1.5, ms * 0.9, { fill: fg });
+    p.rect(mid - half * early / timed * reveal, y - ms * 0.25, half * early / timed * reveal, ms * 0.5, { fill: fg });
+    p.rect(mid, y - ms * 0.25, half * late / timed * reveal, ms * 0.5, { fill: acc });
+    p.micro(`EARLY ${early}`, mx, y + ms * 0.35, { size: ms, fill: fg });
+    p.micro(`LATE ${late}`, mx + cw, y + ms * 0.35, { size: ms, fill: fg, align: 'right' });
+    y += ms * 1.9;
+    const phases = o.phases ? `${o.phaseBreaks ?? 0}/${o.phases}` : String(o.phaseBreaks ?? 0);
+    p.micro(`MAX COMBO ${o.maxCombo ?? 0}`, mx, y, { size: ms, fill: fg });
+    p.micro(`PHASE BREAK ${phases}`, mx + cw / 2, y, { size: ms, fill: fg, align: 'center' });
+    p.micro(`HIT ${o.hits ?? 0}`, mx + cw, y, { size: ms, fill: o.hits ? acc : fg, align: 'right' });
+  }
   // score + meta
-  const digits = String(o.score ?? 0).padStart(6, '0'), zeros = Math.min(5, digits.match(/^0*/)[0].length), ds = H * 0.075;
-  const shown = settle ? digits : digits.slice(0, Math.max(0, Math.ceil(6 * clamp((t - 0.3) / 0.5, 0, 1))));
-  if (zeros) p.word(digits.slice(0, zeros), W * 0.06, H * 0.82, ds, { fill: fg, mode: 'wire', alpha: 0.4 });
+  const digits = String(o.score ?? 0).padStart(7, '0'), zeros = Math.min(6, digits.match(/^0*/)[0].length), ds = H * 0.075;
+  const shown = settle ? digits : digits.slice(0, Math.max(0, Math.ceil(7 * clamp((t - 0.3) / 0.5, 0, 1))));
+  const sy = H * 0.855;
+  if (zeros) p.word(digits.slice(0, zeros), mx, sy, ds, { fill: fg, mode: 'wire', alpha: 0.4 });
   const zw = zeros ? T.measure(digits.slice(0, zeros), ds) + T.cells(ds).cw * 0.55 : 0;
-  p.word(shown.slice(zeros), W * 0.06 + zw, H * 0.82, ds, { fill: fg });
-  p.micro(`${o.title ?? 'LOST SIGNAL'} / ${o.difficulty ?? 'NORMAL'} / SYNC ${Math.floor((o.progress ?? 1) * 100)}%`, W * 0.06, H * 0.8, { size: 9, fill: fg });
-  p.micro(o.practice ? 'PRACTICE RUN' : `RANK ${rank}`, W * 0.94, H * 0.8, { size: 9, fill: fg, align: 'right' });
-  cropMarks(p, 8, 8, W - 16, H - 16, 14, { fill: fg, width: 1.5 });
-  p.micro('NULL//PULSE  RESULT', W - 6, H * 0.06, { size: 7, fill: fg, rotate: PI / 2, alpha: 0.7 });
+  p.word(shown.slice(zeros), mx + zw, sy, ds, { fill: fg });
+  const tag = `${o.no ? 'TR.' + o.no + ' ' : ''}${o.title ?? 'LOST SIGNAL'} / ${o.difficulty ?? 'NORMAL'}${o.level ? ' LV' + o.level : ''}`;
+  p.micro(tag, mx, sy - ms * 0.7, { size: ms, fill: fg });
+  p.micro(o.practice ? 'PRACTICE RUN' : `RANK ${rank} / ${Math.floor((o.progress ?? 1) * 100)}%`, mx + cw, sy - ms * 0.7, { size: ms, fill: fg, align: 'right' });
+  if (o.date) p.micro(o.date, mx + cw, sy + ds + ms * 1.3, { size: ms * 0.85, fill: fg, align: 'right', alpha: 0.7 });
+  const cm = W * 0.02;
+  cropMarks(p, cm, cm, W - cm * 2, H - cm * 2, W * 0.036, { fill: fg, width: Math.max(1.5, W * 0.0035) });
+  p.micro('NULL//PULSE  RESULT', W - cm * 0.75, H * 0.06, { size: ms * 0.85, fill: fg, rotate: PI / 2, alpha: 0.7 });
 }

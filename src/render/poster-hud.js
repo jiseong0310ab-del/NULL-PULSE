@@ -75,7 +75,7 @@ export function drawHUD(r, t, s, st) {
       part: pop || broke ? (gi, pi, p) => ({ dy: pop ? (p.row < 2.5 ? -5 : 5) * pop : (hash(gi, pi) - 0.5) * 30 * cAge }) : null,
     });
     const f = hud.feedback, fAge = f ? t - f.t : Infinity;
-    if (f && fAge >= 0 && fAge < 0.5) {
+    if (f && f.kind !== 'rhythm' && fAge >= 0 && fAge < 0.5) {
       const word = f.word ?? (f.kind === 'graze' && f.dash ? 'PIERCE' : JUDGE[f.kind] ?? f.kind.toUpperCase());
       M.micro(ctx, f.detail ?? word, cx, y0 - 5, { size: 9, weight: 800, align: 'right', color: f.kind === 'just' || f.kind === 'hit' ? chainColor : tf, alpha: 1 });
     } else M.micro(ctx, hud.combo > 1 ? 'CHAIN' : 'CHAIN / -', cx, y0 - 5, { size: 7, align: 'right', alpha: 0.6, color: tf });
@@ -152,10 +152,11 @@ export function drawHUD(r, t, s, st) {
   }
 
   // ---------------------------------------------------------------- judgement tag on the player
+  // (rhythm judgements set their own kinetic type at the note — see pulse-notes.js)
   const f = hud?.feedback, p = s.player;
-  if (f && p && t - f.t >= 0 && t - f.t < 0.5) {
+  if (f && p && f.kind !== 'rhythm' && t - f.t >= 0 && t - f.t < 0.5) {
     const word = f.word ?? (f.kind === 'graze' && f.dash ? 'PIERCE' : JUDGE[f.kind] ?? f.kind.toUpperCase());
-    const hot = f.kind === 'just' || f.kind === 'hit', age = t - f.t;
+    const hot = f.kind === 'just' || f.kind === 'hit' || f.kind === 'denied', age = t - f.t;
     M.monoFont(ctx, 10, 800);
     const tw = M.measure(ctx, word) + 10, th = 15;
     const x = clamp(p.x + 20, 4, W - tw - 4), y = clamp(p.y - 34 - (motion ? age * 18 : 0), rect.t + 2, H - th - 4);

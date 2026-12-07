@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resultPoster } from '../src/render/posters.js';
+import { SvgPen } from '../src/render/pen.js';
+import { posterName } from '../src/app/share.js';
+import { indexChains } from '../src/chart/rhythm-data.js';
+import { noteName } from '../src/render/pulse-notes.js';
+
+const record = {
+  rank: 'A', score: 902150, title: 'LOST SIGNAL', no: '01', difficulty: 'HARD', level: 7, progress: 1, syncRate: 0.9021,
+  accuracy: 0.92, counts: { PERFECT: 101, GREAT: 26, GOOD: 5, MISS: 3 }, early: 40, late: 31, maxCombo: 88, phaseBreaks: 5, phases: 6, hits: 1,
+  accent: '#B6FF2E', date: '2026.12.07',
+};
+
+test('result poster sets the judgement record as data, in the track accent', () => {
+  const pen = new SvgPen();
+  resultPoster(pen, 1080, 1350, 1e9, record);
+  const svg = pen.svg(1080, 1350);
+  for (const text of ['ACCURACY 92.0%', 'SYNC RATE 90.2%', 'PERFECT 101', 'GREAT 26', 'GOOD 5', 'MISS 3', 'EARLY 40', 'LATE 31', 'MAX COMBO 88', 'PHASE BREAK 5/6', 'HIT 1', 'TR.01 LOST SIGNAL / HARD LV7'])
+    assert.ok(svg.includes(text), text);
+  assert.ok(svg.includes('#B6FF2E'), 'accent colour is used');
+});
+
+test('practice poster has no rank and an older-style record still renders', () => {
+  const pen = new SvgPen();
+  resultPoster(pen, 320, 400, 1e9, { practice: true, score: 0, title: 'LOST SIGNAL' });
+  assert.ok(pen.svg(320, 400).includes('PRACTICE RUN'));
+});
+
+test('poster file names are stable and safe', () => {
+  assert.equal(posterName(record, new Date('2026-12-07T10:00:00Z')), 'nullpulse-01-lost-signal-hard-A-20261207.png');
+  assert.equal(posterName({ ...record, practice: true }, new Date('2026-12-07T10:00:00Z')), 'nullpulse-01-lost-signal-hard-practice-20261207.png');
+});
+
+test('chain links are numbered along their path; note names follow MIDI', () => {
+  const notes = indexChains([
+    { id: 'a', type: 'chain', next: 'b' }, { id: 'b', type: 'chain', previous: 'a', next: 'c' }, { id: 'c', type: 'chain', previous: 'b' },
+    { id: 'n', type: 'node' },
+  ]);
+  assert.deepEqual(notes.map(n => [n.link, n.links]), [[1, 3], [2, 3], [3, 3], [undefined, undefined]]);
+  assert.equal(noteName(61), 'C#4');
+  assert.equal(noteName(77), 'F5');
+});
