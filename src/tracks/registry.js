@@ -15,12 +15,12 @@ export const TRACKS = [
     load: () => import('./lost-signal/track.js').then(m => m.TRACK),
   },
   {
-    id: 'synaptic-error', no: '02', title: 'SYNAPTIC ERROR', status: 'concept', theme: THEMES['synaptic-error'],
+    id: 'synaptic-error', no: '02', title: 'SYNAPTIC ERROR', status: 'playable', theme: THEMES['synaptic-error'],
     bpm: 155, lengthSec: 105.3, levels: [5, 8, 11],
     genre: 'Melodic Drum & Bass / Emotional Artcore', key: 'C# minor → D minor',
     mood: '과부하, 가속, 신경망 폭주, 그 안에서 다시 찾은 선율',
     space: 'NEURAL OVERLOAD — a neural mesh whose nodes fire on the melody and overload on the drop',
-    unlock: { after: 'lost-signal', rank: 'C' },
+    load: () => import('./synaptic-error/track.js').then(m => m.TRACK),
   },
   {
     id: 'afterlight', no: '03', title: 'AFTERLIGHT', status: 'concept', theme: THEMES.afterlight,

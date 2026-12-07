@@ -3,6 +3,7 @@
 import { INK, PAPER, SIGNAL, TAU, clamp, ease, hash, lerp } from './motifs.js';
 import * as T from './lettering.js';
 import * as V from './motion.js';
+import { THEMES } from './theme.js';
 
 const PI = Math.PI;
 
@@ -73,8 +74,52 @@ export function albumArt(p, S, t = 1e9, o = {}) {
   p.micro('EMOTIONAL ELECTRONIC / PIANO GLITCH', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7 });
 }
 
+/** Segmented heart outline (Vectorheart) as pen lines; `drawn` of `segs` segments. */
+function vectorHeart(p, cx, cy, size, { segs = 28, drawn = segs, width = 3, fill = PAPER, nodes = true, gap = 0.2, alpha = 1 } = {}) {
+  const s = size / 17, pt = u => { const a = u * TAU; return [cx + 16 * Math.sin(a) ** 3 * s, cy - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * s]; };
+  for (let i = 0; i < Math.min(segs, Math.floor(drawn)); i++) {
+    const [x0, y0] = pt((i + gap / 2) / segs), [x1, y1] = pt((i + 1 - gap / 2) / segs);
+    p.line(x0, y0, x1, y1, { stroke: fill, width, alpha });
+    if (nodes) { const [nx, ny] = pt(i / segs); p.rect(nx - width * 0.7, ny - width * 0.7, width * 1.4, width * 1.4, { fill, alpha }); }
+  }
+  return pt;
+}
+
+/** TRACK 02 — SYNAPTIC ERROR: neural mesh, an acid overload slab, the heart the melody draws. */
+export function synapticArt(p, S, t = 1e9, o = {}) {
+  const h01 = (...x) => Math.abs(hash(...x)), ACID = THEMES['synaptic-error'].accent, bass = o.bass ?? 0, k = V.expoOut(clamp(t / 1.1, 0, 1));
+  p.rect(0, 0, S, S, { fill: INK });
+  for (let i = 1; i < 12; i++) p.rect(S * i / 12, 0, 1, S, { fill: PAPER, alpha: 0.05 });
+  // overload slab: acid band across the lower third, cut by ink halftone, slides in from the left
+  const slabW = S * 1.1 * V.backOut(clamp(t / 0.7, 0, 1), 1.3), sy = S * 0.6, sh = S * 0.17 * (1 + bass * 0.08);
+  p.poly([[-S * 0.05, sy + sh * 0.25], [slabW - S * 0.05, sy], [slabW - S * 0.05, sy + sh], [-S * 0.05, sy + sh * 1.2]], { fill: ACID });
+  p.group({ clip: [0, sy - 2, S, sh * 1.3] }, q => q.dots(S * 0.45, sy - 2, S * 0.55, sh * 1.3, { cell: S * 0.018, fill: INK, from: 1, alpha: 0.5 }));
+  // neural mesh: jittered 6×6 nodes, edges to the nearest two
+  const nodes = [];
+  for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) nodes.push([S * (0.1 + 0.16 * i + (h01(i, j, 31) - 0.5) * 0.08), S * (0.12 + 0.15 * j + (h01(i, j, 32) - 0.5) * 0.08)]);
+  nodes.forEach(([x, y], n) => {
+    const near = nodes.map((b, m) => [Math.hypot(b[0] - x, b[1] - y), m]).filter(([, m]) => m !== n).sort((a, b) => a[0] - b[0]).slice(0, 2);
+    for (const [, m] of near) if (h01(n, m, 3) < k) p.line(x, y, nodes[m][0], nodes[m][1], { stroke: PAPER, width: Math.max(1, S / 700), alpha: 0.35 });
+    p.rect(x - S * 0.006, y - S * 0.006, S * 0.012, S * 0.012, { fill: PAPER, alpha: h01(n, 5) < 0.2 ? 1 : 0.7 });
+  });
+  // the Vectorheart, drawn segment by segment
+  const hx = S * 0.42, hy = S * 0.48, segs = 28, hs = S * 0.27 * (1 + bass * 0.04);
+  const pt = vectorHeart(p, hx, hy, hs, { segs, drawn: segs * k, width: Math.max(2, S * 0.012) });
+  const [dx, dy] = pt(0); // the dip of the heart: where the compressed signal enters
+  p.rect(dx - S * 0.018, dy - S * 0.018, S * 0.036, S * 0.036, { fill: ACID });
+  p.micro('C#5 E5 G#5 → C#6', dx + S * 0.03, dy + S * 0.006, { size: S * 0.017, fill: PAPER });
+  // lettering
+  const size = S * 0.13;
+  p.word('SYNAPTIC', S * 0.06, S * 0.05, size, { fill: PAPER, aspect: 0.66 });
+  p.word('ERROR', S * 0.06, S * 0.05 + size + S * 0.02, size * 0.86, { fill: PAPER, mode: 'stencil', gap: S * 0.005, aspect: 0.66 });
+  p.word('02', S * 0.95, S * 0.79, S * 0.17, { align: 'right', fill: PAPER, mode: 'wire', width: Math.max(1, S / 420) });
+  cropMarks(p, S * 0.035, S * 0.035, S * 0.93, S * 0.93, S * 0.035, { fill: PAPER, width: Math.max(1, S / 320) });
+  p.micro('NULL//PULSE  TR.02  155 BPM  C#m → Dm  01:45.3', S * 0.06, S * 0.955, { size: S * 0.018, fill: PAPER, alpha: 0.85 });
+  p.micro('MELODIC DRUM & BASS / EMOTIONAL ARTCORE', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7 });
+}
+
 /** Album art per track id (square, drawn with a pen; animated by t). */
-export const ALBUM_ART = { 'lost-signal': albumArt };
+export const ALBUM_ART = { 'lost-signal': albumArt, 'synaptic-error': synapticArt };
 
 // ------------------------------------------------------------------ title poster
 export function titlePoster(p, W, H, t = 1e9, o = {}) {

@@ -30,7 +30,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /**
  * @param {object} o
- * @param {object[]} o.notes   [{ id, type:'node'|'chain'|'phase', at, beat, warnAt, midi?, phrase?, chain?, x?, y?, angle?, attackId? }]
+ * @param {object[]} o.notes   [{ id, type:'node'|'chain'|'phase', at, beat, warnAt, midi?, pitch?, phrase?, chain?, x?, y?, angle?, attackId? }]
  * @param {object[]} o.chart   compiled chart (hazards are read, never mutated)
  * @param {object}   o.tempo   TempoMap
  * @param {number}   o.center  MIDI pitch drawn at mid height
@@ -104,7 +104,8 @@ export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, m
     }
     if (n.phrase !== lastPhrase) { if (lastPhrase != null) dir = -dir; lastPhrase = n.phrase; }
     const gapBeats = Math.max(0.25, (n.at - Math.max(free, out.at(-1)?.at ?? -Infinity)) / beatSec);
-    const c0 = n.center ?? center, yT = clamp(0.5 - ((n.midi ?? c0) - c0) * pitchScale, bounds.y[0], bounds.y[1]);
+    // `pitch` is a voicing-only height for notes without a pitch of their own (drum chains)
+    const c0 = n.center ?? center, yT = clamp(0.5 - ((n.midi ?? n.pitch ?? c0) - c0) * pitchScale, bounds.y[0], bounds.y[1]);
     let step = clamp(gapBeats * 0.1, 0.07, 0.22);
     if (cursor.x + dir * step < bounds.x[0] || cursor.x + dir * step > bounds.x[1]) dir = -dir;
     const xT = clamp(cursor.x + dir * step, bounds.x[0], bounds.x[1]);

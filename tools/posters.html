@@ -14,7 +14,7 @@
 // Visual QA for the brand posters drawn with the pen back-ends:
 //   tools/posters.html?t=0.4   (mid-animation)   default = settled frames
 import { CanvasPen } from '../src/render/pen.js';
-import { albumArt, titlePoster, resultPoster } from '../src/render/posters.js';
+import { albumArt, synapticArt, titlePoster, resultPoster } from '../src/render/posters.js';
 
 await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search), t = q.has('t') ? Number(q.get('t')) : 1e9, dpr = Number(q.get('dpr')) || 2;
@@ -25,8 +25,9 @@ function figure(label, W, H, paint) {
   const cap = document.createElement('figcaption'); cap.textContent = label;
   fig.append(c, cap); document.body.append(fig);
 }
-for (const W of [320, 390, 430]) figure(`TITLE ${W}`, W, Math.round(W * 1.72), (p, w, h) => titlePoster(p, w, h, t));
+for (const W of [320, 390, 430]) figure(`TITLE ${W}`, W, Math.round(W * 1.72), (p, w, h) => titlePoster(p, w, h, t, { playable: ['01', '02'] }));
 figure('ALBUM ART', 390, 390, (p, w) => albumArt(p, w, t));
+figure('ALBUM ART — TR.02', 390, 390, (p, w) => synapticArt(p, w, t));
 // Sample judgement records per rank (shape of ScoreKeeper.finish()).
 const rec = (P, G, g, M, extra = {}) => ({ counts: { PERFECT: P, GREAT: G, GOOD: g, MISS: M }, accuracy: (P + G * 0.8 + g * 0.5) / (P + G + g + M), ...extra });
 const base = { title: 'LOST SIGNAL', no: '01', difficulty: 'HARD', level: 7, progress: 1, phases: 6, date: '2026.12.07' };
