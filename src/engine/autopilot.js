@@ -6,7 +6,7 @@
 // preview's DEMO mode. A route it can play is a route a human *could* play; it is not proof
 // that a human will find the chart comfortable.
 import { SIM_STEP, WALK_SPEED, StageRun } from './stage.js';
-import { toPx, hazardDistance, CORE } from '../chart/geometry.js';
+import { toPx, hazardDistance, CORE, isZone, openCells } from '../chart/geometry.js';
 import { NODE_RADIUS, HOLD_RADIUS } from './pulse-sync.js';
 
 export const PHASE_STAND = 24;          // px from the beam centre line where the pilot waits
@@ -54,7 +54,12 @@ export class Autopilot {
     }
     while (this.index < this.notes.length && run.rhythm.events.has(this.notes[this.index].id)) this.index++;
     const n = this.notes[this.index];
-    if (!n || run.t < Math.max(p.dashUntil, this.holdUntil)) return;
+    if (run.t < Math.max(p.dashUntil, this.holdUntil)) return;
+    if (!n) { // no note left: still step out of a division's way
+      const refuge = this.avoid && this.zoneRefuge(p, p.x, p.y, Infinity);
+      if (refuge) this.walk(p, refuge[0] - p.x, refuge[1] - p.y);
+      return;
+    }
     const [cx, cy] = toPx(rect, n.x, n.y);
     const phase = n.type === 'phase', angle = (n.angle ?? 0) * Math.PI / 180;
     if (this.approach?.id !== n.id) {
@@ -71,8 +76,11 @@ export class Autopilot {
       return;
     }
     const offset = NODE_RADIUS + Math.max(-6, Math.min(10, time * 140));
-    const tx = phase ? cx - side * PHASE_STAND * Math.sin(angle) : cx + this.approach.ux * offset;
-    const ty = phase ? cy + side * PHASE_STAND * Math.cos(angle) : cy + this.approach.uy * offset;
+    let tx = phase ? cx - side * PHASE_STAND * Math.sin(angle) : cx + this.approach.ux * offset;
+    let ty = phase ? cy + side * PHASE_STAND * Math.cos(angle) : cy + this.approach.uy * offset;
+    // E2: a telegraphed division that will cover us (or the target) wins over the note.
+    const refuge = this.avoid && this.zoneRefuge(p, tx, ty, n.at);
+    if (refuge) [tx, ty] = refuge;
     let dx = tx - p.x, dy = ty - p.y, distance = Math.hypot(dx, dy);
     run.release();
     // Something is sweeping onto the core: step to the nearest clear spot toward the target.
@@ -86,6 +94,61 @@ export class Autopilot {
     if (this.avoid && this.blocked(p.x + ux * stride * 6, p.y + uy * stride * 6) &&
         !this.blocked(p.x, p.y)) return;
     run.drag(ux * stride / GAIN / 1.25, uy * stride / GAIN / 1.25);
+  }
+
+  walk(p, dx, dy) {
+    const distance = Math.hypot(dx, dy);
+    this.run.release();
+    if (distance < 0.5) return;
+    const stride = Math.min(distance, WALK_SPEED * SIM_STEP), ux = dx / distance, uy = dy / distance;
+    if (this.blocked(p.x + ux * stride * 6, p.y + uy * stride * 6) && !this.blocked(p.x, p.y)) return;
+    this.run.drag(ux * stride / GAIN / 1.25, uy * stride / GAIN / 1.25);
+  }
+
+  /**
+   * E2 ZONE: if a telegraphed or live zone will cover the core before it could leave, return the
+   * nearest point of an open cell (where the division leaves room); null when no zone threatens.
+   * The note is still taken first when there is time to hit it and walk out afterwards
+   * (`noteAt` = Infinity when there is no note to take).
+   */
+  zoneRefuge(p, tx, ty, noteAt) {
+    const run = this.run, t = run.t, rect = run.rect, beat = run.track.tempo.spb(0);
+    const zones = run.timeline.visible(t).filter(e => isZone(e) && t >= e.tWarn && t < e.tEnd);
+    if (!zones.length) return null;
+    const pad = CORE + 5;
+    // earliest time ≥ t at which (x, y) is inside a zone that is live then (moving zones sampled)
+    const threat = (x, y, from = t) => {
+      let at = Infinity;
+      for (const e of zones) {
+        const a = Math.max(from, e.tHit);
+        if (a >= e.tEnd || a >= at) continue;
+        const steps = e.move ? 6 : 1;
+        for (let k = 0; k < steps; k++) {
+          const s = a + (e.tEnd - a) * k / steps;
+          if (s < at && hazardDistance(e, rect, x, y, s, beat) <= pad) { at = s; break; }
+        }
+      }
+      return at;
+    };
+    const here = threat(p.x, p.y), there = threat(tx, ty);
+    if (here === Infinity && there === Infinity) return null;
+    // refuges: the open cells of the division that threatens first, entered as little as possible
+    const T = Math.min(here, there);
+    const live = zones.filter(e => e.tHit <= T + 1e-6 && e.tEnd > T);
+    let best = null;
+    for (const [x0, y0, x1, y1] of openCells(live, T, beat)) {
+      const l = rect.l + x0 * rect.w + pad, r = rect.l + x1 * rect.w - pad, tp = rect.t + y0 * rect.h + pad, b = rect.t + y1 * rect.h - pad;
+      if (l > r || tp > b) continue;
+      const x = Math.max(l, Math.min(r, tx)), y = Math.max(tp, Math.min(b, ty));
+      const after = threat(x, y, T);
+      const cost = Math.hypot(x - p.x, y - p.y) + 0.35 * Math.hypot(x - tx, y - ty) - Math.min(2, after - T) * 60;
+      if (!best || cost < best[2]) best = [x, y, cost];
+    }
+    if (!best) return null;
+    // Enough time to take the note where it is and still walk out before the division fires?
+    const out = Math.hypot(best[0] - tx, best[1] - ty) / WALK_SPEED + 0.06;
+    if (there === Infinity || noteAt + out < there) return null;
+    return [best[0], best[1]];
   }
 
   /** Find an unblocked position still inside an active HOLD NODE's sustain radius. */

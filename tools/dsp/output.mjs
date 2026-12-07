@@ -19,8 +19,10 @@ export function encodeWav(bus) { // 32-bit float stereo
 /**
  * Writes build/<id>.wav, assets/audio/<id>.mp3 and src/tracks/<id>/audio-meta.js.
  * sections: [{id,name,from,to}] (bars); secPerStep: score step length; mp3: false skips the codec.
+ * barStartSec (E1, optional): song seconds at which a 1-based bar starts — pass
+ * `bar => tempo.posToSec(bar)` for a track with time-signature changes; default is 4/4.
  */
-export function writeTrackOutputs({ root, id, music, leadIn, songSec, sections, secPerStep, renderedWith, mp3 = true, stems = null, log = console.log }) {
+export function writeTrackOutputs({ root, id, music, leadIn, songSec, sections, secPerStep, renderedWith, mp3 = true, stems = null, log = console.log, barStartSec = null }) {
   mkdirSync(join(root, 'build'), { recursive: true });
   mkdirSync(join(root, 'assets/audio'), { recursive: true });
   const wavPath = join(root, `build/${id}.wav`);
@@ -29,7 +31,8 @@ export function writeTrackOutputs({ root, id, music, leadIn, songSec, sections, 
   if (stems) for (const [k, b] of Object.entries(stems)) writeFileSync(join(root, `build/${id}-stem-${k}.wav`), encodeWav(b));
 
   const onset = detectOnset([music.L, music.R], SR);
-  const secs = sections.map(s => ({ id: s.id, name: s.name, fromBar: s.from, toBar: s.to, start: (s.from - 1) * 16 * secPerStep, end: s.to * 16 * secPerStep }));
+  const barSec = barStartSec ?? (bar => (bar - 1) * 16 * secPerStep);
+  const secs = sections.map(s => ({ id: s.id, name: s.name, fromBar: s.from, toBar: s.to, start: barSec(s.from), end: barSec(s.to + 1) }));
   const mp3Rel = `assets/audio/${id}.mp3`;
   let mp3Hash = null, mp3Bytes = 0;
   if (mp3) {

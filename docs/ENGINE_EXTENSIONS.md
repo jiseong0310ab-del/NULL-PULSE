@@ -2,7 +2,7 @@
 
 > TRACK 04–13의 신규 기믹이 필요로 하는 **공통 엔진** 변경을, 구현하기 전에 인터페이스와 변경 범위로 먼저 고정한다([PARALLEL_DEVELOPMENT](PARALLEL_DEVELOPMENT.md) §4 RFC 절차).
 > 원칙: **기존 엔진을 다시 쓰지 않는다.** 모든 확장은 (1) 옵트인 필드라서 기존 곡의 데이터·결과를 바꾸지 않고, (2) 판정 창(`WINDOWS` PERFECT 45 / GREAT 85 / GOOD 130 ms), 가중치, HOLD 보너스, 점수·랭크 공식을 바꾸지 않으며, (3) 기존 3곡의 회귀 테스트(`npm test`, `npm run validate:all`)를 통과해야 병합한다.
-> 상태: 이 문서의 모든 항목은 **명세(RFC)** 다. 아직 구현하지 않았다. 각 항목은 그것을 처음 쓰는 곡의 P1 단계에서 구현한다.
+> 상태: **E1·E2는 구현됨**(Phase VII, 엔진 브랜치 `claude/engine-e1-e2-6rrigm` — 아래 각 절의 "구현 기록"). E3–E7은 아직 **명세(RFC)** 이며, 각 항목은 그것을 처음 쓰는 곡의 P1 단계에서 구현한다.
 
 ## 0. 현재 엔진이 이미 제공하는 것 (확장 없이 쓸 수 있음)
 
@@ -22,8 +22,8 @@
 
 | ID | 이름 | 종류 | 처음 쓰는 곡 | 이후 사용 | 바뀌는 파일 (예상) | 위험도 |
 |---|---|---|---|---|---|---|
-| E1 | METER MAP — 박자표 변화 | 템포 | 04 | 12 | `tempo-map.js`, `schema.js`(echo 마디 계산), `audio.js`(메트로놈) | 중 |
-| E2 | ZONE — 직사각 구역 위험 | 위험 타입 | 04 | 12 | `schema.js`, `geometry.js`, `arena-renderer.js`, `validate.js` | 낮음 |
+| E1 | METER MAP — 박자표 변화 (**구현됨**) | 템포 | 04 | 12 | `tempo-map.js`, `schema.js`(echo 마디 계산), `validate.js`, `audio.js`(메트로놈), `poster-hud.js`, `library-model.js` | 중 |
+| E2 | ZONE — 직사각 구역 위험 (**구현됨**) | 위험 타입 | 04 | 12 | `schema.js`, `geometry.js`, `arena-renderer.js`, `validate.js`, `autopilot.js`, `validate-chart.mjs` | 낮음 |
 | E3 | CHART MACROS — 컴파일 시 변형 | 채보 도구 | 05 | 08, 10, 12, 13 | 신규 `src/chart/macros.js`(순수 함수) | 낮음 |
 | E4 | FORCE FIELD — 플레이어 표류 | 이동 | 06 | 12 | `stage.js`(step 한 줄 추가), `validate.js`, `autopilot.js` | **높음** |
 | E5 | FRAME — 아레나 경계 애니메이션 | 공간 | 07 | 11, 12 | `stage.js`(rect 갱신), `geometry.js`, `arena-renderer.js`, `validate.js` | 높음 |
@@ -55,6 +55,22 @@ tm.totalBeats(bars)    // 신규. 레지스트리 길이 검사용
 
 **검수**: 기존 3곡 compiled chart의 `beat/tHit/tWarn/tEnd` 전체가 비트 단위로 동일. `meters` 곡에서 echo 복제 위치 = `beatToPos` 왕복. 메트로놈 강박이 마디 시작에 정확히 나옴.
 
+**구현 기록 (Phase VII)** — 상태: 구현됨, `src/engine/extensions.js`에 등록.
+
+| 파일 | 변경 |
+|---|---|
+| `src/engine/tempo-map.js` | `meters` 옵션, `meterAt`, `barStartBeat`, `beatsInBar`, `stepsInBar`, `posToStep`(곡 처음부터의 절대 16분 스텝 = 악보의 `pos`), `beatToPos`, `totalBeats`, `downbeats`, `hasMeters`. `describe()`가 `beats`(그 마디의 길이)를 함께 낸다. `meters`가 없으면 모든 함수가 예전 식을 그대로 쓴다. 박자표 항목은 정수 마디·양수·스텝 단위(7/8 = 14스텝)여야 하고 중복 마디는 거부한다 |
+| `src/chart/schema.js` | `validateEvent(e, i, stepsInBar = 16)` — 스텝 범위는 `compileChart`가 마디 길이로 넘긴다. 컴파일된 이벤트에 `pos`(절대 스텝)를 붙인다. echo 복제는 `tempo.beatToPos`로 마디를 다시 계산한다 |
+| `src/chart/validate.js` | `posOf = e.pos ?? (bar−1)×16 + step` — 악보 `pos`와 같은 축. 4/4에서는 값이 같다 |
+| `src/app/audio.js` | `metronomeClicks(tempo, bars)`: 4분음표마다 한 번, 마디 시작마다 강박. 7/8 마디는 0·1·2·3박에 치고, 다음 강박은 반 박 뒤에 온다 |
+| `src/render/poster-hud.js` | 홀수 박자 마디에서 `BAR 49.2 7/8` 표기, 박 칸이 마디의 실제 길이(3.5칸·2.5칸)로 그려진다. `meterLabel` |
+| `src/app/game.js` | DOM 박 칸에서 마디 밖의 칸에 `rest` 클래스 |
+| `src/app/library-model.js` | `previewWindow`의 마디 길이 = 미리듣기 시작 지점 마디의 `beatsInBar` |
+
+**RFC와 달라진 점**: (1) 검증기의 `posOf`를 박 단위가 아니라 컴파일 때 계산한 `pos`로 바꿨다 — `checkSync`가 `impact`·`last-note`를 `===`로 비교하므로, 박을 곱해 되돌리는 계산보다 정수 덧셈이 안전하다. (2) 메트로놈은 박 단위를 유지하고 마디 시작에 강박을 둔다(8분음표 클릭으로 바꾸면 기존 곡의 메트로놈이 달라진다).
+
+**회귀 검증**: `tests/meter-map.test.mjs`가 main `b906ca6`(E1 이전)에서 뽑은 기존 3곡 × 3난이도 compiled chart(`id/at/beat/tHit/tWarn/tEnd/x/y/type/echoOriginPos`)와 리듬 노트(`at/warnAt/endAt/x/y`)의 지문을 고정하고, 기준 플레이어가 9개 채보 모두 무피격·전 PERFECT·1,000,000점인지 확인한다. 기준 플레이어 결과 전체(JSON)도 변경 전후 동일함을 수동으로 비교했다.
+
 ## E2. ZONE — 직사각 구역 위험
 
 **필요**: 04의 재귀 분할(아레나를 1/2 → 1/4 → 1/8로 나눈 칸이 위험해짐), 12의 인용.
@@ -70,7 +86,22 @@ tm.totalBeats(bars)    // 신규. 레지스트리 길이 검사용
 - 렌더: 같은 위험 패턴(핫핑크 면 + 45° 사선 + 이중 외곽선). 예고는 칸 외곽선의 점선 → 실선.
 - 검증: `checkEscape`는 이미 격자 샘플링 기반이라 거리 함수만 맞으면 그대로 동작한다.
 
-**공정성 규칙**: 한 시점에 아레나 면적의 **75% 이상**을 덮을 수 없다(검증기 신규 검사 `maxCoverage`). 분할 공격은 반드시 남는 칸 하나를 예고 시점에 함께 표시한다.
+**공정성 규칙**: 한 시점에 아레나 면적의 **75%를 넘게** 덮을 수 없다(검증기 신규 검사 `maxCoverage`). 분할 공격은 반드시 남는 칸 하나를 예고 시점에 함께 표시한다.
+
+**구현 기록 (Phase VII)** — 상태: 구현됨, `src/engine/extensions.js`에 등록.
+
+| 파일 | 변경 |
+|---|---|
+| `src/chart/schema.js` | `block`의 `w`·`h`(둘 다 있거나 둘 다 없음, 0 < 값 ≤ 1). 있으면 `size`를 쓰지 않는다 |
+| `src/chart/geometry.js` | `blockHalf`(반폭·반높이), `isZone`, `zoneRect`(이동 포함), `openCells(zones, t, beatSec)` — 모든 구역 경계로 아레나를 자르고, 어떤 구역도 덮지 않는 칸을 돌려준다. `hazardDistance`의 block 분기가 반폭·반높이를 따로 쓴다(정사각형은 예전과 같은 값) |
+| `src/chart/validate.js` | `checkCoverage`(치명 면적의 최대 비율, 75% 초과 시 오류 — 플레이어 여유 없는 순수 기하), `checkZones`(구역 공격마다 열린 칸이 있고 그 칸의 짧은 변이 `2 × (CORE + GRAZE)` = 44 px 이상), `MAX_COVERAGE` |
+| `tools/validate-chart.mjs` | 11개 아레나마다 `checkCoverage`·`checkZones`를 함께 실행하고 최대 덮임 비율과 가장 좁은 열린 칸을 출력 |
+| `src/render/arena-renderer.js` | 구역은 같은 위험 패턴(핫핑크 면 + 사선 + 이중 외곽선)의 직사각형. 예고는 점선 외곽선이 예고의 70% 지점에서 실선으로 닫히고, 카운트다운 막대가 칸 안쪽 윗변을 따라 자란다. 분할 정도 표기 `÷2/÷4/÷8`. 분할이 예고되는 동안 열린 칸에 강조색 모서리 괄호와 `OPEN` 표지(위험 패턴을 쓰지 않음) |
+| `src/engine/autopilot.js` | `zoneRefuge`: 예고·활성 구역이 기준 플레이어(또는 목표 노트)를 덮게 되면, 그 시점의 열린 칸 중 가장 적게 움직이는 점으로 간다. 노트를 치고 걸어 나올 시간이 있으면 노트를 먼저 친다 |
+
+**RFC와 달라진 점과 이유**: (1) "75% 이상 금지"를 "75% 초과 금지"로 바꿨다. 4분할에서 한 칸을 남기는 공격(NORMAL의 핵심 패턴)이 정확히 75%이고, 304×390 화면에서도 남는 칸이 140×123 px로 충분히 넓기 때문이다. (2) 검증 결과, 큰 구역은 예고가 길어야 한다: `checkEscape`(어디서든 300 px/s로 탈출)에 따르면 430×760 화면에서 4분할(한 칸 남김)은 약 2초(180 BPM에서 6–8박), 2분할은 4박의 예고가 필요하다. 곡별 명세의 "예고 최소"(0.45–0.75 s)는 일반 공격의 값이고, 구역은 이 검사로 정해지는 더 긴 예고를 쓴다.
+
+**검증**: `tests/zone.test.mjs` — 스키마, 사각 거리, 2·4·8분할의 열린 칸, 이동 구역, 덮임(한 칸 남긴 4분할 통과 / 전체 덮음 실패), 좁은 칸 거부, 2→4→8→이동 구역 시퀀스의 도달성·탈출·덮임·열린 칸(5개 화면), 기준 플레이어 무피격·전 PERFECT(3개 화면). 기존 3곡의 최대 덮임은 54%(LOST SIGNAL EXPERT, 304×390)로, 새 규칙을 모든 곡에 적용해도 통과한다.
 
 ## E3. CHART MACROS — 컴파일 시 변형
 

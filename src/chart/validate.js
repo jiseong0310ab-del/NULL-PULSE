@@ -1,8 +1,10 @@
 // Offline chart validation: music sync, telegraph time, and playability.
 // Used by tests/ (node --test) and tools/validate-chart.mjs. No DOM required.
-import { arenaRect, hazardDistance, CORE } from './geometry.js';
+import { arenaRect, hazardDistance, CORE, GRAZE, isZone, openCells } from './geometry.js';
 
-const posOf = e => (e.at[0] - 1) * 16 + e.at[1];
+// Absolute grid step of an event: compileChart stores it as `pos` (E1 — meter-aware); hand-made
+// events without it are 4/4.
+const posOf = e => e.pos ?? (e.at[0] - 1) * 16 + e.at[1];
 
 /** Every cue must coincide with the musical event it claims to follow (exact 16th/32nd grid). */
 export function checkSync(compiled, score) {
@@ -142,4 +144,63 @@ export function densityProfile(compiled, { window = 4 } = {}) {
   let peak = 0, peakAt = 0;
   for (let i = 0, j = 0; i < hits.length; i++) { while (hits[i] - hits[j] > window) j++; const d = (i - j + 1) / window; if (d > peak) { peak = d; peakAt = hits[i]; } }
   return { total: hits.length, peakPerSec: peak, peakAt, avgPerSec: hits.length / Math.max(1, hits[hits.length - 1] - hits[0]) };
+}
+
+/** E2 fairness rule: no moment may cover more than this share of the arena with lethal surface. */
+export const MAX_COVERAGE = 0.75;
+
+/**
+ * Largest share of the arena that is lethal at once (pure geometry, no player margin), sampled at
+ * the start, middle and end of every attack's active window. Errors above `max` (a 4-way division
+ * leaving one quadrant open is exactly 75% and allowed).
+ */
+export function checkCoverage(compiled, { W, H, beatSec, cell = 8, max = MAX_COVERAGE }) {
+  const rect = arenaRect(W, H), g = grid(rect, cell);
+  const hazards = compiled.filter(e => e.hazard);
+  const times = [...new Set(hazards.flatMap(e => [e.tHit + 1e-4, (e.tHit + e.tEnd) / 2, e.tEnd - 1e-4]))].sort((a, b) => a - b);
+  let peak = 0, peakAt = 0;
+  const errors = [], cover = new Uint8Array(g.n);
+  for (const t of times) {
+    const live = hazards.filter(e => t >= e.tHit && t < e.tEnd);
+    if (!live.length) continue;
+    cover.fill(0);
+    for (const e of live) for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
+      const k = j * g.nx + i;
+      if (!cover[k] && hazardDistance(e, rect, g.xs[i], g.ys[j], t, beatSec) < 0) cover[k] = 1;
+    }
+    let n = 0; for (let k = 0; k < g.n; k++) n += cover[k];
+    const frac = n / g.n;
+    if (frac > peak) { peak = frac; peakAt = t; }
+    if (frac > max + 1e-9 && errors.length < 20) errors.push(`${(frac * 100).toFixed(1)}% of the arena lethal at ${t.toFixed(2)}s (> ${max * 100}%)`);
+  }
+  return { peak, peakAt, errors };
+}
+
+/**
+ * E2 ZONE rule: whenever zones divide the arena, at least one cell stays open, and it is big
+ * enough to stand in with the graze band to spare (2 × (CORE + GRAZE) px on each side).
+ * Checked over every zone attack's active window (moving zones sampled 8 times).
+ */
+export function checkZones(compiled, { W, H, beatSec, minCell = 2 * (CORE + GRAZE) }) {
+  const rect = arenaRect(W, H), zones = compiled.filter(isZone);
+  const groups = new Map();
+  for (const e of zones) { const k = e.group ?? `#${e.id}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const errors = [];
+  let tightest = { edge: Infinity };
+  for (const [key, evs] of groups) {
+    const t0 = Math.min(...evs.map(e => e.tHit)), t1 = Math.max(...evs.map(e => e.tEnd));
+    const moving = zones.some(e => e.move && e.tHit < t1 && e.tEnd > t0);
+    const samples = moving ? Array.from({ length: 8 }, (_, i) => t0 + 1e-4 + i / 7 * (t1 - t0 - 2e-4)) : [t0 + 1e-4];
+    for (const t of samples) {
+      const live = zones.filter(e => t >= e.tHit && t < e.tEnd);
+      const cells = openCells(live, t, beatSec).map(([x0, y0, x1, y1]) => Math.min((x1 - x0) * rect.w, (y1 - y0) * rect.h));
+      const edge = cells.length ? Math.max(...cells) : 0;
+      if (edge < tightest.edge) tightest = { edge, key, at: evs[0].at, t };
+      if (edge < minCell - 1e-6) {
+        errors.push(`${key} at ${evs[0].at.join(':')}: ${cells.length ? `largest open cell ${edge.toFixed(0)}px < ${minCell}px` : 'no open cell'} (${W}×${H}, ${t.toFixed(2)}s)`);
+        break;
+      }
+    }
+  }
+  return { errors, tightest, groups: groups.size };
 }

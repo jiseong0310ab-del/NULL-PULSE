@@ -11,6 +11,9 @@ import * as M from './motifs.js';
 import * as T from './lettering.js';
 import { contrast } from './theme.js';
 
+/** '7/8' for 3.5 beats, '5/8' for 2.5, '3/4' for 3 — the HUD's time-signature label (E1). */
+export const meterLabel = beats => (Number.isInteger(beats) ? `${beats}/4` : `${Math.round(beats * 2)}/8`);
+
 const { INK, PAPER, clamp, ease, hash } = M;
 const JUDGE = { just: 'JUST', good: 'SYNC', hit: 'HIT', graze: 'GRAZE' };
 const PAUSE_ZONE = 58;
@@ -54,7 +57,8 @@ export function drawHUD(r, t, s, st) {
   // ---------------------------------------------------------------- system line
   const mode = hud?.mode === 'practice' ? `PRACTICE / ${sec?.name ?? '-'}` : hud?.difficulty ?? 'PREVIEW';
   M.micro(ctx, `NULL//PULSE  TR.${tr.no} ${tr.title}  ${mode}`, 12, 20, { size: 8, alpha: 0.75, color: tf, weight: 700 });
-  const bar = t < 0 ? 'SYNC' : `BAR ${String(d.bar).padStart(2, '0')}.${d.beat}`;
+  const odd = (d.beats ?? 4) !== 4; // E1: an odd bar shows its time signature
+  const bar = t < 0 ? 'SYNC' : `BAR ${String(d.bar).padStart(2, '0')}.${d.beat}${odd ? ` ${meterLabel(d.beats)}` : ''}`;
   M.micro(ctx, bar, W - PAUSE_ZONE, 20, { size: 8, align: 'right', alpha: 0.75, color: tf, weight: 700 });
 
   const size = clamp(top * 0.44, 18, 38), y0 = top - 12 - size;
@@ -141,13 +145,16 @@ export function drawHUD(r, t, s, st) {
   ctx.globalAlpha = 1;
   const cw = 14, gap = 4, x0 = W / 2 - (cw * 4 + gap * 3) / 2, cy = fy + 8;
   M.micro(ctx, sec ? `${sec.name}  ${String(Math.max(1, d.bar)).padStart(2, '0')}` : t < 0 ? 'COUNT' : 'END', W / 2, fy, { size: 7, align: 'center', alpha: 0.75, color: bf, weight: 700 });
+  // A 7/8 bar has three and a half cells, 5/8 two and a half: the cells are the bar's real length.
+  const span = t >= 0 ? d.beats ?? 4 : 4;
   for (let i = 0; i < 4; i++) {
-    const on = t >= 0 && i === d.beat - 1, x = x0 + i * (cw + gap);
+    const on = t >= 0 && i === d.beat - 1, x = x0 + i * (cw + gap), c = Math.round(cw * clamp(span - i, 0, 1));
+    if (c <= 0) continue;
     ctx.globalAlpha = on ? 1 : 0.45; ctx.fillStyle = on && i === 0 && !botBand ? ACC : bf; ctx.strokeStyle = bf; ctx.lineWidth = 1;
     if (on) {
-      ctx.fillRect(x, cy, cw, 7);
-      if (i === 0 && !botBand && accWeak) ctx.strokeRect(x + 0.5, cy + 0.5, cw - 1, 6);
-    } else ctx.strokeRect(x + 0.5, cy + 0.5, cw - 1, 6);
+      ctx.fillRect(x, cy, c, 7);
+      if (i === 0 && !botBand && accWeak) ctx.strokeRect(x + 0.5, cy + 0.5, c - 1, 6);
+    } else ctx.strokeRect(x + 0.5, cy + 0.5, c - 1, 6);
   }
   ctx.fillStyle = bf;
   for (let i = 0; i < 16; i++) {

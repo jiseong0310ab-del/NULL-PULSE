@@ -3,20 +3,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gateAll, gateTrack, violates } from '../tools/track-gate.mjs';
 import { MANIFESTS } from '../src/tracks/registry.js';
+import { STAGES } from '../src/tracks/manifest-schema.js';
 import { installTrackArt, loadTrackArt, artProblems, ART_SLOTS } from '../src/render/track-art.js';
 
-test('the three playable tracks pass P0–P4; the ten concept tracks stop at P0 and break no rule', async () => {
-  const reports = await gateAll();
+// Read from the manifests: playable tracks pass every gate; any other track's manifest never claims
+// a stage beyond the first gate that is still open (a concept stops at P0, with no score yet).
+test('playable tracks pass P0–P4; no other track claims a stage its gates have not reached', async () => {
+  const reports = await gateAll(), order = s => STAGES.indexOf(s);
   assert.equal(reports.length, 13);
-  for (const r of reports.slice(0, 3)) {
-    assert.equal(r.reached, 'done', `${r.id}: ${JSON.stringify(r.stages)}`);
-    assert.ok(r.ok && !violates(r));
-  }
-  for (const r of reports.slice(3)) {
-    assert.equal(r.reached, 'P0', r.id);
-    assert.ok(!r.ok && !violates(r), `${r.id} is concept, so failing its gates is expected`);
-    assert.match(r.stages.P0[0], /score\.js missing/);
-    assert.equal(r.stages.P4, null, 'later stages are not evaluated past the first open one');
+  for (const no of ['01', '02', '03']) assert.equal(reports.find(r => r.no === no).reached, 'done', `${no} stays playable`);
+  for (const r of reports) {
+    const m = MANIFESTS.find(x => x.id === r.id);
+    assert.ok(!violates(r), `${r.id}: ${JSON.stringify(r.stages)}`);
+    if (m.status === 'playable') { assert.ok(r.ok && r.reached === 'done', r.id); continue; }
+    assert.ok(!r.ok, `${r.id} is ${m.status}, so a gate is still open`);
+    assert.ok(order(r.reached) >= order(m.stage), `${r.id}: manifest says ${m.stage}, gates stop at ${r.reached}`);
+    if (r.reached !== 'P4') assert.equal(r.stages.P4, null, 'later stages are not evaluated past the first open one');
+    if (m.status === 'concept') { assert.equal(r.reached, 'P0', r.id); assert.match(r.stages.P0[0], /score\.js missing/); }
   }
 });
 

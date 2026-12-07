@@ -41,13 +41,16 @@ test('manifests are metadata only: they import nothing but the theme constants',
   }
 });
 
-test('status is honest: only playable tracks load, and today that is 01–03', () => {
-  assert.deepEqual(TRACKS.filter(t => t.status === 'playable').map(t => t.no), ['01', '02', '03']);
+// Read from the manifests, not a snapshot of "today": a track moving concept → production → playable
+// changes only its own manifest (docs/PARALLEL_DEVELOPMENT.md), never this test.
+test('status is honest: only playable tracks load; 01–03 stay playable; a concept has not started', () => {
+  const playable = TRACKS.filter(t => t.status === 'playable').map(t => t.no);
+  for (const no of ['01', '02', '03']) assert.ok(playable.includes(no), `${no} stays playable`);
   for (const t of TRACKS) {
     assert.equal(typeof t.load === 'function', t.status === 'playable', `${t.id}: only playable tracks load`);
     assert.equal(t.status, MANIFESTS.find(m => m.id === t.id).status, `${t.id} was not demoted`);
+    if (t.status === 'concept') assert.equal(t.stage, 'P0', `${t.id}: no production has started`);
   }
-  for (const t of TRACKS.slice(3)) assert.equal(t.stage, 'P0', `${t.id}: no production has started`);
 });
 
 test('a manifest that claims playable but fails its schema is demoted and cannot load', () => {
@@ -103,8 +106,8 @@ test('each track can be told apart from every other at a glance (ground, accent 
   assert.notEqual(trackById('lost-signal').theme.ground, trackById('after-the-end').theme.ground);
 });
 
-test('engine extensions: each is declared by the tracks that need it; none is claimed as implemented yet', () => {
-  assert.deepEqual(Object.keys(IMPLEMENTED_EXTENSIONS), []);
+test('engine extensions: each is declared by the tracks that need it; only E1 and E2 are implemented', () => {
+  assert.deepEqual(Object.keys(IMPLEMENTED_EXTENSIONS), ['E1', 'E2']);
   for (const t of TRACKS.slice(0, 3)) assert.deepEqual(t.engine, [], `${t.id} ships on the current engine`);
   assert.deepEqual(trackById('zero-division').engine, ['E1', 'E2']);
   assert.ok(trackById('null-pulse').engine.length >= 5, 'NULL//PULSE recombines earlier mechanics');

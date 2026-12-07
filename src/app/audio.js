@@ -92,9 +92,8 @@ export class GameAudio {
     this.scheduler?.stop();
     if (!enabled) return;
     const scheduler = this.scheduler = new AudioScheduler(this.conductor);
-    const beats = track.bars * track.tempo.beatsPerBar;
-    scheduler.setEvents(Array.from({ length: beats }, (_, beat) => ({
-      t: track.tempo.beatToSec(beat), play: when => this.tone('beat', when, beat % track.tempo.beatsPerBar === 0),
+    scheduler.setEvents(metronomeClicks(track.tempo, track.bars).map(({ beat, down }) => ({
+      t: track.tempo.beatToSec(beat), play: when => this.tone('beat', when, down),
     })));
     scheduler.start();
   }
@@ -162,4 +161,21 @@ export class GameAudio {
     this.conductor?.dispose();
     this.conductor = null;
   }
+}
+
+/**
+ * Metronome clicks for `bars` bars: one per quarter-note beat, accented on every bar start. With an
+ * E1 meter map a 7/8 bar clicks on 0, 1, 2, 3 and the next bar's downbeat lands half a beat later.
+ */
+export function metronomeClicks(tempo, bars) {
+  if (!tempo.hasMeters) {
+    const per = tempo.beatsPerBar;
+    return Array.from({ length: bars * per }, (_, beat) => ({ beat, down: beat % per === 0 }));
+  }
+  const out = [];
+  for (let bar = 1; bar <= bars; bar++) {
+    const start = tempo.barStartBeat(bar), n = Math.ceil(tempo.beatsInBar(bar) - 1e-9);
+    for (let k = 0; k < n; k++) out.push({ beat: start + k, down: k === 0 });
+  }
+  return out;
 }

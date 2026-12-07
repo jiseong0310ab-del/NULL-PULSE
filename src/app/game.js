@@ -731,7 +731,8 @@ function paintHUD(run, t, state) {
   const position = song.tempo.describe(t);
   const beat = t < 0 ? -1 : position.beat - 1;
   if (beat !== hud.beat) {
-    for (const [i, node] of beats.entries()) node.classList.toggle('on', i === beat);
+    // E1: cells past the bar's length rest (7/8 and 5/8 bars are shorter than four beats)
+    for (const [i, node] of beats.entries()) { node.classList.toggle('on', i === beat); node.classList.toggle('rest', t >= 0 && i >= Math.ceil(position.beats ?? 4)); }
     hud.beat = beat;
   }
   if (state.count !== hud.count) $('count').textContent = hud.count = state.count;
