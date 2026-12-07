@@ -10,9 +10,13 @@
 //
 // MOTIF S = D–F–A–G, divided. Its four notes live in four registers and on four beats —
 // D4 (beat 1) · F5 (beat 2.5) · A3 (beat 3.25) · G6 (beat 4) — the "split S" the glitch piano plays
-// from bar 3. Its 3+3+2 rhythm (D . . F . . A . G) becomes the main hook in DIVIDE; DIVISION cuts the
-// hook into 3+2+2 and 3+2; NULL leaves the split S alone; at the climax (bars 85–88) the notes
-// gather into ONE octave, one per bar, until S is heard whole for the first time (bar 88).
+// from bar 3 (arriving half at a time, then rotated, reversed and inverted through QUOTIENT — see
+// splitPlan). Its 3+3+2 rhythm (D . . F . . A . G) becomes the lead's main hook in DIVIDE, where S
+// is sung whole; DIVISION cuts the hook into 3+2+2 and 3+2; NULL erodes the split S to its
+// remainder, D. REASSEMBLY (climax, bars 85–88): the lead gathers S one note per bar while the
+// piano's split S closes its registers (half → near → one) and loses its bit-crush; at bar 88 the
+// piano, lead and bells play S in unison — one octave, one rhythm (REASSEMBLED_S) — the only bar
+// where the piano's S is not divided.
 //
 // HARMONY: the "division error" is the half-step i–♭II (Dm against E♭ over a D pedal).
 //   QUOTIENT  Dm | E♭/D clash, then B♭ – C       DIVIDE (drop A)  Dm – B♭ – C – Am
@@ -180,6 +184,8 @@ const CLIMAX_LEAD = [ // S gathers: one more note of S per bar, all in ONE octav
   [87, 'D5.0.3.86 F5.3.3.86 A5.6.10.88'],
   [88, 'D5.0.3.88 F5.3.3.88 A5.6.2.90 G5.8.8.92'],
 ];
+/** Bar 88: S whole — the lead's line, which the piano and the bells join in unison (reassembly). */
+export const REASSEMBLED_S = phrase(88, 'D5.0.3 F5.3.3 A5.6.2 G5.8.8');
 const RETURN_LEAD = [ // back to D minor: the hook's last word
   [89, 'Bb5.0.3 A5.3.3 F5.6.2 G5.8.6 F5.14.2'],
   [90, 'E5.0.3 G5.3.3 C6.6.2 E6.8.4 D6.12.2 C6.14.2'],
@@ -216,16 +222,62 @@ const COUNTER_LINES = [
 export const COUNTER = at(COUNTER_LINES);
 
 // ---------------------------------------------------------------------------------- PIANO (glitch piano)
+// The split S is never the same figure twice in a row: what changes bar by bar is WHICH notes
+// sound, in WHICH registers, in WHICH order, and how the harmony bends it.
+//   form     orig D–F–A–G · retro G–A–F–D · inv D–B♭–G–A (diatonic inversion) · retroInv A–G–B♭–D
+//   keep     which of the four slots sound (INIT accumulates 2 → 3 → 4; NULL erodes 4 → 1)
+//   spread   octave offsets of the four slots against S gathered in one octave (D5 F5 A5 G5):
+//            split = D4 F5 A3 G6 (the motif as written), rot = the registers rotated one slot,
+//            then ZERO narrows them (half → near) until the climax gathers S whole.
+//   ♭II      over E♭ harmony the A bends to B♭ — the division error bends the motif too.
+const S_FORMS = {
+  orig: V('D5', 'F5', 'A5', 'G5'), retro: V('G5', 'A5', 'F5', 'D5'),
+  inv: V('D5', 'Bb4', 'G5', 'A4'), retroInv: V('A4', 'G4', 'Bb5', 'D5'), // the third note an octave up keeps the piano above G3
+};
+const S_SPREAD = { split: [-12, 0, -24, 12], rot: [12, -12, 0, -12], half: [-12, 0, -12, 12], near: [-12, 0, -12, 0], one: [0, 0, -12, 0] };
+const S_STEPS = SPLIT_S.map(s => s.step);                      // 0 · 6 · 9 · 12 (3+3+2 and the 4th beat)
+/** [bar, form, spread, keep(slots), extra] for every 4/4 bar the split S plays in. */
+function splitPlan() {
+  const plan = [];
+  const add = (bars, form, spread, keep = [0, 1, 2, 3], extra = {}) => bars.forEach(bar => plan.push({ bar, form, spread, keep, ...extra }));
+  add([3, 4], 'orig', 'split', [0, 1]);                         // INIT: S arrives half at a time
+  add([5, 6], 'orig', 'split', [0, 1, 2]);
+  add([7, 8], 'orig', 'split');
+  for (const k of [0, 4]) {                                     // QUOTIENT: 4-bar phrases
+    add([9 + k, 10 + k], 'orig', k ? 'rot' : 'split');
+    add([11 + k], 'orig', 'split', undefined, { ratchet: true }); // the last slot re-struck: a remainder
+    add([12 + k], 'retro', 'split');
+  }
+  add([17, 18], 'inv', 'split'); add([19], 'inv', 'rot', undefined, { ratchet: true }); add([20], 'retroInv', 'split');
+  add([21, 22], 'orig', 'rot'); add([23], 'orig', 'split', undefined, { ratchet: true }); add([24], 'retro', 'split');
+  add([65, 66], 'orig', 'split');                               // NULL: S erodes to its remainder, D
+  add([67, 68], 'orig', 'split', [0, 1, 3]);
+  add([69, 70], 'orig', 'split', [0, 3]);
+  add([71, 72], 'orig', 'split', [0]);
+  add([73, 74, 75, 76], 'orig', 'split');                       // ZERO: drop B, still divided
+  add([77, 78], 'orig', 'rot'); add([79], 'inv', 'split'); add([80], 'orig', 'split', undefined, { ratchet: true });
+  add([81, 82, 83], 'orig', 'half'); add([84], 'retro', 'half', undefined, { ratchet: true });
+  add([85], 'orig', 'half'); add([86], 'orig', 'near'); add([87], 'orig', 'one'); // CLIMAX: the registers close in
+  return plan;
+}
+
 function pianoPart() {
   const out = [];
-  // INIT 3–8, QUOTIENT 9–24, NULL 65–72, ZERO 73–84: the split S, once per 4/4 bar.
   // crush = bits removed (0 = clean, 4 = 8→4 bit); hold = sample-hold factor (1 = none).
-  const splitBars = [...range(3, 24), ...range(65, 72), ...range(73, 84)];
-  for (const bar of splitBars) {
+  for (const { bar, form, spread, keep, ratchet } of splitPlan()) {
     const sec = sectionAtBar(bar).id;
-    const crush = sec === 'init' ? (bar < 5 ? 0 : 1) : sec === 'null' ? 2 : sec === 'zero' ? 3 : 1 + (bar % 2);
+    // the crush (the "error") clears as S reassembles: 0 from the climax on
+    const crush = sec === 'init' ? (bar < 5 ? 0 : 1) : sec === 'null' ? 2 + (bar >= 69) : sec === 'zero' ? (bar < 81 ? 3 : bar < 85 ? 2 : 0) : 1 + (bar % 2);
     const vel = sec === 'null' ? 0.62 : sec === 'init' ? 0.58 + 0.02 * (bar - 3) : 0.66;
-    for (const s of SPLIT_S) out.push({ pos: stepOf(bar, s.step), len: s.step === 12 ? 4 : 6, midi: N(s.note), vel: s.note === 'G6' ? vel * 0.82 : vel, crush, hold: crush > 1 ? 2 : 1, split: true });
+    const bend = BORROWED.has(chordAt(stepOf(bar)).name);
+    const contour = [1, 0.9, 0.84, 0.8];
+    keep.forEach(slot => {
+      let midi = S_FORMS[form][slot] + S_SPREAD[spread][slot];
+      if (bend && midi % 12 === 9) midi += 1;                    // A → B♭ under E♭
+      const step = S_STEPS[slot];
+      out.push({ pos: stepOf(bar, step), len: step === 12 ? 4 : 6, midi, vel: vel * contour[slot], crush, hold: crush > 1 ? 2 : 1, split: true, slot });
+      if (ratchet && slot === 3) out.push({ pos: stepOf(bar, 14), len: 2, midi, vel: vel * 0.55, crush: crush + 1, hold: 2, split: true, slot, ratchet: true });
+    });
   }
   // REMAINDER 25–32 and DIVIDE 33–48: chord answers on the 3+3+2 grid (beats 1, 1.75, 2.5) and beat 4
   for (const c of CHORDS) {
@@ -242,8 +294,9 @@ function pianoPart() {
     const c = chordAt(stepOf(bar)), v = CHORD_SET[c.name].stab, starts = barSteps(bar) === 14 ? [0, 6, 10] : [0, 6];
     for (const step of starts) v.slice(0, 3).forEach((m, i) => out.push({ pos: stepOf(bar, step), len: 2, midi: m + 12, vel: 0.5 - i * 0.04, crush: 3, hold: 2, chord: true }));
   }
-  // CLIMAX: the split S answers the gathering lead — the last time S is divided
-  for (const bar of [85, 86, 87]) for (const s of SPLIT_S) out.push({ pos: stepOf(bar, s.step), len: 6, midi: N(s.note), vel: 0.6, crush: 0, hold: 1, split: true });
+  // REASSEMBLY, bar 88: the piano's S leaves its four registers and four beats and plays in unison
+  // with the lead and the bells — one octave (D5–A5), one rhythm (the hook's 3+3+2).
+  for (const n of REASSEMBLED_S) out.push({ ...n, vel: 0.74, crush: 0, hold: 1, reassembled: true });
   // RETURN: wide chords on beats 1 and 3
   for (const bar of range(89, 92)) {
     const v = CHORD_SET[chordAt(stepOf(bar)).name].stab;
@@ -258,7 +311,8 @@ function bellPart() {
     { pos: 0, len: 32, midi: N('D6'), vel: 0.8, light: true },            // AFTERLIGHT's last light
     { pos: 0, len: 12, midi: N('Eb5'), vel: 0.26, ghost: true },          // its unresolved E♭5, fading
     { pos: stepOf(65), len: 48, midi: N('D6'), vel: 0.5, light: true },   // NULL: the same light, alone
-    ...[85, 86, 87, 88].map((bar, i) => ({ pos: stepOf(bar), len: 16, midi: N(['D6', 'F6', 'A6', 'G6'][i]), vel: 0.56 })),
+    ...[85, 86, 87].map((bar, i) => ({ pos: stepOf(bar), len: 16, midi: N(['D6', 'F6', 'A6'][i]), vel: 0.56 })), // S gathering
+    ...REASSEMBLED_S.map(n => ({ ...n, midi: n.midi + 12, vel: 0.6, reassembled: true })),                         // bar 88: S whole
     { pos: stepOf(93), len: 48, midi: N('D6'), vel: 0.42, light: true },  // the light that remains
   ];
 }
