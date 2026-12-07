@@ -5,6 +5,7 @@
 export const TRACKS = [
   {
     id: 'lost-signal', no: '01', title: 'LOST SIGNAL', status: 'playable',
+    art: new URL('../../assets/art/lost-signal.svg', import.meta.url).href,
     bpm: 130, lengthSec: 88.6, difficulty: { label: 'NORMAL', level: 4 },
     genre: 'Emotional Electronic / Piano Glitch', key: 'F minor',
     mood: '고독, 잃어버린 신호, 몽환적인 긴장감',

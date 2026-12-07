@@ -9,7 +9,6 @@ export const SCORING = {
   goodDash: 120,        // dash within GOOD window
   justWindow: 0.07,     // s  (±)
   goodWindow: 0.13,     // s  (±)
-  justRange: 60,        // px: hazard must be this close for a dash to count as "on the attack"
   comboCap: 10,         // combo multiplier cap (×1 … ×10)
   comboKeep: 4,         // beats without a graze before the chain breaks
   integrity: 4,         // hits allowed in stage mode before SIGNAL LOST (fail)
@@ -38,7 +37,7 @@ export class ScoreKeeper {
     this.hazardCount = hazardCount; this.beatSec = beatSec;
     this.score = 0; this.combo = 0; this.maxCombo = 0; this.hits = 0;
     this.grazed = new Set(); this.just = 0; this.good = 0; this.lastGrazeT = -1e9; this.mercyUntil = -1;
-    this.log = [];
+    this.timed = new Set(); this.dashes = 0; this.final = null;
   }
   get integrityLeft() { return Math.max(0, SCORING.integrity - this.hits); }
   get failed() { return this.hits >= SCORING.integrity; }
@@ -52,64 +51,87 @@ export class ScoreKeeper {
   step(hazardsActive, rect, px, py, t, dashing) {
     this._chainCheck(t);
     const out = [];
-    let lethal = null;
-    for (const e of hazardsActive) {
-      const d = hazardDistance(e, rect, px, py, t, this.beatSec);
-      if (d <= CORE && !dashing && t >= this.mercyUntil) { lethal = e; break; }
-      if (d <= CORE + GRAZE && !this.grazed.has(e.id)) {
-        this.grazed.add(e.id);
-        this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo); this.lastGrazeT = t;
-        const pts = (dashing ? SCORING.dashGraze : SCORING.graze) * Math.min(this.combo, SCORING.comboCap);
-        this.score += pts; out.push({ kind: 'graze', id: e.id, points: pts, dash: dashing });
+    if (this.failed || this.final) return out;
+    const vulnerable = !dashing && t >= this.mercyUntil;
+    if (vulnerable) {
+      for (const e of hazardsActive) {
+        if (t < e.tHit || t >= e.tEnd || hazardDistance(e, rect, px, py, t, this.beatSec) > CORE) continue;
+        this.hits++;
+        this.combo = 0;
+        this.mercyUntil = t + SCORING.invulnAfterHit;
+        out.push({ kind: 'hit', id: e.id });
+        return out;
       }
     }
-    if (lethal) {
-      this.hits++; this.combo = 0; this.mercyUntil = t + SCORING.invulnAfterHit;
-      out.push({ kind: 'hit', id: lethal.id });
+    for (const e of hazardsActive) {
+      if (t < e.tHit || t >= e.tEnd) continue;
+      if (!dashing && !vulnerable) continue;
+      const key = e.group ?? e.id;
+      if (this.grazed.has(key)) continue;
+      const d = hazardDistance(e, rect, px, py, t, this.beatSec);
+      if (d <= CORE + GRAZE) {
+        this.grazed.add(key);
+        this.combo++;
+        this.maxCombo = Math.max(this.maxCombo, this.combo);
+        this.lastGrazeT = t;
+        const pts = (dashing && d <= CORE ? SCORING.dashGraze : SCORING.graze) * Math.min(this.combo, SCORING.comboCap);
+        this.score += pts;
+        out.push({ kind: 'graze', id: e.id, points: pts, dash: dashing && d <= CORE });
+      }
     }
     return out;
   }
 
-  /** Dash timing judgement against hazards that hit near now and near the player. */
-  dash(hazards, rect, px, py, t) {
-    let best = Infinity;
+  /** A timing bonus requires real contact during a dash near the attack's onset. */
+  dash(hazards, rect, px, py, startedAt, t) {
+    if (this.failed || this.final) return null;
+    let best = SCORING.goodWindow, target = null;
     for (const e of hazards) {
-      const dt = Math.abs(e.tHit - t);
-      if (dt > SCORING.goodWindow) continue;
-      if (hazardDistance(e, rect, px, py, e.tHit, this.beatSec) > SCORING.justRange) continue;
-      best = Math.min(best, dt);
+      if (t < e.tHit || t >= e.tEnd || this.timed.has(e.group ?? e.id)) continue;
+      const dt = Math.abs(e.tHit - startedAt);
+      if (dt > best || hazardDistance(e, rect, px, py, t, this.beatSec) > CORE) continue;
+      best = dt;
+      target = e;
     }
-    if (best <= SCORING.justWindow) { this.just++; this.score += SCORING.justDash; return { kind: 'just', points: SCORING.justDash }; }
-    if (best <= SCORING.goodWindow) { this.good++; this.score += SCORING.goodDash; return { kind: 'good', points: SCORING.goodDash }; }
-    return null;
+    if (!target) return null;
+    this.timed.add(target.group ?? target.id);
+    const just = best <= SCORING.justWindow;
+    if (just) this.just++;
+    else this.good++;
+    const points = just ? SCORING.justDash : SCORING.goodDash;
+    this.score += points;
+    return { kind: just ? 'just' : 'good', points };
   }
 
-  /** SYNC RATE 0..1: survival 50%, graze coverage 35%, just dashes 15%. */
   syncRate() {
-    const survival = 1 - Math.min(1, this.hits / SCORING.integrity);
-    const grazeCov = Math.min(1, this.grazed.size / Math.max(1, 0.6 * this.hazardCount));
-    const justCov = Math.min(1, (this.just + 0.5 * this.good) / Math.max(1, 0.12 * this.hazardCount));
-    return 0.5 * survival + 0.35 * grazeCov + 0.15 * justCov;
+    const survival = 1 - this.hits / SCORING.integrity;
+    const graze = Math.min(1, this.grazed.size / Math.max(1, 0.35 * this.hazardCount));
+    const timing = Math.min(1, (this.just + this.good * 0.5) / Math.max(1, 0.08 * this.hazardCount));
+    return 0.72 * survival + 0.17 * graze + 0.11 * timing;
   }
 
   finish(cleared) {
+    if (this.final) return this.final;
+    cleared &&= !this.failed;
     if (cleared) { this.score += SCORING.clearBonus; if (this.hits === 0) this.score += SCORING.noHitBonus; }
     const sync = this.syncRate();
-    return { score: this.score, rank: rankFor(sync, this.hits, cleared), syncRate: sync, hits: this.hits, maxCombo: this.maxCombo, just: this.just, good: this.good, grazed: this.grazed.size, cleared };
+    return this.final = { score: this.score, rank: rankFor(sync, this.hits, cleared), syncRate: sync, hits: this.hits, maxCombo: this.maxCombo, just: this.just, good: this.good, grazed: this.grazed.size, noHit: cleared && this.hits === 0,
+      accuracy: this.dashes ? this.just / this.dashes : null, cleared };
   }
 }
 
 // Per-track best records (localStorage, namespaced so v1 'nullpulse.best' stays untouched)
 export const records = {
-  key: id => `nullpulse.v2.best.${id}`,
-  get(id) { try { return JSON.parse(localStorage.getItem(this.key(id))) || null; } catch { return null; } },
-  put(id, result) {
-    const prev = this.get(id);
+  key: (id, difficulty) => `nullpulse.stage.best.${id}.${difficulty}`,
+  get(id, difficulty) { try { return JSON.parse(localStorage.getItem(this.key(id, difficulty))) || null; } catch { return null; } },
+  put(id, difficulty, result) {
+    if (result.mode !== 'stage') return { record: this.get(id, difficulty), newBest: false };
+    const prev = this.get(id, difficulty);
     const order = ['F', 'C', 'B', 'A', 'S'];
     const better = !prev || result.score > prev.score;
     const next = { score: Math.max(result.score, prev?.score || 0), rank: !prev || order.indexOf(result.rank) > order.indexOf(prev.rank) ? result.rank : prev.rank,
       cleared: result.cleared || !!prev?.cleared, progress: Math.max(result.progress || 0, prev?.progress || 0), at: Date.now() };
-    try { localStorage.setItem(this.key(id), JSON.stringify(next)); } catch { /* private mode */ }
+    try { localStorage.setItem(this.key(id, difficulty), JSON.stringify(next)); } catch { /* private mode */ }
     return { record: next, newBest: better };
   },
 };

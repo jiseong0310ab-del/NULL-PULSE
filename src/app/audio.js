@@ -1,0 +1,122 @@
+import { Conductor, AudioScheduler } from '../engine/conductor.js';
+import { createAudioContext, loadTrackAudio } from '../engine/audio-loader.js';
+
+export class GameAudio {
+  constructor(settings) {
+    this.settings = settings;
+    this.tones = new Set();
+  }
+
+  async unlock() {
+    if (!this.ctx) {
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* optional on Safari */ }
+      this.ctx = createAudioContext();
+      this.sfx = this.ctx.createGain();
+      this.sfx.connect(this.ctx.destination);
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 256;
+      this.analyser.smoothingTimeConstant = 0.65;
+      this.bands = new Uint8Array(this.analyser.frequencyBinCount);
+      this.volume();
+    }
+    if (this.ctx.state !== 'running') await this.ctx.resume();
+  }
+
+  load(track) {
+    if (this.trackId === track.id) return this.loading;
+    this.download?.abort();
+    const download = this.download = new AbortController();
+    this.trackId = track.id;
+    this.loading = loadTrackAudio(this.ctx, track.audio.url, track.audio, { signal: download.signal }).catch(error => {
+      if (this.download === download) this.trackId = null;
+      throw error;
+    });
+    return this.loading;
+  }
+
+  attach(track, decoded, options) {
+    this.stop();
+    const { ctx } = this;
+    const c = this.conductor = new Conductor({
+      ctx, buffer: decoded.buffer, leadInSec: track.audio.leadInSec, songSec: track.endAt,
+      decoderOffsetSec: decoded.decoderOffsetSec, userOffsetSec: this.settings.offset / 1000,
+    });
+    c.out.connect(this.analyser);
+    c.oninterrupt = options.interrupt;
+    c.onended = options.end;
+    this.volume();
+    return c;
+  }
+
+  volume() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.sfx.gain.setTargetAtTime(this.settings.sfx / 100, now, 0.02);
+    this.conductor?.out.gain.setTargetAtTime(this.settings.music / 100, now, 0.02);
+  }
+
+  bass() {
+    this.analyser.getByteFrequencyData(this.bands);
+    // 0–550Hz at 44.1 or 48kHz. This band drives the backdrop only.
+    return (this.bands[0] + this.bands[1] + this.bands[2]) / 765;
+  }
+
+  metronome(track, enabled) {
+    this.scheduler?.stop();
+    if (!enabled) return;
+    const scheduler = this.scheduler = new AudioScheduler(this.conductor);
+    const beats = track.bars * track.tempo.beatsPerBar;
+    scheduler.setEvents(Array.from({ length: beats }, (_, beat) => ({
+      t: track.tempo.beatToSec(beat), play: when => this.tone('beat', when, beat % track.tempo.beatsPerBar === 0),
+    })));
+    scheduler.start();
+  }
+
+  tone(kind, when = this.ctx.currentTime, downbeat = false) {
+    if (this.settings.sfx === 0 || this.tones.size >= 14) return;
+    const [pitch, target, duration, level] = {
+      just: [735, 1190, 0.11, 0.075],
+      good: [620, 820, 0.07, 0.042],
+      graze: [1530, 1020, 0.055, 0.025],
+      dash: [430, 640, 0.07, 0.034],
+      hit: [190, 70, 0.15, 0.12],
+      beat: [downbeat ? 1200 : 840, 710, 0.04, 0.052],
+    }[kind];
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    const node = { o, g };
+    this.tones.add(node);
+    o.type = kind === 'hit' ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(pitch, when);
+    o.frequency.exponentialRampToValueAtTime(target, when + duration);
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(level, when + 0.009);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.onended = () => this.disconnectTone(node);
+    o.start(when);
+    o.stop(when + duration + 0.01);
+  }
+
+  disconnectTone(node) {
+    node.o.onended = null;
+    node.o.disconnect();
+    node.g.disconnect();
+    this.tones.delete(node);
+  }
+
+  silence() {
+    this.scheduler?.stop();
+    this.scheduler = null;
+    for (const node of this.tones) {
+      node.o.stop();
+      this.disconnectTone(node);
+    }
+  }
+
+  stop() {
+    this.silence();
+    this.conductor?.dispose();
+    this.conductor = null;
+  }
+}

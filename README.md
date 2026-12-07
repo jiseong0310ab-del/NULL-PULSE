@@ -1,37 +1,29 @@
 # NULL//PULSE
 
-음악·공간·공격 패턴이 하나의 시간축 위에서 움직이는 모바일 세로형 리듬 액션 게임. 정적 웹(빌드 없음)으로 동작한다.
+박자를 읽고 공격을 통과하는 모바일 세로형 리듬 액션 게임. 정적 웹으로 실행된다.
 
 | 페이지 | 내용 |
 |---|---|
-| `index.html` | 기존 130 BPM 무한 회피 모드 (변경 없음) |
-| `preview.html` | **TRACK 01 — LOST SIGNAL** 오디오 + 채보 프리뷰. WATCH(감상) / PRACTICE(드래그 이동, 플릭·더블 탭 대시) |
+| `/` | LOST SIGNAL의 NORMAL, HARD, EXPERT 스테이지와 섹션 연습 |
+| `/preview.html` | 감상, 파형 탐색, 채보 큐, 메트로놈, 싱크 진단이 있는 개발 프리뷰 |
+| `/preview.html?difficulty=hard` | HARD 채보 검증. `difficulty=expert`로 EXPERT 검증 |
 
-## 실행
+드래그로 이동한다. 빠른 직선 플릭 또는 짧은 두 번 탭으로 대시한다. 공격이 격발되는 순간 대시로 관통하면 저스트 대시가 된다. 곡별·난이도별 최고 점수와 랭크는 같은 브라우저에 저장한다.
 
-```bash
-python3 -m http.server 8080
-# http://localhost:8080/preview.html
-```
-
-ES 모듈을 쓰므로 `file://`로 열지 말고 정적 서버(또는 GitHub Pages)로 연다.
-
-## 개발
+## 실행 및 검증
 
 ```bash
-npm test            # 39개 테스트 (작곡 구조, 화성, 모티프, 채보 싱크·공정성, 오디오 자산, 엔진)
-npm run validate    # 채보 리포트: 싱크 / 예고 / 5개 화면 생존 경로 / 탈출 가능성 / 밀도
-npm run render      # score.js → assets/audio/lost-signal.mp3 + audio-meta.js 재생성 (ffmpeg 필요)
+npm run serve
+npm test
+npm run validate
+node tools/validate-chart.mjs expert
+node tools/render-track.mjs lost-signal --no-mp3
 ```
 
-의존성 없음(Node 22 내장 기능만 사용). `tools/analyze-audio.py`는 선택 사항(numpy/scipy/matplotlib).
+`npm run serve`는 3000번 포트에서 실행한다. 웹사이트 배포에 빌드 단계나 외부 API가 필요 없다. WAV 전용 렌더는 다이내믹스 테스트용 파일을 만들며 배포용 MP3를 보존한다.
 
 ## 문서
 
-- [`docs/TECH_SPEC.md`](docs/TECH_SPEC.md) — 시간 모델, 데이터 포맷, 판정·랭크, `index.html` 통합 단계 (후속 구현용)
-- [`docs/LOST_SIGNAL_COMPOSITION.md`](docs/LOST_SIGNAL_COMPOSITION.md) — 작곡·사운드·채보 설계 결정과 측정값
-- [`docs/TRACK_ROADMAP.md`](docs/TRACK_ROADMAP.md) — TRACK 01–04 구조와 콘셉트
-
-## 디자인 규칙
-
-배경 `#09090B`, UI·플레이어 `#FFFFFF`, 위험 `#FF1E56`. 직각 UI, 날카로운 벡터, 모노스페이스 타이포. 네온 발광·그라데이션·이모지 금지. 곡마다 색이 아니라 공간 구조·움직임·타이포그래피로 차별화한다.
+- [기술 명세](docs/TECH_SPEC.md)
+- [LOST SIGNAL 작곡 및 원본 NORMAL 채보 설계](docs/LOST_SIGNAL_COMPOSITION.md)
+- [곡 로드맵](docs/TRACK_ROADMAP.md)

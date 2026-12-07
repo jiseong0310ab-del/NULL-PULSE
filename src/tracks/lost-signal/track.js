@@ -4,8 +4,12 @@ import { compileChart } from '../../chart/schema.js';
 import { AUDIO_META } from './audio-meta.js';
 import { LOST_SIGNAL_CHART } from './chart.js';
 import { SECTIONS, BPM, BARS } from './score.js';
+import { HARD, EXPERT } from './challenges.js';
+import { presentation } from './presentation.js';
 
 export const tempo = new TempoMap({ bpm: BPM, beatsPerBar: 4 });
+
+const normal = compileChart(LOST_SIGNAL_CHART, tempo);
 
 export const TRACK = {
   id: 'lost-signal',
@@ -20,8 +24,15 @@ export const TRACK = {
   space: 'collapsing digital coordinate space',
   audio: { ...AUDIO_META, url: new URL(`../../../${AUDIO_META.file}`, import.meta.url).href },
   tempo,
+  presentation,
   sections: SECTIONS.map(s => ({ ...s, start: tempo.posToSec(s.from, 0), end: tempo.posToSec(s.to + 1, 0) })),
-  chart: compileChart(LOST_SIGNAL_CHART, tempo),
+  chart: normal,
+  difficulties: [
+    { id: 'normal', label: 'NORMAL', level: 4, minWarnSec: 0.9, chart: normal, description: '긴 예고를 따라 이동과 회피를 익히세요.' },
+    { id: 'hard', label: 'HARD', level: 7, minWarnSec: 0.9, chart: compileChart(HARD, tempo), description: '이동하는 틈을 읽고 교차하는 빔을 돌파하세요.' },
+    { id: 'expert', label: 'EXPERT', level: 10, minWarnSec: 0.8, chart: compileChart(EXPERT, tempo), description: '엇박의 궤적 사이로 파고들어 저스트 대시를 노리세요.' },
+  ],
+  sample: { at: tempo.posToSec(17), duration: 11 },
   // the clear moment: the last piano note (bar 48 downbeat)
   clearAt: tempo.posToSec(48, 0),
   endAt: tempo.posToSec(BARS + 1, 0),

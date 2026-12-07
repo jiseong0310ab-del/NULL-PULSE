@@ -119,10 +119,27 @@ test('Scoring: graze once per hazard, hits, combo, rank thresholds', () => {
 test('Scoring: just dash rewards dashing through an attack on its beat', () => {
   const tm = new TempoMap({ bpm: 130 });
   const ch = compileChart([{ type: 'laser', at: [2, 0], x: 0.5, y: 0.5, angles: [90], width: 10 }], tm);
-  const rect = arenaRect(390, 763), x = rect.l + rect.w / 2 + 20;
+  const rect = arenaRect(390, 763), x = rect.l + rect.w / 2;
   const sk = new ScoreKeeper({ hazardCount: 1, beatSec: tm.spb(0) });
-  assert.equal(sk.dash(ch, rect, x, 300, ch[0].tHit + 0.05)?.kind, 'just');
-  assert.equal(sk.dash(ch, rect, x, 300, ch[0].tHit - 0.11)?.kind, 'good');
-  assert.equal(sk.dash(ch, rect, x, 300, ch[0].tHit + 0.3), null);
-  assert.equal(sk.dash(ch, rect, x + 200, 300, ch[0].tHit), null, 'far away dashes do not count');
+  const hit = ch[0].tHit;
+  assert.equal(sk.dash(ch, rect, x + 20, 300, hit + 0.05, hit + 0.05), null, 'no reward without contact');
+  assert.equal(sk.dash(ch, rect, x, 300, hit + 0.05, hit + 0.05)?.kind, 'just');
+  assert.equal(sk.dash(ch, rect, x, 300, hit - 0.11, hit + 0.01), null, 'one timing award per attack');
+
+  const second = new ScoreKeeper({ hazardCount: 1, beatSec: tm.spb(0) });
+  assert.equal(second.dash(ch, rect, x, 300, hit - 0.11, hit + 0.01)?.kind, 'good');
+  assert.equal(second.dash(ch, rect, x, 300, hit + 0.3, hit + 0.3), null);
+});
+
+test('Conductor ignores stale or future output timestamps and uses the device latency fallback', async () => {
+  const ctx = new FakeCtx();
+  const c = new Conductor({ ctx, buffer: {}, leadInSec: 0.5, songSec: 10 });
+  await c.play();
+  ctx.currentTime += 1;
+  ctx.getOutputTimestamp = () => ({ contextTime: ctx.currentTime - 0.04, performanceTime: performance.now() + 2000 });
+  assert.ok(Math.abs(c.audibleContextTime() - (ctx.currentTime - 0.02)) < 1e-9);
+  ctx.getOutputTimestamp = () => ({ contextTime: ctx.currentTime - 0.08, performanceTime: performance.now() });
+  assert.ok(Math.abs(c.audibleContextTime() - (ctx.currentTime - 0.08)) < 0.002);
+  ctx.getOutputTimestamp = () => ({ contextTime: ctx.currentTime - 0.18, performanceTime: performance.now() - 500 });
+  assert.ok(Math.abs(c.audibleContextTime() - (ctx.currentTime - 0.02)) < 1e-9);
 });

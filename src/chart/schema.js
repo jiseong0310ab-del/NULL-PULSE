@@ -21,7 +21,7 @@
 // RUNTIME FORMAT (compileChart): every event gains
 //   id, beat, tHit, tWarn, tEnd (seconds of song time), hazard (bool)
 
-export const HAZARD_TYPES = new Set(['laser', 'block', 'ring']);
+export const HAZARD_TYPES = new Set(['laser', 'block', 'ring', 'gate', 'orb']);
 export const VISUAL_TYPES = new Set(['text', 'space', 'pulse', 'clear']);
 export const CUES = new Set(['kick', 'snare', 'arp', 'piano', 'bass', 'impact', 'tom', 'stutter', 'roll', 'last-note', 'accent', 'none']);
 
@@ -29,6 +29,8 @@ export const DEFAULTS = {
   laser: { warn: 2, dur: 0.5, width: 10, angles: [0] },
   block: { warn: 2, dur: 0.5, size: 0.2 },
   ring: { warn: 2, dur: 2, r0: 0.6, gap: 0, half: 28, width: 7 },
+  gate: { warn: 2, dur: 1, x: 0.5, y: 0.5, axis: 'x', width: 18, gap: 0.5, open: 0.35 },
+  orb: { warn: 2, dur: 2, x: 0.5, y: 0.5, radius: 9, angle: 0, turn: 90, r0: 0.44, r1: 0.13 },
   text: { dur: 2, style: 'stamp' },
   space: { dur: 0 },
   pulse: { dur: 0.25, strength: 1 },
@@ -39,13 +41,40 @@ export function validateEvent(e, i = -1) {
   const where = `event #${i} ${JSON.stringify(e.at)} ${e.type}`;
   if (!Array.isArray(e.at) || e.at.length !== 2) throw new Error(`${where}: at must be [bar, step]`);
   const [bar, step] = e.at;
-  if (!(bar >= 1) || !(step >= 0 && step < 16)) throw new Error(`${where}: bad position`);
+  if (!(Number.isInteger(bar) && bar >= 1) || !(step >= 0 && step < 16)) throw new Error(`${where}: bad position`);
   if (!HAZARD_TYPES.has(e.type) && !VISUAL_TYPES.has(e.type)) throw new Error(`${where}: unknown type`);
   if (e.cue && !CUES.has(e.cue)) throw new Error(`${where}: unknown cue ${e.cue}`);
   if (HAZARD_TYPES.has(e.type)) {
     for (const k of ['x', 'y']) if (!(e[k] >= -0.2 && e[k] <= 1.2)) throw new Error(`${where}: ${k} out of range`);
-    if (!(e.warn > 0)) throw new Error(`${where}: hazards need a positive warn`);
-    if (!(e.dur > 0)) throw new Error(`${where}: hazards need a positive dur`);
+    if (!(Number.isFinite(e.warn) && e.warn > 0)) throw new Error(`${where}: hazards need a positive warn`);
+    if (!(Number.isFinite(e.dur) && e.dur > 0)) throw new Error(`${where}: hazards need a positive dur`);
+    const positive = key => {
+      if (!(Number.isFinite(e[key]) && e[key] > 0)) throw new Error(`${where}: invalid ${key}`);
+    };
+    if (e.type === 'laser' || e.type === 'ring' || e.type === 'gate') positive('width');
+    if (e.type === 'laser' && (!e.angles?.length || !e.angles.every(Number.isFinite) ||
+        !Number.isFinite(e.sweep ?? 0))) throw new Error(`${where}: invalid laser angles`);
+    if (e.type === 'block') {
+      positive('size');
+      if (e.move && ![e.move.dx, e.move.dy].every(Number.isFinite)) throw new Error(`${where}: invalid block motion`);
+    }
+    if (e.type === 'ring') {
+      positive('r0');
+      if (!Number.isFinite(e.gap) || !(e.half > 0 && e.half < 180)) throw new Error(`${where}: invalid ring gap`);
+    }
+    if (e.type === 'gate') {
+      if (!['x', 'y'].includes(e.axis) || !(e.open > 0 && e.open < 1) ||
+          (e.depth != null && !(e.depth > 0 && e.depth < 1)) ||
+          ![e.gap, e.gapEnd ?? e.gap].every(x => x >= e.open / 2 && x <= 1 - e.open / 2)) {
+        throw new Error(`${where}: invalid gate opening`);
+      }
+    }
+    if (e.type === 'orb') {
+      positive('radius');
+      positive('r0');
+      positive('r1');
+      if (![e.angle, e.turn].every(Number.isFinite)) throw new Error(`${where}: invalid orb path`);
+    }
   }
   return true;
 }

@@ -1,254 +1,39 @@
-# NULL//PULSE v2.0 — 기술 명세서 (Codex 후속 구현용)
+# NULL//PULSE v2.0 기술 명세
 
-> 대상: 이 저장소에서 스테이지형 리듬 액션으로의 엔진 개편을 이어받을 구현자(Codex).
-> 이번 PR에서 **완성된 것**: LOST SIGNAL 음원·악보·채보, 공통 데이터 구조, 시간축 엔진 모듈, 채보 검증기, 프리뷰.
-> **남은 것**: `index.html` 게임 루프에 STAGE 모드 통합(§7). 기존 무한 모드(ENDLESS)는 그대로 둔다.
+## 실행과 콘텐츠
 
----
+`index.html`은 타이틀 → 곡 선택·난이도·미리 듣기 → 3박 카운트다운 → 플레이 → 결과를 연결한다. 섹션 연습은 그 섹션 3박 전에 재생을 시작하고 해당 섹션에서만 판정한다. `preview.html`은 같은 Conductor, StageRun, Canvas 렌더러, 터치 입력을 사용한다. 프리뷰에는 파형 탐색과 메트로놈, 타이밍 및 디코드 진단을 제공한다.
 
-## 0. 원칙
+`src/tracks/registry.js`의 `playable` 항목만 곡 선택에 노출된다. 곡을 추가하려면 앨범 아트와 배포 음원, 메타데이터, 채보를 등록하고 지연 로딩 항목을 추가한다. 트랙 번들은 `tempo`, `audio`(URL, 파일 리드인, 기준 어택), `sample`(시간, 길이), `sections`, `difficulties`(ID, 레벨, 설명, 컴파일된 채보), `clearAt`, `endAt`을 제공한다. `presentation.draw`는 곡별 공간 형상과 음악 반응을 그리는 선택 훅이다. 채보 좌표와 충돌 판정은 이 훅의 Canvas 변환과 독립적이다. LOST SIGNAL의 세 채보는 같은 악보와 음원을 공유한다.
 
-1. **시간의 원천은 하나:** `AudioContext.currentTime`. 프레임 수, `setInterval` 누적, `performance.now()` 누적으로 게임 시간을 만들지 않는다.
-2. **오디오 스케줄링과 렌더링 분리:** 소리는 룩어헤드 스케줄러가 정확한 컨텍스트 시각에 예약하고, `requestAnimationFrame`은 시계를 **읽기만** 한다.
-3. **채보는 데이터:** 곡마다 고정된 이벤트 목록. 무작위 생성 금지(같은 곡은 항상 같은 패턴).
-4. **보이는 것 = 판정하는 것:** 그리기, 충돌, 오프라인 검증이 `src/chart/geometry.js` 하나를 공유한다.
-5. **정적 호스팅:** 빌드 단계 없이 ES 모듈로 동작(GitHub Pages 등). 개발 도구만 Node/Python 사용.
+## 시간 모델
 
-## 1. 디렉터리
+`Conductor`는 Web Audio의 샘플 클록을 사용한다. 첫 어택을 배포 음원 메타데이터와 비교해 디코더 오프셋을 구한다. `getOutputTimestamp()`가 유효하면 출력 시간으로 보간하고, 지원되지 않으면 브라우저가 보고하는 출력 지연 또는 처리 지연을 사용한다. 설정에서 ±200 ms를 5 ms 단위로 조절할 수 있다. 양의 보정은 화면 판정을 앞당긴다. 실시간 주파수 데이터는 배경 드로잉에만 사용한다.
 
-```
-index.html                     기존 게임(ENDLESS). 이번 PR에서 변경 없음
-preview.html                   TRACK 01 오디오 + 채보 프리뷰 / 연습 모드
-assets/audio/lost-signal.mp3   렌더 결과(커밋됨, 2.2 MB, 192 kbps)
-src/
-  engine/
-    tempo-map.js               박 ↔ 초 변환 (템포 변경 지원)
-    conductor.js               Conductor(오디오 시계) + AudioScheduler(룩어헤드)
-    audio-loader.js            fetch/decode + 디코더 지연 측정
-    sync-onset.js              어택 검출기 (렌더러와 런타임이 공유)
-    scoring.js                 그레이즈/대시/저스트/콤보/무결성/랭크/기록
-  chart/
-    schema.js                  채보 포맷, compileChart()
-    geometry.js                arenaRect(), 해저드 거리 함수, CORE/GRAZE
-    validate.js                싱크/예고/생존 경로/탈출 가능성/밀도 검사
-  render/
-    arena-renderer.js          좌표 공간, 키네틱 타이포, 해저드, 플레이어, HUD
-  tracks/
-    registry.js                4곡 로드맵 (TRACK 01만 playable)
-    lost-signal/
-      score.js                 작곡 데이터 (원본)
-      chart.js                 채보 (원본)
-      audio-meta.js            렌더러가 생성 — 손으로 수정 금지
-      track.js                 위 셋을 묶은 TRACK 번들
-tools/
-  render-track.mjs             악보 → WAV(build/) → MP3 + audio-meta.js
-  dsp/                         합성기·이펙트 (순수 JS, 결정적)
-  validate-chart.mjs           채보 검증 리포트
-  analyze-audio.py             (선택) 음량/대역/클릭 분석, 스펙트로그램
-tests/                         node --test
-docs/                          이 문서, 작곡 기록, 로드맵
-```
+판정은 240 Hz 고정 스텝으로 진행한다. 프레임 또는 오디오 시간이 120 ms 이상 앞으로 벌어지거나 이미 진행한 게임 시간보다 오디오가 뚜렷하게 뒤로 이동하면 마지막으로 확정한 스텝에서 멈춘다. 백그라운드, 출력 경로 변경 알림, AudioContext 중단에도 같은 체크포인트에 멈춘다. 사용자 동작으로 재개하면 짧은 음악 구간을 먼저 재생한 뒤 체크포인트에 도달할 때 다시 판정한다. 화면 크기가 바뀌면 입력을 해제하고 정규화한 플레이어 위치를 유지한 상태로 멈춘다.
 
-## 2. 시간 모델
+재시작과 곡 전환에서 이전 소스와 예약된 효과음을 연결 해제한다. 오디오 컨텍스트와 분석 노드는 페이지 수명 동안 재사용하며 디코드된 버퍼는 한 곡만 캐시한다. 비동기 로드·재생은 리비전으로 취소한다. 웹에서 보고되지 않는 출력 장치 전환과 실제 Bluetooth 지연은 기기에서 확인해야 한다.
 
-### 2.1 용어
+## 채보와 공격
 
-| 이름 | 정의 |
+`compileChart`가 `at: [bar, step]`과 박 단위의 `warn`, `dur`을 초 단위의 `tWarn`, `tHit`, `tEnd`로 변환한다. `cue`는 작곡 데이터의 실제 음표나 임팩트, 필과 연결된다. `group`은 하나의 복합 공격을 구성하는 이벤트에 같은 값을 지정한다.
+
+| 유형 | 공간과 움직임 |
 |---|---|
-| song time `t` | 1마디 1박 = 0초. 채보·판정·연출의 공통 축 |
-| file time | MP3 안의 위치. `file = leadInSec + decoderOffsetSec + t` |
-| `leadInSec` | 파일 앞 무음(0.5 s). 코덱 프라이밍 흡수 + 기준 어택 위치 고정 |
-| `decoderOffsetSec` | 브라우저 디코더가 남긴 지연. 로드시 측정(§2.3) |
-| 출력 지연 | 스피커에서 실제로 들리는 시점의 지연. `getOutputTimestamp()` → 없으면 `outputLatency`/`baseLatency` |
-| `userOffsetSec` | 사용자 보정(±200 ms, `localStorage['nullpulse.v2.offsetMs']`) |
+| `laser` | CSS px 폭, 각도 목록, 선택적 `sweep` 회전량 |
+| `block` | 아레나 폭 기준 사각형, 선택적 속도 |
+| `ring` | 수축하는 원호와 탈출 틈 |
+| `gate` | 축을 가로지르는 벽, `gap`과 선택적 `gapEnd` 사이를 이동하는 틈 |
+| `orb` | 원형 탄환, 시작·종료 반지름과 회전량으로 정의한 궤적 |
 
-### 2.2 Conductor API (`src/engine/conductor.js`)
+반 초 단위로 인덱싱하여 현재 판정·예고 구간의 이벤트만 조회한다. 공격 판정과 렌더링은 동일한 위치·폭·궤적을 사용한다. 화이트 예고가 붉은 판정으로 바뀐다. 큰 빔과 복합 공격은 판정 시각에 대시로 가로지를 수 있으며, 걸어서 우회하는 경로도 유지한다.
 
-```js
-const c = new Conductor({ ctx, buffer, leadInSec, songSec, decoderOffsetSec, userOffsetSec });
-await c.play(fromSongSec)   // 음수 허용(카운트인): 소스 시작을 늦춰서 처리
-c.pause(); await c.resume(); await c.seek(sec); c.stop();
-c.songTime()                // 스케줄러 시계 = from + (ctx.currentTime − when0)
-c.audibleTime()             // 화면/판정 시계 = 실제로 들리는 위치 + userOffset (단조 증가 보정)
-c.songToContextTime(t)      // 박에 맞춰 효과음을 예약할 때
-c.onended / c.oninterrupt   // 곡 종료, iOS 인터럽트(전화 등)
-```
+## 기록
 
-- 재생: `AudioBufferSourceNode.start(when0, fileOffset)` 1회. 일시정지는 소스를 멈추고 위치를 저장, 재개는 새 소스를 같은 파일 위치에서 시작한다(소스 노드는 재사용 불가).
-- 백그라운드: `visibilitychange(hidden)`·`pagehide`에서 `pause()`. 복귀 시 자동 재개하지 않고 사용자 탭으로 `resume()`(iOS 제스처 요구 + 플레이어 준비).
-- `ctx.state`가 `running`이 아니게 되면(iOS `interrupted`) `oninterrupt` 호출 후 일시정지 상태로 전환.
+체력은 4개다. 마지막 체력이 사라진 스텝에서 실패와 진행률을 확정한다. 클리어 시 5,000점, 노히트 클리어 시 추가 10,000점을 얻는다. 그레이즈는 공격당 1회, 저스트 대시는 공격 및 대시당 1회로 제한한다. 대시 시작이 ±70 ms 안에 있고 실제 공격과 접촉하면 저스트, ±130 ms 안이면 일반 타이밍 보너스를 얻는다. 결과의 대시 타이밍은 전체 대시 중 저스트 비율이다.
 
-### 2.3 디코더 지연 보정
+랭크는 생존 72%, 그레이즈 17%, 대시 타이밍 11%를 반영한다. S는 95% 이상 및 노히트, A는 85% 이상, B는 70% 이상, C는 나머지 클리어, F는 실패다. 정식 기록 키는 `nullpulse.stage.best.<trackId>.<difficultyId>`다. 프리뷰의 이전 기록은 새 기록의 기준에서 제외한다.
 
-1. 렌더러가 WAV에서 `detectOnset()`으로 1마디 첫 피아노 어택 위치를 찾아 `audio-meta.js`의 `syncOnsetSec`(0.501451)로 저장.
-2. 런타임이 디코드된 `AudioBuffer`에 **같은 함수**를 실행 → `decoderOffsetSec = measured − syncOnsetSec`.
-3. |offset| > 150 ms이거나 검출 실패면 0으로 두고 `suspicious=true`(UI에 UNVERIFIED 표시).
+## 검증
 
-검출기: 바닥값(2e−4) 위 첫 샘플 → 이후 300 ms 창의 최대값 × 30%에 처음 도달하는 샘플. MP3 프리에코는 이 문턱보다 훨씬 작다.
-
-### 2.4 프레임 루프 규칙
-
-```js
-function frame() {
-  const t = conductor.audibleTime();
-  simulate(t);        // 고정 1/240 s 서브스텝으로 simT → t 따라잡기 (터널링 방지)
-  renderer.draw(t, state);
-  requestAnimationFrame(frame);
-}
-```
-
-- `t − simT > 0.2 s`(긴 정지)면 시뮬레이션을 건너뛰고 `simT = t`. 멈춘 프레임 때문에 피격되는 일이 없게 한다(기존 `index.html`의 원칙 유지).
-- 해저드 활성 여부는 항상 `t`와 `tWarn / tHit / tEnd` 비교로 결정한다. "생성 시점"이라는 상태를 두지 않는다 → 시킹·재개가 자유롭다.
-
-### 2.5 iOS Safari 체크리스트
-
-- `AudioContext` 생성 후 **제스처 핸들러 안에서 동기적으로** `ctx.resume()` 호출.
-- `navigator.audioSession.type = 'playback'`(지원 시) — 무음 스위치에 음악이 묻히지 않게.
-- `decodeAudioData`는 콜백형 폴백 포함(`audio-loader.js`).
-- 디코드 결과는 Float32 × 2ch × 컨텍스트 샘플레이트: 93 s @48 kHz ≈ 36 MB. 곡 전환 시 이전 버퍼 참조를 끊는다.
-- `webkitAudioContext` 폴백 포함.
-
-## 3. 데이터 포맷
-
-### 3.1 score.js (작곡 원본)
-
-단위는 **16분음표 스텝**(마디당 16). `pos`는 곡 시작부터의 스텝, `len`은 길이. 멜로디는 `"F5.0.3.84"`(음.스텝.길이.벨로시티%) 토큰으로 마디별 기록. `buildScore()`가 파트별 이벤트 배열을 반환한다:
-`melody, piano, lead, pad, bass, arp, drums{kick,snare,clap,hat,open,crash,tom,rim,click}, fx{risers,reverse,impacts,stutters,dropouts,beeps,blips,glitchHits,static}, automation, sidechain, chords, sections`.
-
-### 3.2 audio-meta.js (생성물)
-
-```js
-{ id, file:'assets/audio/lost-signal.mp3', sampleRate:44100, leadInSec:0.5, songSec:88.615385,
-  fileSec, syncOnsetSec, pcmSha256_16, mp3Sha256_16, mp3Bytes, sections:[{id,name,fromBar,toBar,start,end}] }
-```
-`tests/audio.test.mjs`가 MP3와 메타의 크기·해시 일치를 검사한다. MP3만 바꾸고 메타를 안 바꾸면 테스트가 실패한다.
-
-### 3.3 채보 이벤트 (작성 포맷)
-
-| 필드 | 형식 | 설명 |
-|---|---|---|
-| `at` | `[bar, step]` | 박자(마디) + 세부 박자(16분, 소수 허용: 12.5 = 32분) |
-| `type` | `laser`·`block`·`ring` (해저드) / `text`·`space`·`pulse`·`clear` (연출) | 공격 종류 |
-| `cue` | `kick`·`snare`·`roll`·`tom`·`arp`·`piano`·`bass`·`impact`·`stutter`·`last-note`·`accent`·`none` | 따라가는 음악 요소. 검증 대상 |
-| `warn` | 박 | 예고 시간 (해저드 필수) |
-| `dur` | 박 | 지속(판정 활성) 시간 |
-| `x, y` | 0..1 | 위치(아레나 정규화 좌표) |
-| `angles` | 도 배열 | 레이저 각도(0 수평, 90 수직, 45 ↘) |
-| `width` | px | 레이저 두께 |
-| `size` | 0..1 | 블록 한 변 / 아레나 너비 |
-| `move` | `{dx, dy}` | 블록 이동 속도(아레나 단위/박), 예고 시작부터 이동 |
-| `r0, gap, half` | | 링 시작 반지름(대각선 비율), 틈 방향/반각(도) |
-| `group` | 문자열 | 복합 공격 묶음 (탈출 검사 단위) |
-| `text, style, mode, strength` | | 연출 파라미터 |
-
-`compileChart(events, tempo)`가 기본값을 채우고 `id, beat, tHit, tWarn, tEnd, hazard`를 붙여 시간순으로 정렬한다. 잘못된 위치·타입·cue는 예외.
-
-### 3.4 TRACK 번들 (`tracks/<id>/track.js`)
-
-```js
-TRACK = { id, no, title, bpm, bars, key, genre, mood, space,
-  difficulty:{ label, level, minWarnBeats, minWarnSec },
-  audio:{ ...AUDIO_META, url }, tempo:TempoMap, sections:[{..., start, end}],
-  chart:[compiled events], clearAt, endAt }
-```
-
-`registry.js`의 각 항목은 곡 선택 화면에 필요한 메타와 `load()`(동적 import)를 가진다. `status: 'concept'`인 곡은 잠금 카드로만 표시한다.
-
-## 4. 해저드 판정
-
-- 아레나: `arenaRect(W,H)` = 기존 `index.html`의 `bounds()`와 동일(좌우 12 px, 위 min(78, H·0.25), 아래 65 px). 정규화 좌표는 이 사각형 기준.
-- 플레이어: 코어 반경 `CORE = 7`, 그레이즈 띠 `GRAZE = 15` (기존 값 유지).
-- `hazardDistance(e, rect, x, y, t, beatSec)` ≤ `CORE` → 피격, ≤ `CORE + GRAZE` → 그레이즈.
-- 레이저는 아레나 전체를 가로지르는 무한 직선, 블록은 정사각형(그림은 체커, 판정은 사각형 전체), 링은 기존 수축 링(틈 포함).
-- 예고 연출: 점선 → 마지막 1박에 실선 + 실제 두께 가이드. 블록은 점선 외곽 + 카운트다운 바. 활성 = #FF1E56 채움.
-
-## 5. 게임 시스템 명세
-
-### 5.1 흐름
-
-```
-TITLE ─▶ SONG SELECT ─▶ LOAD(decode) ─▶ READY(탭) ─▶ COUNT-IN(1마디) ─▶ PLAY
-                                                         │ 백그라운드/일시정지 ─▶ PAUSED ─▶ 탭 재개
-PLAY ─▶ (무결성 0) SIGNAL LOST(실패) ─▶ RESULT ─▶ RETRY / SELECT
-PLAY ─▶ (clearAt 도달) STAGE CLEAR 연출 ─▶ RESULT(랭크, 최고 기록) ─▶ RETRY / NEXT TRACK / SELECT
-```
-
-- 기존 ENDLESS 모드는 타이틀에서 별도 항목으로 유지(기존 `nullpulse.best` 키 그대로).
-- 곡 선택 카드: 번호, 제목, BPM, 길이, 난이도, 최고 점수/랭크, 진행률(최대 도달 비율), 잠금 조건.
-
-### 5.2 점수·판정 (`src/engine/scoring.js`, 테스트 있음)
-
-| 요소 | 규칙 |
-|---|---|
-| 무결성 | 4칸. 피격 시 1칸 감소 + 1.0 s 무적(깜빡임). 0이면 실패 |
-| 그레이즈 | 해저드당 1회, 90 × min(콤보, 10) |
-| 대시 그레이즈 | 대시(무적 0.16 s) 중 그레이즈: 180 × min(콤보, 10) |
-| 저스트 대시 | 플레이어 60 px 이내 해저드의 `tHit` ±70 ms에 대시 시작: +300 (±130 ms: +120) — 공격이 터지는 박에 맞춰 뚫고 지나가는 보상 |
-| 콤보 | 4박 동안 그레이즈 없으면 끊김. 피격 시 0 |
-| 클리어 보너스 | +5,000, 노히트 +10,000 |
-| SYNC RATE | 생존 50% + 그레이즈 커버리지 35%(해저드의 60%를 그레이즈하면 만점) + 저스트 15%(해저드 수의 12%) |
-| 랭크 | S ≥ 95% & 노히트, A ≥ 85%, B ≥ 70%, C = 클리어, F = 실패 |
-| 기록 | `localStorage['nullpulse.v2.best.<trackId>'] = {score, rank, cleared, progress, at}` |
-
-### 5.3 접근성 / 점멸
-
-- FLASH OFF(기존 키 `nullpulse.flash` 공유, `prefers-reduced-motion`이면 기본 OFF): 화면 반전·흔들림·격자 반전 미표시.
-- FLASH ON이어도 전체 반전은 0.08 s, **0.35 s 내 재발생 금지**(기존 규칙 유지). 연속 반전 패턴을 채보에 넣지 않는다.
-
-## 6. 채보 검증 (`src/chart/validate.js`)
-
-| 함수 | 내용 |
-|---|---|
-| `checkSync` | 모든 cue가 악보의 같은 위치에 실제 음이 있는지 |
-| `checkTelegraphs` | 예고 ≥ 난이도 최소값 |
-| `simulateReachability` | 6 px 격자, 1/60 s, 360 px/s로 "살아서 있을 수 있는 위치 집합"을 전개. 비면 회피 불가 |
-| `checkEscape` | 공격마다: 예고가 뜬 순간 어느 위치에서든 `300 px/s × (warn − 0.3 s)` 안에 안전 칸이 있는지 |
-| `densityProfile` | 4초 창 최대/평균 밀도 |
-
-5개 화면 크기(320×568, 375×667, 390×763, 430×839, 480×700)에서 모두 통과해야 머지한다. HARD 이상에서 대시가 필수인 패턴을 넣으려면 `simulateReachability`에 대시 이동(무적 구간 통과)을 추가하는 확장이 필요하다(§9).
-
-## 7. index.html 통합 작업 (Codex 단계별)
-
-각 단계는 독립 PR로 가능하며 기존 ENDLESS 동작을 깨지 않아야 한다.
-
-1. **모듈 전환:** 인라인 스크립트를 `<script type="module">`로 바꾸고 기존 [A]–[I] 블록을 `src/legacy/endless.js`로 이동. 동작 동일성 확인(스크린샷, 수동 플레이).
-2. **타이틀 메뉴:** `[ STAGE ]` / `[ ENDLESS ]` 선택. 디자인 규칙: 직각 패널, 모노스페이스, 이모지·그라데이션·발광 금지.
-3. **곡 선택:** `registry.js` 카드 렌더링, `records.get()`으로 최고 기록/진행률 표시, 잠금 곡은 회색 테두리 + 조건 표기.
-4. **스테이지 루프:** `preview.html`의 PRACTICE 경로를 이식 — `Conductor` + `ArenaRenderer` + `ScoreKeeper`. 입력 처리(상대 드래그, 플릭/더블탭 대시)는 기존 코드 그대로 재사용.
-5. **카운트인:** `conductor.play(-tempo.spb() * 4)` (1마디). HUD에 4·3·2·1.
-6. **결과 화면:** RANK, SYNC RATE, SCORE, MAX CHAIN, JUST, HITS, NEW BEST 표시. `RETRY`/`NEXT`/`SELECT`.
-7. **효과음(선택):** 그레이즈/저스트 확인음은 `AudioScheduler`나 `conductor.songToContextTime()`으로 다음 16분에 양자화해 예약(음악과 박이 맞게). 음악 버스보다 −12 dB 이하.
-8. **수용 기준:** 60 fps 목표(iPhone 12 기준 프레임 예산 16 ms 중 렌더 < 6 ms), 일시정지/복귀 후 판정 오차 < 5 ms(`audibleTime` 기준), 곡 끝에서 `clear` 이벤트와 동시에 모든 해저드 소멸.
-
-## 8. 새 곡 추가 절차
-
-1. `src/tracks/<id>/score.js` 작성(같은 단위/구조). 섹션·마디 수·BPM 확정.
-2. `tools/render-track.mjs`의 트랙 분기와 믹스 레시피를 곡에 맞게 추가 → `npm run render`.
-   렌더러는 `audio-meta.js`를 생성하므로 MP3와 메타가 항상 같이 커밋된다.
-3. `chart.js` 작성 → `npm run validate`로 싱크/예고/생존/탈출 확인.
-4. `track.js` 작성, `registry.js`의 `status`를 `'playable'`로.
-5. `tests/`에 곡별 테스트(형식·모티프·밀도 곡선) 추가.
-
-## 9. 테스트
-
-```bash
-npm test                 # node --test tests/*.test.mjs  (39 checks)
-npm run validate         # 채보 리포트
-npm run render           # 음원 재생성 (≈12 s, ffmpeg 필요)
-python3 tools/analyze-audio.py build/lost-signal.wav --png build/spectrogram.png
-python3 -m http.server 8080   # → http://localhost:8080/preview.html
-```
-
-`tests/audio.test.mjs`의 ffmpeg/WAV 관련 항목은 도구가 없으면 skip된다.
-
-## 10. 확인된 것 / 확인하지 못한 것
-
-| 확인함 (이 PR 작업 환경) | 확인하지 못함 |
-|---|---|
-| Node 22에서 39개 테스트 통과 | 실제 iPhone Safari에서의 재생·디코더 지연·출력 지연 |
-| headless Chrome 158에서 프리뷰 로드·디코드·재생, 3초 동안 오디오 시계와 벽시계 차이 약 2 ms, 연습 모드 입력, 콘솔 오류 없음(favicon 404 제외 후 0건) | 실기기 터치 입력감, 60 fps 유지 |
-| Chrome·ffmpeg 디코드의 디코더 지연 0.0 ms 측정 | Safari의 MP3 지연 트리밍 여부(보정 코드는 있음) |
-| 렌더 결정성(동일 PCM 해시 2회) | 사람의 청취 평가(음색·믹스 밸런스) |
-| 기존 `index.html` 무변경, headless Chrome에서 시작·피격 동작 | 저사양 Android 성능 |
-
-향후 확장 후보: 대시 경로를 포함한 도달 가능성 검사(HARD+), 링/이동 블록 중심 패턴의 탈출 검사 정밀화, 곡 선택 화면의 30초 오디오 미리듣기(파일 오프셋 재생), 오디오 스트리밍(곡이 길어질 때 `MediaElementAudioSourceNode` + 시계 보정).
+`npm test`로 음원 해시와 디코딩, 작곡 구조, 채보 큐, 고정 스텝 판정과 체크포인트 복구, 기록 분리, 재시작을 검사한다. `npm run validate`는 세 채보의 큐와 예고 시간, 7개 크기 및 2개 이동 속도에서 무대시 생존 경로를 근사하고 복합 공격의 위치별 탈출 예산을 확인한다. 그리드 탐색은 이동 경로의 근사 검사다. iPhone 실기기의 입력 감각, 잠금 복귀, Bluetooth 지연, 장시간 프레임은 별도로 측정한다.

@@ -1,10 +1,12 @@
 // Canvas renderer for chart playback: coordinate space, kinetic typography, hazards, player, HUD.
 // Pure function of (song time, state) — it never advances time itself, so it can be driven by
 // Conductor.audibleTime() in the game, in the preview, or by a fixed clock in screenshot tests.
-import { arenaRect, laserLines, blockCentre, ringRadius, toPx, CORE } from '../chart/geometry.js';
+import { arenaRect, laserLines, blockCentre, ringRadius, toPx, gateGap, gateWidth, orbCenter, CORE } from '../chart/geometry.js';
+
+import { chartTimeline } from '../chart/timeline.js';
 
 export const PALETTE = { bg: '#09090B', fg: '#FFFFFF', acc: '#FF1E56' };
-const FONT = '"Courier New", Courier, monospace';
+const FONT = 'system-ui, sans-serif';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = u => 1 - (1 - clamp(u, 0, 1)) ** 3;
@@ -14,6 +16,8 @@ const hn = (a, b = 0) => { let h = Math.imul((a * 73856093) ^ (b * 19349663), 26
 export class ArenaRenderer {
   constructor(canvas) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false });
+    this.particles = Array.from({ length: 64 }, () => ({ until: -Infinity }));
+    this.particleCursor = 0;
     this.W = 390; this.H = 600; this.dpr = 1; this.rect = arenaRect(390, 600);
   }
   resize(W, H, dpr = 1) {
@@ -22,9 +26,36 @@ export class ArenaRenderer {
     this.rect = arenaRect(W, H);
   }
 
+  resetEffects() {
+    for (const p of this.particles) p.until = -Infinity;
+  }
+
+  burst(x, y, t, kind, low) {
+    const n = low ? 5 : kind === 'just' ? 22 : kind === 'graze' ? 7 : 13;
+    for (let i = 0; i < n; i++) {
+      const p = this.particles[this.particleCursor++ % this.particles.length];
+      const a = i * TAU / n + t, speed = 34 + i % 5 * 27;
+      p.x = x; p.y = y; p.dx = Math.cos(a) * speed; p.dy = Math.sin(a) * speed;
+      p.start = t; p.until = t + 0.32 + i % 3 * 0.035;
+      p.hot = kind === 'just' || kind === 'hit';
+    }
+  }
+
+  drawParticles(t) {
+    const { ctx } = this;
+    for (const p of this.particles) {
+      if (t < p.start || t >= p.until || !Number.isFinite(p.until)) continue;
+      const age = t - p.start;
+      ctx.globalAlpha = (p.until - t) / (p.until - p.start);
+      ctx.fillStyle = p.hot ? PALETTE.acc : PALETTE.fg;
+      ctx.fillRect(p.x + p.dx * age, p.y + p.dy * age, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /**
    * @param {number} t   song time (s)
-   * @param {object} s   { track, flash, player?, trail?, notices?, hud?, lastHitT?, cleared? }
+   * @param {object} s   { track, flash, player?, hud?, lastHitT?, cleared? }
    */
   draw(t, s) {
     const { ctx, W, H } = this, tr = s.track, tempo = tr.tempo, spb = tempo.spb(0);
@@ -33,47 +64,50 @@ export class ArenaRenderer {
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.fillStyle = PALETTE.bg; ctx.fillRect(0, 0, W, H);
 
-    // shake from recent impacts (disabled with FLASH off)
-    let shake = 0;
-    for (const e of tr.chart) if (e.type === 'space' && (e.mode === 'shatter') && t >= e.tHit && t - e.tHit < 0.35) shake = Math.max(shake, 7 * (1 - (t - e.tHit) / 0.35));
-    if (s.lastHitT != null && t - s.lastHitT < 0.25) shake = Math.max(shake, 9 * (1 - (t - s.lastHitT) / 0.25));
-    ctx.save();
-    if (s.flash && shake > 0.2) ctx.translate(Math.round((hn(Math.floor(t * 60)) - 0.5) * 2 * shake), Math.round((hn(Math.floor(t * 60), 7) - 0.5) * 2 * shake));
+    const timeline = chartTimeline(tr.chart);
+    const space = timeline.space(t), effects = timeline.effects(t);
+    const hitAge = t - (s.lastHitT ?? -Infinity);
+    const shatter = space?.mode === 'shatter' ? Math.max(0, 1 - (t - space.tHit) / 0.33) : 0;
+    const shake = Math.max(shatter * 6, Math.max(0, 1 - hitAge / 0.23) * 7);
 
-    this.drawSpace(t, s, d, spb);
-    this.drawText(t, s, spb);
-    for (const e of tr.chart) {
-      if (!e.hazard || t < e.tWarn || t >= e.tEnd) continue;
-      if (s.clearT != null && t >= s.clearT) continue;
+    ctx.save();
+    if (!s.reduced && !s.low && shake > 0.2) {
+      ctx.translate((hn(Math.floor(t * 60)) - 0.5) * shake, (hn(Math.floor(t * 60), 7) - 0.5) * shake);
+    }
+    this.drawSpace(t, s, d, spb, space, effects);
+    tr.presentation?.draw(ctx, this.rect, t, s, d, space, effects);
+    ctx.restore();
+
+    if (!s.game) this.drawText(t, s, spb, effects);
+    for (const e of timeline.visible(t)) {
+      if (t < e.tWarn || t >= e.tEnd || (s.clearT != null && t >= s.clearT)) continue;
       if (e.type === 'laser') this.drawLaser(e, t, spb);
       else if (e.type === 'block') this.drawBlock(e, t, spb);
       else if (e.type === 'ring') this.drawRing(e, t);
+      else if (e.type === 'gate') this.drawGate(e, t);
+      else if (e.type === 'orb') this.drawOrb(e, t);
     }
+    if (!s.reduced) this.drawParticles(t);
     if (s.player) this.drawPlayer(s, t);
-    if (s.notices) this.drawNotices(s.notices, t);
-    ctx.restore();
-    this.drawHUD(t, s, d);
-    // full-screen invert on impacts / hits — refractory 0.35 s, only with FLASH on
+    if (!s.game) this.drawHUD(t, s, d);
+    // Full-field inversion is opt-in and limited to a single chart accent.
     if (s.flash && s.invertUntil != null && t < s.invertUntil) {
       ctx.save(); ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H); ctx.restore();
     }
   }
 
   // ------------------------------------------------------------------ space
-  currentSpace(t, chart) {
-    let cur = null;
-    for (const e of chart) { if (e.type !== 'space') continue; if (e.tHit <= t) cur = e; else break; }
-    return cur;
-  }
-  drawSpace(t, s, d, spb) {
-    const { ctx, W, H } = this, chart = s.track.chart;
-    const sp = this.currentSpace(t, chart);
+  drawSpace(t, s, d, spb, sp, effects) {
+    const { ctx, W, H } = this;
     if (!sp) return;
     const u = t - sp.tHit, mode = sp.mode;
     if (mode === 'void') return;
     const beatPulse = (1 - d.phase) ** 3;
     let pulse = 0;
-    for (const e of chart) { if (e.type !== 'pulse') continue; if (e.tHit > t) break; const a = t - e.tHit; if (a < 0.3) pulse = Math.max(pulse, e.strength * (1 - a / 0.3)); }
+    for (const e of effects) {
+      const age = t - e.tHit;
+      if (e.type === 'pulse' && age >= 0 && age < 0.3) pulse = Math.max(pulse, e.strength * (1 - age / 0.3));
+    }
     let gap = 40, alpha = 0.09, rot = 0, scale = 1, drift = 0, split = 0;
     if (mode === 'grid-in') { gap = 48; alpha = 0.10 * ease(u / (sp.dur * spb || 1)); }
     if (mode === 'grid-dense' || mode === 'snap') gap = 28;
@@ -82,7 +116,10 @@ export class ArenaRenderer {
     if (mode === 'drift') { gap = 36; alpha = 0.07; drift = 1; }
     if (mode === 'invert-grid') { gap = 28; }
     if (mode === 'collapse') { gap = 28; scale = 1 - 0.9 * ease(u / (sp.dur * spb || 1)); alpha = 0.10 * (1 - 0.7 * ease(u / (sp.dur * spb || 1))); }
-    scale *= 1 + 0.025 * pulse;
+    if (mode === 'grid-dense') scale *= 1 - beatPulse * 0.06;
+    scale *= 1 + 0.025 * pulse + (s.bass ?? 0) * 0.025;
+    if (s.reduced) { rot = 0; split = 0; drift = 0; scale = 1; }
+    if (s.low) { gap = Math.max(gap, 52); split = 0; }
     alpha += 0.05 * beatPulse * (mode === 'drift' || mode === 'grid-in' ? 0.4 : 1);
     const cx = W / 2, cy = this.rect.t + this.rect.h / 2;
     ctx.save();
@@ -111,7 +148,7 @@ export class ArenaRenderer {
     ctx.fillStyle = `rgba(255,255,255,${clamp(alpha * 3, 0, 0.6).toFixed(3)})`;
     ctx.font = `9px ${FONT}`; ctx.textAlign = 'left';
     for (let k = -4; k <= 4; k++) { if (!k) continue; ctx.fillRect(k * gap * 2 - 0.5, -3, 1, 6); ctx.fillRect(-3, k * gap * 2 - 0.5, 6, 1); }
-    if (mode === 'drift' || mode === 'grid-in') for (let k = 0; k < 5; k++) {
+    if (!s.game && (mode === 'drift' || mode === 'grid-in')) for (let k = 0; k < 5; k++) {
       const fx = Math.sin(k * 2.1 + t * 0.21) * W * 0.38, fy = Math.cos(k * 1.7 + t * 0.17) * H * 0.3;
       ctx.fillText(`${(fx / gap).toFixed(2)},${(-fy / gap).toFixed(2)}`, fx + 4, fy - 4); ctx.fillRect(fx - 2, fy - 0.5, 5, 1);
     }
@@ -123,9 +160,9 @@ export class ArenaRenderer {
   }
 
   // ------------------------------------------------------------------ typography
-  drawText(t, s, spb) {
+  drawText(t, s, spb, effects) {
     const { ctx, W, H, rect } = this;
-    for (const e of s.track.chart) {
+    for (const e of effects) {
       if (e.type !== 'text') continue;
       if (e.tHit > t) break;
       const u = t - e.tHit, dur = (e.dur || 2) * spb;
@@ -181,12 +218,11 @@ export class ArenaRenderer {
   // ------------------------------------------------------------------ hazards
   drawLaser(e, t, spb) {
     const { ctx, rect, W, H } = this, len = Math.hypot(W, H) * 1.5;
-    const active = t >= e.tHit, lines = laserLines(e, rect);
+    const active = t >= e.tHit, lines = laserLines(e, rect, t);
     ctx.save();
     if (active) {
       ctx.fillStyle = PALETTE.acc;
-      const tail = (t - e.tHit) / (e.tEnd - e.tHit); // beam thins out at the very end
-      const w = e.width * (tail > 0.8 ? 1 - (tail - 0.8) / 0.2 * 0.6 : 1);
+      const w = e.width;
       for (const l of lines) {
         const nx = -l.uy * w / 2, ny = l.ux * w / 2, x1 = l.x - l.ux * len, y1 = l.y - l.uy * len, x2 = l.x + l.ux * len, y2 = l.y + l.uy * len;
         ctx.beginPath(); ctx.moveTo(x1 + nx, y1 + ny); ctx.lineTo(x2 + nx, y2 + ny); ctx.lineTo(x2 - nx, y2 - ny); ctx.lineTo(x1 - nx, y1 - ny); ctx.closePath(); ctx.fill();
@@ -204,11 +240,33 @@ export class ArenaRenderer {
           ctx.beginPath(); ctx.moveTo(l.x - l.ux * len + ox, l.y - l.uy * len + oy); ctx.lineTo(l.x + l.ux * len + ox, l.y + l.uy * len + oy); ctx.stroke();
         }
       }
+      if (e.sweep) {
+        ctx.globalAlpha = 0.3 * u;
+        ctx.setLineDash([4, 8]);
+        for (const l of laserLines(e, rect, e.tEnd)) {
+          ctx.beginPath(); ctx.moveTo(l.x - l.ux * len, l.y - l.uy * len);
+          ctx.lineTo(l.x + l.ux * len, l.y + l.uy * len); ctx.stroke();
+        }
+      }
       ctx.setLineDash([]); ctx.globalAlpha = 1;
       // anchor: diamond with a countdown square inside
       const { x, y } = lines[0], r = e.width > 8 ? 10 : 7;
       ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.stroke();
       const q = r * 0.7 * u; ctx.fillStyle = PALETTE.fg; ctx.fillRect(x - q / 2, y - q / 2, q, q);
+      if (e.phase && near) {
+        // Outward chevrons mark a phase opportunity, with edges traced above.
+        const { ux, uy } = lines[0];
+        ctx.strokeStyle = PALETTE.acc;
+        ctx.lineWidth = 2;
+        for (const sign of [-1, 1]) {
+          const ox = x - uy * sign * (e.width / 2 + 12), oy = y + ux * sign * (e.width / 2 + 12);
+          ctx.beginPath();
+          ctx.moveTo(ox - ux * 6 + uy * sign * 5, oy - uy * 6 - ux * sign * 5);
+          ctx.lineTo(ox, oy);
+          ctx.lineTo(ox + ux * 6 + uy * sign * 5, oy + uy * 6 - ux * sign * 5);
+          ctx.stroke();
+        }
+      }
     }
     ctx.restore();
   }
@@ -218,13 +276,10 @@ export class ArenaRenderer {
     const [cx, cy] = blockCentre(e, rect, t, spb), size = e.size * rect.w, half = size / 2;
     ctx.save();
     if (t >= e.tHit) {
-      const k = Math.floor(t * 30), jx = (hn(e.id, k) - 0.5) * 4, jy = (hn(e.id + 9, k) - 0.5) * 4;
-      const tile = size / 4;
       ctx.fillStyle = PALETTE.acc;
-      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if ((i + j + k) % 2 === 0) ctx.fillRect(cx - half + i * tile + jx, cy - half + j * tile + jy, tile, tile);
-      ctx.strokeStyle = PALETTE.acc; ctx.lineWidth = 1; ctx.strokeRect(cx - half, cy - half, size, size);
-      // glitch slice
-      if (hn(e.id, k) > 0.6) ctx.fillRect(cx - half - 6, cy - half + hn(e.id, k + 1) * size, size + 12, 2);
+      ctx.fillRect(cx - half, cy - half, size, size);
+      ctx.fillStyle = PALETTE.bg;
+      for (let i = -1; i <= 1; i++) ctx.fillRect(cx - half + 3, cy + i * size / 5, size - 6, 1);
     } else {
       const u = (t - e.tWarn) / (e.tHit - e.tWarn);
       ctx.strokeStyle = PALETTE.fg; ctx.lineWidth = 1; ctx.globalAlpha = 0.4 + 0.6 * u;
@@ -246,7 +301,7 @@ export class ArenaRenderer {
     const [x, y] = toPx(rect, e.x, e.y), gap = e.gap * Math.PI / 180, half = e.half * Math.PI / 180;
     ctx.save();
     if (t >= e.tHit) {
-      const r = ringRadius(e, rect, t); ctx.strokeStyle = PALETTE.acc; ctx.lineWidth = e.width;
+      const r = ringRadius(e, rect, t); ctx.strokeStyle = PALETTE.acc; ctx.lineWidth = e.width; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), gap + half, gap + TAU - half); ctx.stroke();
     } else {
       const r0 = e.r0 * Math.hypot(rect.w, rect.h); ctx.strokeStyle = PALETTE.fg; ctx.lineWidth = 1; ctx.setLineDash([5, 7]);
@@ -255,22 +310,59 @@ export class ArenaRenderer {
     ctx.restore();
   }
 
+  drawGate(e, t) {
+    const { ctx, W, H, rect } = this, active = t >= e.tHit;
+    const [lo, hi] = gateGap(e, rect, t);
+    const width = gateWidth(e, rect);
+    const vertical = e.axis === 'x';
+    const y = rect.t + e.y * rect.h - width / 2, x = rect.l + e.x * rect.w - width / 2;
+    ctx.save();
+    ctx.fillStyle = PALETTE.acc;
+    ctx.strokeStyle = PALETTE.fg;
+    if (active && e.depth) ctx.globalAlpha = 0.62;
+    if (!active) { ctx.setLineDash([5, 7]); ctx.globalAlpha = 0.45 + 0.5 * (t - e.tWarn) / (e.tHit - e.tWarn); }
+    const draw = active ? ctx.fillRect.bind(ctx) : ctx.strokeRect.bind(ctx);
+    if (vertical) { draw(0, y, lo, width); draw(hi, y, W - hi, width); }
+    else { draw(x, 0, width, lo); draw(x, hi, width, H - hi); }
+    if (!active && e.gapEnd != null) {
+      const [from, to] = gateGap(e, rect, e.tEnd);
+      ctx.globalAlpha *= 0.6;
+      if (vertical) ctx.strokeRect(from, y, to - from, width);
+      else ctx.strokeRect(x, from, width, to - from);
+    }
+    ctx.restore();
+  }
+
+  drawOrb(e, t) {
+    const { ctx, rect } = this, active = t >= e.tHit;
+    const [x, y] = orbCenter(e, rect, t);
+    ctx.save();
+    ctx.strokeStyle = PALETTE.fg;
+    ctx.fillStyle = PALETTE.acc;
+    if (!active) {
+      ctx.globalAlpha = 0.45;
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let i = 1; i <= 10; i++) ctx.lineTo(...orbCenter(e, rect, e.tHit + (e.tEnd - e.tHit) * i / 10));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.beginPath(); ctx.arc(x, y, e.radius, 0, TAU);
+    if (active) ctx.fill(); else ctx.stroke();
+    ctx.restore();
+  }
+
   // ------------------------------------------------------------------ player / notices / HUD
   drawPlayer(s, t) {
     const { ctx } = this, p = s.player, dashing = t < p.dashUntil;
     ctx.save(); ctx.strokeStyle = PALETTE.fg; ctx.fillStyle = PALETTE.fg; ctx.lineWidth = 1;
-    for (const q of s.trail || []) { const age = t - q.t; if (age >= 0 && age < 0.22) dia(ctx, q.x, q.y, Math.max(2, 7 - age * 23), false); }
-    const rot = t * 2.7, R = dashing ? 19 : 14;
+    const rot = s.reduced ? 0 : t * 2.7, R = dashing ? 21 : 14;
     for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(p.x, p.y, R, rot + i * TAU / 4, rot + i * TAU / 4 + 0.85); ctx.stroke(); }
-    const blink = s.mercyUntil != null && t < s.mercyUntil && Math.floor(t * 16) % 2;
-    if (!blink) dia(ctx, p.x, p.y, CORE, true);
+    ctx.globalAlpha = t < (s.mercyUntil ?? -Infinity) ? 0.55 : 1;
+    ctx.beginPath(); ctx.arc(p.x, p.y, CORE, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
     if (dashing) dia(ctx, p.x, p.y, 11, false);
-    ctx.restore();
-  }
-  drawNotices(list, t) {
-    const { ctx, W, H } = this;
-    ctx.save(); ctx.font = `700 11px ${FONT}`; ctx.textAlign = 'center';
-    for (const n of list) if (t < n.until) { ctx.fillStyle = n.hot ? PALETTE.acc : PALETTE.fg; ctx.fillText(n.text, clamp(n.x, 60, W - 60), clamp(n.y - 26 - (0.55 - (n.until - t)) * 40, 90, H - 70)); }
     ctx.restore();
   }
   drawHUD(t, s, d) {
