@@ -14,7 +14,7 @@
 //
 // Hazard pattern (identical on every ground): SIGNAL fill + ink 45° stripes + ink contour +
 // paper outer contour. Decoration never uses that combination.
-import { arenaRect, laserLines, blockCentre, ringRadius, toPx, gateGap, gateWidth, orbCenter, CORE } from '../chart/geometry.js';
+import { arenaRect, laserLines, blockCentre, blockHalf, isZone, openCells, ringRadius, toPx, gateGap, gateWidth, orbCenter, CORE } from '../chart/geometry.js';
 import { chartTimeline } from '../chart/timeline.js';
 import * as M from './motifs.js';
 import * as S from './shapes.js';
@@ -30,6 +30,9 @@ const { INK, PAPER, SIGNAL, TAU, clamp, ease, hash } = M;
 /** The track's accent (detail colour) and hazard fill — see src/render/theme.js. */
 export const accentOf = track => track?.theme?.accent ?? SIGNAL;
 export const hazardOf = track => track?.theme?.hazard ?? SIGNAL;
+
+/** '÷2', '÷4', '÷8' — how finely a zone divides the arena (its share of the area, rounded). */
+const zoneTag = e => `÷${Math.max(1, Math.round(1 / (e.w * e.h)))}`;
 
 export const sectionAt = (track, t) => track.sections.find(x => t >= x.start && t < x.end) ?? null;
 
@@ -149,6 +152,11 @@ export class ArenaRenderer {
     if (s.hud) this.drawComboStamp(t, s, st);
 
     // ---- HAZARDS
+    // E2: while a division is telegraphed, the cells it leaves open are marked first (under it)
+    if (!cleared) {
+      const zones = live.filter(isZone);
+      if (zones.some(e => t < e.tHit)) this.drawOpenCells(zones, t, spb, scheme);
+    }
     if (!cleared) for (const e of live) {
       if (e.echoIndex > 0 && t < e.tHit && t < Math.min(e.echoOriginHit ?? e.tWarn, e.tHit - 0.55)) continue;
       if (e.type === 'laser') this.drawLaser(e, t, spb, scheme);
@@ -493,35 +501,65 @@ export class ArenaRenderer {
   }
 
   drawBlock(e, t, spb, sch) {
-    const { ctx, rect } = this;
-    const [cx, cy] = blockCentre(e, rect, t, spb), size = e.size * rect.w, half = size / 2;
-    const x = cx - half, y = cy - half;
+    const { ctx, rect } = this, zone = isZone(e);
+    const [cx, cy] = blockCentre(e, rect, t, spb), [hw, hh] = blockHalf(e, rect), sw = hw * 2, sh = hh * 2;
+    const x = cx - hw, y = cy - hh, short = Math.min(sw, sh);
     ctx.save();
     if (t >= e.tHit) {
       const age = t - e.tHit;
-      this.lethal(g => { ctx.beginPath(); ctx.rect(x - g, y - g, size + g * 2, size + g * 2); });
+      this.lethal(g => { ctx.beginPath(); ctx.rect(x - g, y - g, sw + g * 2, sh + g * 2); });
       ctx.fillStyle = INK; // print error: dropped pixels
-      for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(x + 5 + hash(e.id, i) * (size - 12)), Math.round(y + 5 + hash(e.id, i, 3) * (size - 12)), 3, 3);
-      if (age < 0.1) { ctx.strokeStyle = sch.fg; ctx.lineWidth = 1; ctx.strokeRect(x - 6.5, y + 4.5, size, size); }
-      M.brackets(ctx, x - 7, y - 7, size + 14, size + 14, Math.min(9, half), { alpha: 0.9, color: sch.fg, width: 1.5 });
+      for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(x + 5 + hash(e.id, i) * (sw - 12)), Math.round(y + 5 + hash(e.id, i, 3) * (sh - 12)), 3, 3);
+      if (age < 0.1) { ctx.strokeStyle = sch.fg; ctx.lineWidth = 1; ctx.strokeRect(x - 6.5, y + 4.5, sw, sh); }
+      M.brackets(ctx, x - 7, y - 7, sw + 14, sh + 14, Math.min(9, short / 2), { alpha: 0.9, color: sch.fg, width: 1.5 });
+      if (zone && short >= 40) M.micro(ctx, zoneTag(e), x + 5, y + 11, { size: 8, weight: 800, alpha: 0.9, color: INK });
     } else {
       const u = (t - e.tWarn) / (e.tHit - e.tWarn);
-      ctx.globalAlpha = 0.18 * u + 0.05; ctx.fillStyle = M.texture(ctx, '/', sch.fg, 6, 1); ctx.fillRect(x, y, size, size);
-      ctx.globalAlpha = 0.6; ctx.strokeStyle = sch.bg; ctx.lineWidth = 4; ctx.strokeRect(x, y, size, size);
+      ctx.globalAlpha = 0.18 * u + 0.05; ctx.fillStyle = M.texture(ctx, '/', sch.fg, 6, 1); ctx.fillRect(x, y, sw, sh);
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = sch.bg; ctx.lineWidth = 4; ctx.strokeRect(x, y, sw, sh);
+      // A zone's outline goes from dashed to solid over its telegraph (the division line closing).
       ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.25; ctx.globalAlpha = 0.5 + 0.5 * u;
-      ctx.setLineDash([4, 4]); ctx.strokeRect(x, y, size, size); ctx.setLineDash([]);
-      const c = Math.min(10, half * 0.5);
+      if (!zone || u < 0.7) ctx.setLineDash([4, 4]);
+      ctx.strokeRect(x, y, sw, sh); ctx.setLineDash([]);
+      const c = Math.min(10, short / 4);
       ctx.beginPath();
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const bx = cx + sx * half, by = cy + sy * half;
+        const bx = cx + sx * hw, by = cy + sy * hh;
         ctx.moveTo(bx, by - sy * c); ctx.lineTo(bx, by); ctx.lineTo(bx - sx * c, by);
       }
       ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = this.hazard; ctx.fillRect(x, cy + half + 4, size * u, 3);
-      if (e.echoCount > 0 && size >= 30) {
+      ctx.fillStyle = this.hazard;
+      if (zone) { // countdown runs along the inside of the top edge so it never leaves the cell
+        ctx.fillRect(x + 3, y + 3, (sw - 6) * u, 3);
+        if (short >= 40) M.micro(ctx, zoneTag(e), x + 5, y + 16, { size: 8, weight: 800, alpha: 0.9 * u, color: sch.fg });
+      } else ctx.fillRect(x, cy + hh + 4, sw * u, 3);
+      if (zone) return ctx.restore();
+      if (e.echoCount > 0 && sw >= 30) {
         const tag = e.echoIndex > 0 ? `ECHO ${e.echoIndex}/${e.echoCount}` : `ECHO ×${e.echoCount + 1}`;
         M.micro(ctx, tag, x + 3, y + 9, { size: 7, weight: 800, alpha: 0.9 * u, color: sch.fg });
-      } else if (size >= 36) M.micro(ctx, `ERR.${String(e.id).padStart(3, '0')}`, x + 3, y + 9, { size: 7, alpha: 0.85 * u, color: sch.fg });
+      } else if (sw >= 36) M.micro(ctx, `ERR.${String(e.id).padStart(3, '0')}`, x + 3, y + 9, { size: 7, alpha: 0.85 * u, color: sch.fg });
+    }
+    ctx.restore();
+  }
+
+  /**
+   * E2: the open cells of a telegraphed division — accent corner brackets and an OPEN tag, never
+   * the hazard pattern. Shown until the division fires so the player knows where to go.
+   */
+  drawOpenCells(zones, t, spb, sch) {
+    const { ctx, rect } = this;
+    const pending = zones.filter(e => t < e.tHit), next = Math.min(...pending.map(e => e.tHit));
+    // the division being telegraphed plus whatever is already live when it fires
+    const set = zones.filter(e => e.tEnd > next && e.tHit <= next + 1e-6);
+    const u = clamp(1 - (next - t) / Math.max(0.2, next - Math.min(...pending.map(e => e.tWarn))), 0, 1);
+    ctx.save();
+    for (const [x0, y0, x1, y1] of openCells(set, next, spb)) {
+      const x = rect.l + x0 * rect.w, y = rect.t + y0 * rect.h, w = (x1 - x0) * rect.w, h = (y1 - y0) * rect.h;
+      if (w < 8 || h < 8) continue;
+      ctx.globalAlpha = 0.55 + 0.45 * u;
+      M.brackets(ctx, x + 4, y + 4, w - 8, h - 8, Math.min(12, Math.min(w, h) / 4), { alpha: 1, color: sch.bg, width: 4 });
+      M.brackets(ctx, x + 4, y + 4, w - 8, h - 8, Math.min(12, Math.min(w, h) / 4), { alpha: 1, color: this.accent ?? sch.fg, width: 2 });
+      if (w >= 44 && h >= 24) M.micro(ctx, 'OPEN', x + w / 2, y + h / 2 + 3, { size: 8, weight: 800, align: 'center', alpha: 0.9, color: sch.fg });
     }
     ctx.restore();
   }

@@ -103,8 +103,8 @@ test('each track can be told apart from every other at a glance (ground, accent 
   assert.notEqual(trackById('lost-signal').theme.ground, trackById('after-the-end').theme.ground);
 });
 
-test('engine extensions: each is declared by the tracks that need it; none is claimed as implemented yet', () => {
-  assert.deepEqual(Object.keys(IMPLEMENTED_EXTENSIONS), []);
+test('engine extensions: each is declared by the tracks that need it; only E1 and E2 are implemented', () => {
+  assert.deepEqual(Object.keys(IMPLEMENTED_EXTENSIONS), ['E1', 'E2']);
   for (const t of TRACKS.slice(0, 3)) assert.deepEqual(t.engine, [], `${t.id} ships on the current engine`);
   assert.deepEqual(trackById('zero-division').engine, ['E1', 'E2']);
   assert.ok(trackById('null-pulse').engine.length >= 5, 'NULL//PULSE recombines earlier mechanics');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // usage: node tools/validate-chart.mjs [track-id] [NORMAL|HARD|EXPERT]   (default track: lost-signal)
 import { existsSync } from 'node:fs';
-import { checkSync, checkTelegraphs, simulateReachability, checkEscape, densityProfile } from '../src/chart/validate.js';
+import { checkSync, checkTelegraphs, simulateReachability, checkEscape, densityProfile, checkCoverage, checkZones } from '../src/chart/validate.js';
 
 const arenas = [
   // landscape phones: the arena is capped at 0.78 × height (game.css), so 667×300 plays as 234×300
@@ -26,13 +26,18 @@ for (const difficulty of TRACK.difficulties) {
   failed ||= issues.length > 0;
   for (const [W, H] of arenas) {
     const escape = checkEscape(chart, { W, H, beatSec });
+    // E2 fairness: lethal coverage ≤ 75% at every moment, and every division leaves an open cell.
+    const cover = checkCoverage(chart, { W, H, beatSec, cell: 10 }), zones = checkZones(chart, { W, H, beatSec });
+    const space = [...cover.errors, ...zones.errors];
     for (const speed of [300, 420]) {
       const reach = simulateReachability(chart, { W, H, beatSec, cell: 5, dt: 5 / speed, speed });
-      const ok = reach.ok && escape.errors.length === 0;
+      const ok = reach.ok && escape.errors.length === 0 && space.length === 0;
       failed ||= !ok;
       console.log(`  ${W}×${H} · ${speed}px/s · ${ok ? 'OK' : 'FAIL'}`,
         reach.ok ? `min safe ${(reach.minSafeFrac * 100).toFixed(0)}%` : reach.active,
-        escape.errors.length ? escape.errors : `escape uses ≤${Math.ceil(escape.worst.ratio * 100)}% of budget`);
+        escape.errors.length ? escape.errors : `escape uses ≤${Math.ceil(escape.worst.ratio * 100)}% of budget`,
+        `· peak cover ${(cover.peak * 100).toFixed(0)}%` + (zones.groups ? ` · zones ${zones.groups}, tightest open cell ${zones.tightest.edge.toFixed(0)}px` : ''),
+        space.length ? space.slice(0, 3) : '');
     }
   }
 }

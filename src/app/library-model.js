@@ -53,7 +53,10 @@ export function levelCells(level, ceiling = LEVEL_CEILING) {
 export function previewWindow(track) {
   const at = track.sample?.at ?? 0, want = track.sample?.duration ?? 12;
   // spb() takes a beat, not seconds: with tempo changes the bar length is the one at the sample point
-  const barSec = track.tempo.spb(track.tempo.secToBeat(at)) * (track.tempo.beatsPerBar ?? 4);
+  // E1: the bar length is the one at the sample point (beatsInBar), 4/4 maps fall back to beatsPerBar
+  const tm = track.tempo, beat = tm.secToBeat(at);
+  const perBar = tm.beatsInBar ? tm.beatsInBar(tm.beatToPos(beat).bar) : (tm.beatsPerBar ?? 4);
+  const barSec = tm.spb(beat) * perBar;
   const bars = Math.max(4, Math.round(want / barSec));
   return { at, bars, barSec, duration: bars * barSec };
 }

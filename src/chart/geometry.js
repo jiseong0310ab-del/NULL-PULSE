@@ -27,6 +27,40 @@ export function blockCentre(e, rect, t, beatSec) {
   return toPx(rect, x, y);
 }
 
+/** Half extents [px, px] of a block: square `size` (fraction of width) or an E2 ZONE `w` × `h`. */
+export function blockHalf(e, rect) {
+  return e.w != null ? [e.w * rect.w / 2, e.h * rect.h / 2] : [e.size * rect.w / 2, e.size * rect.w / 2];
+}
+
+/** E2 ZONE: a block with width/height fractions — a rectangular cell of a divided arena. */
+export const isZone = e => e.type === 'block' && e.w != null;
+
+/** Normalised rectangle [x0, y0, x1, y1] of a zone at time t (zones move like blocks). */
+export function zoneRect(e, t, beatSec) {
+  let { x, y } = e;
+  if (e.move) { const beats = Math.max(0, t - e.tWarn) / beatSec; x += e.move.dx * beats; y += e.move.dy * beats; }
+  return [x - e.w / 2, y - e.h / 2, x + e.w / 2, y + e.h / 2];
+}
+
+/**
+ * Cells a set of zones leaves open: the arena is cut on every zone edge, and each sub-rectangle
+ * whose centre no zone covers is returned as [x0, y0, x1, y1] (normalised, clipped to 0..1).
+ * The renderer marks these as the safe cells during the telegraph; the validator requires one.
+ */
+export function openCells(zones, t, beatSec) {
+  const rects = zones.map(e => zoneRect(e, t, beatSec));
+  const clip = v => Math.max(0, Math.min(1, v));
+  const cut = list => [...new Set([0, 1, ...list.map(clip)].map(v => +v.toFixed(6)))].sort((a, b) => a - b);
+  const xs = cut(rects.flatMap(r => [r[0], r[2]])), ys = cut(rects.flatMap(r => [r[1], r[3]]));
+  const open = [];
+  for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < xs.length; i++) {
+    const mx = (xs[i] + xs[i + 1]) / 2, my = (ys[j] + ys[j + 1]) / 2;
+    if (xs[i + 1] - xs[i] < 1e-6 || ys[j + 1] - ys[j] < 1e-6) continue;
+    if (!rects.some(r => mx > r[0] && mx < r[2] && my > r[1] && my < r[3])) open.push([xs[i], ys[j], xs[i + 1], ys[j + 1]]);
+  }
+  return open;
+}
+
 const laserRotation = (e, t) => (e.sweep ?? 0) * activeProgress(e, t);
 const activeProgress = (e, t) => Math.max(0, Math.min(1, (t - e.tHit) / (e.tEnd - e.tHit)));
 
@@ -95,8 +129,8 @@ export function hazardDistance(e, rect, px, py, t, beatSec) {
       return d;
     }
     case 'block': {
-      const [cx, cy] = blockCentre(e, rect, t, beatSec), half = e.size * rect.w / 2;
-      const dx = Math.abs(px - cx) - half, dy = Math.abs(py - cy) - half;
+      const [cx, cy] = blockCentre(e, rect, t, beatSec), [hw, hh] = blockHalf(e, rect);
+      const dx = Math.abs(px - cx) - hw, dy = Math.abs(py - cy) - hh;
       return boxDistance(dx, dy);
     }
     case 'gate': {
