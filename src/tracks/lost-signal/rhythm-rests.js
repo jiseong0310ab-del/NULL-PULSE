@@ -22,8 +22,8 @@ export const rests = {
      18.6.gate 18.12.orb 19.0.laser 19.6.gate 19.10.laser 19.12.orb 20.0.laser 20.6.gate
      20.10.laser 20.14.block 21.6.gate 21.10.laser 21.12.orb 22.0.gate 22.6.gate 22.10.laser
      23.6.gate 23.10.laser 23.12.orb 24.10.block 24.12.block 24.13.block 25.6.laser 25.8.laser
-     26.6.laser 26.8.laser 27.6.laser 27.8.laser 28.13.block 28.14.block 29.0.ring 30.8.laser
-     32.0.laser 36.4.block 36.10.block 37.0.laser 37.0.ring 38.6.gate 38.12.orb 39.0.laser
+     26.6.laser 26.8.laser 27.6.laser 27.8.laser 28.13.block 28.14.block 30.8.laser
+     32.0.laser 36.4.block 36.10.block 37.0.laser 38.6.gate 38.12.orb 39.0.laser
      39.0.gate 39.6.gate 39.10.laser 39.12.orb 40.6.gate 40.10.laser 40.14.block 41.0.gate
      41.6.gate 41.10.laser 41.12.orb 42.0.laser 42.6.gate 42.12.orb 43.0.laser 43.6.laser
      43.6.gate 43.10.laser 43.12.orb 44.6.gate 44.9.block 45.0.gate 47.3.laser`.trim().split(/\s+/)),

@@ -1,3 +1,4 @@
+import { lessons, trainingChart, calibrationOffset } from './training.js';
 import { TRACKS } from '../tracks/registry.js';
 import { ArenaRenderer } from '../render/arena-renderer.js';
 import { StageRun, MAX_CLOCK_GAP } from '../engine/stage.js';
@@ -37,7 +38,8 @@ let scene = 'title', selection = 0, track, difficulty, session, revision = 0;
 let samplePlaying = false, pendingSample = false, busy = false, listeningContext;
 let raf = 0, lastFrame = 0, feedbackEnd = -Infinity, paintTime = 0, lastTone = -Infinity, lastFeedback = null;
 const frameStats = { averageMs: 16.7, stalls: 0 };
-let hud = {};
+let hud = {}, lesson = 0;
+const tutorialKey = 'nullpulse.v3.tutorial';
 
 function motion() { return settings.reduced || reducedMotion.matches; }
 
@@ -200,14 +202,21 @@ async function start(mode = 'stage', section = null) {
   $('paused').close();
   audio.stop();
   const song = { ...track, chart: difficulty.chart, rhythm: difficulty.rhythm };
-  const beatsBefore = 3;
+  if (mode === 'tutorial') {
+    Object.assign(song, trainingChart(song, lesson));
+    section = { start:0, end:song.tempo.beatToSec(8) };
+  } else if (mode === 'calibration') {
+    Object.assign(song, { chart:[], rhythm:[] });
+    section = { start:0, end:song.tempo.beatToSec(16) };
+  }
+  const beatsBefore = mode === 'tutorial' ? 1 : 3;
   const begin = section ? song.tempo.secToBeat(section.start) : 0;
   const from = mode === 'practice' && section?.start > 0
     ? song.tempo.beatToSec(begin - beatsBefore) : -beatsBefore * song.tempo.spb(0);
   busy = true;
   libraryButtons();
   loading('음악을 준비하는 중…');
-  if (scene !== 'library') show('library');
+  if (scene !== 'library' && scene !== 'game') show('library');
   try {
     await audio.unlock();
     watchContext();
@@ -225,6 +234,13 @@ async function start(mode = 'stage', section = null) {
       startAt: section?.start ?? 0, endAt: section?.end, feedback: effect });
     session = { run, song, mode, section, begin, state: 'playing', clockReady: false, flashAt: song.presentation?.invertAt
       ? song.tempo.posToSec(...song.presentation.invertAt) : Infinity };
+    session.samples = new Map();
+    session.walk = 0;
+    $('training').hidden = !['tutorial','calibration'].includes(mode);
+    $('tap-cal').hidden = mode !== 'calibration';
+    $('skip').hidden = mode !== 'tutorial';
+    $('lesson-title').textContent = mode === 'tutorial' ? (lesson+1)+'/6 · '+lessons[lesson][0] : '싱크 보정 연습';
+    $('lesson-help').textContent = mode === 'tutorial' ? lessons[lesson][1] : '클릭음에 맞춰 매 박자 탭하세요. 네 번 이상 탭하면 보정값을 계산합니다.';
     $('game-song').textContent = song.title;
     $('guide').hidden = true;
     $('feedback').textContent = '';
@@ -234,12 +250,12 @@ async function start(mode = 'stage', section = null) {
     lastFeedback = null;
     arena.resetEffects();
     resetInput();
-    audio.metronome(song, mode === 'practice' && $('metronome').checked);
+    audio.metronome(song, (mode === 'practice' && $('metronome').checked) || mode === 'calibration' || mode === 'tutorial');
     lastFrame = performance.now();
     scheduleFrame();
     loading();
   } catch {
-    if (request === revision) { audio.stop(); loading('음악을 시작하지 못했습니다. 다시 시도해 주세요.'); }
+    if (request === revision) { audio.stop(); show('library'); loading('음악을 시작하지 못했습니다. 다시 시도해 주세요.'); }
   } finally {
     if (request === revision) { busy = false; libraryButtons(); }
   }
@@ -278,7 +294,7 @@ async function resume() {
     resetInput();
     lastFrame = performance.now();
     $('paused').close();
-    audio.metronome(active.song, active.mode === 'practice' && $('metronome').checked);
+    audio.metronome(active.song, (active.mode === 'practice' && $('metronome').checked) || ['tutorial','calibration'].includes(active.mode));
     scheduleFrame();
   } catch {
     if (request === revision) pause('오디오 출력을 확인한 후 이어하기를 다시 눌러 주세요.');
@@ -329,11 +345,42 @@ new ResizeObserver(() => {
 
 const resetInput = bindControls(canvas, {
   ready: () => advanceInput(),
-  drag: (x, y) => session.run.drag(x, y),
-  dashTo: (x, y) => session.run.dashTo(x, y, audio.conductor.audibleTime()),
-  dash: (x, y) => session.run.dash(x, y, audio.conductor.audibleTime()),
+  drag: (x, y) => {
+    session.run.drag(x,y);
+    if (session.mode === 'tutorial' && lesson === 0 && session.run.t >= 0) {
+      const {x,y} = session.run.player, r = session.run.rect;
+      if (Math.hypot(x-r.l-r.w/2,y-r.t-r.h/2) > 16) passLesson();
+    }
+  },
+  dashTo: (x,y) => {
+    const ok = session.run.dashTo(x,y,audio.conductor.audibleTime());
+    if (ok && lesson === 1) passLesson();
+    return ok;
+  },
+  dash: (x,y) => {
+    const ok = session.run.dash(x,y,audio.conductor.audibleTime());
+    if (ok && lesson === 2) passLesson();
+    return ok;
+  },
   release: () => session?.run.release(),
 });
+
+function passLesson() {
+  if (session?.mode !== 'tutorial' || session.passed) return;
+  session.passed = true;
+  $('lesson-help').textContent = '연결 성공';
+}
+
+function nextLesson() {
+  if (session.passed) lesson++;
+  if (lesson === lessons.length) return finishTutorial();
+  return start('tutorial');
+}
+
+function finishTutorial() {
+  store(tutorialKey,true);
+  start();
+}
 
 function advanceInput() {
   if (session?.state !== 'playing' || !session.clockReady || !audio.conductor.playing) return false;
@@ -353,6 +400,7 @@ function stall() {
 function effect(event, t, p) {
   const { kind, dash } = event;
   if (kind === 'rhythm') {
+    if (session?.mode === 'tutorial' && event.rating !== 'MISS' && (lesson === 3 || lesson === 4 || event.id === 'b')) passLesson();
     const phase = event.action === 'phase' && event.rating !== 'MISS';
     const perfect = event.rating === 'PERFECT';
     const offset = event.errorMs;
@@ -462,6 +510,7 @@ function paintHUD(run, t, state) {
 
 function complete() {
   const { run, mode, song } = session;
+  if (mode === 'tutorial') { session.state = 'over'; nextLesson(); return; }
   const result = run.result;
   session.state = 'over';
   audio.stop();
@@ -470,7 +519,7 @@ function complete() {
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');
   $('result-track').textContent = `${song.title} / ${difficulty.label}`;
-  $('result-title').textContent = mode === 'practice' ? '연습 종료' : result.cleared ? '스테이지 클리어' : '신호를 잃었습니다';
+  $('result-title').textContent = mode !== 'stage' ? '연습 종료' : result.cleared ? '스테이지 클리어' : '신호를 잃었습니다';
   // poster numerals: leading zeros as outlines, the earned digits solid
   const digits = String(result.score).padStart(6, '0'), zeros = Math.min(digits.length - 1, digits.match(/^0*/)[0].length);
   const zeroSpan = document.createElement('span');
@@ -488,6 +537,19 @@ function complete() {
     ['PHASE BREAK', result.phaseBreaks], ['INTEGRITY', run.keeper.integrityLeft+'/4'],
     ['진행률', Math.floor(result.progress*100)+'%'],
   ];
+  $('apply-offset').hidden = true;
+  if (mode === 'calibration') {
+    const values = [...session.samples.values()], offset = calibrationOffset(values,settings.offset);
+    rows.splice(0,rows.length,['탭 수',values.length],['권장 보정',offset === null ? '탭 4회 필요' : offset+' ms']);
+    if (offset !== null) {
+      $('apply-offset').hidden = false;
+      $('apply-offset').textContent = offset+' ms 적용';
+      $('apply-offset').onclick = () => {
+        settings.offset = offset;
+        store(settingKey,settings); settingsUI(); $('apply-offset').hidden = true;
+      };
+    }
+  }
   $('stats').replaceChildren(...rows.map(([label, value]) => {
     const row = document.createElement('div'), term = document.createElement('dt'), definition = document.createElement('dd');
     term.textContent = label;
@@ -538,7 +600,23 @@ $('sample').onclick = preview;
 $('previous').onclick = () => browse(selection - 1);
 $('next').onclick = () => browse(selection + 1);
 $('next-track').onclick = () => browse(selection + 1);
-$('start').onclick = () => start();
+$('start').onclick = () => {
+  lesson = 0;
+  start(read(tutorialKey,false) ? 'stage' : 'tutorial');
+};
+$('tutorial').onclick = () => { lesson = 0; start('tutorial'); };
+$('skip').onclick = finishTutorial;
+$('calibrate').onclick = () => start('calibration');
+$('tap-cal').onpointerdown = e => {
+  e.preventDefault();
+  if (session.mode !== 'calibration' || !advanceInput()) return;
+  const t = audio.conductor.audibleTime(), tempo = session.song.tempo;
+  const beat = Math.round(tempo.secToBeat(t));
+  if (beat < 0 || beat >= 16 || session.samples.has(beat)) return;
+  const error = (t-tempo.beatToSec(beat))*1000;
+  session.samples.set(beat,error);
+  $('lesson-help').textContent = session.samples.size+'회 · '+(error < 0 ? 'EARLY ' : 'LATE ')+Math.abs(Math.round(error))+' ms';
+};
 $('practice').onclick = () => {
   if (!track) return;
   $('sections').replaceChildren(...track.sections.map(section => {

@@ -49,6 +49,6 @@ for (const difficulty of TRACK.difficulties) {
   difficulty.rhythm = lostSignalRhythm(difficulty.id, difficulty.chart, tempo);
   const phase = new Set(difficulty.rhythm.filter(n => n.type === 'phase').map(n => n.attackId));
   difficulty.chart = difficulty.chart.filter(e => phase.has(e.id) || !rests[difficulty.id].has(e.at.join('.') + '.' + e.type))
-    .map(e => phase.has(e.id) ? { ...e, angles: [e.angles[0]] } : e);
+    .map(e => phase.has(e.id) ? { ...e, angles: [e.angles[0]] } : e.type === 'ring' ? { ...e, x: .78, y: .22, r0: .12 } : e);
 }
 TRACK.chart = TRACK.difficulties[0].chart;

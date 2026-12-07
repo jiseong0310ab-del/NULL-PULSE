@@ -169,3 +169,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--signal);
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; } }
 :root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after { animation-duration: .01ms !important; }
 .result:not([hidden]) .result-copy { animation: change .3s cubic-bezier(.2,1.4,.4,1) .25s both; }
+
+#training { position:absolute; left:12px; right:12px; bottom:68px; padding:9px 12px; background:var(--ink); color:var(--paper); border-left:4px solid var(--signal); pointer-events:none; }
+#training span { display:block; font-size:.8rem; }
+#training button { pointer-events:auto; min-height:36px; margin-top:5px; }

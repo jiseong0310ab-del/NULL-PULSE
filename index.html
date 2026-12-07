@@ -58,6 +58,7 @@
       <div class="game-content">
         <div id="field" class="field">
           <canvas id="arena" aria-label="드래그로 이동, 플릭 또는 두 번 탭으로 대시"></canvas>
+          <div id="training" hidden><b id="lesson-title"></b><span id="lesson-help"></span><button id="skip" type="button">건너뛰기</button><button id="tap-cal" type="button" hidden>박자 탭</button></div>
           <button id="pause" type="button" aria-label="일시정지"><span aria-hidden="true">Ⅱ</span></button>
           <div id="count" class="count" aria-hidden="true"></div>
           <div id="guide" class="guide" hidden><b>붉은 면은 치명적입니다</b><span>흰 선은 예고 · 드래그로 이동 · 플릭 또는 두 번 탭으로 대시</span></div>
@@ -84,6 +85,7 @@
         <div id="result-score" class="sr-only"></div>
         <p id="result-meta" class="system-line" aria-hidden="true"></p>
         <p id="record" role="status" hidden></p>
+        <button hidden id="apply-offset" type="button" class="secondary"></button>
         <dl id="stats" class="stats"></dl>
         <div class="actions">
           <button id="retry" class="primary" type="button">재도전 <span aria-hidden="true">→</span></button>
@@ -111,6 +113,8 @@
   <dialog id="practice-picker" aria-labelledby="practice-title">
     <div class="dialog-heading"><h2 id="practice-title">구간 연습</h2><button data-close class="quiet short" type="button" aria-label="닫기">×</button></div>
     <label class="switch">메트로놈 <input id="metronome" type="checkbox"></label>
+    <button id="tutorial" class="secondary" type="button">조작 튜토리얼 다시 보기</button>
+    <button id="calibrate" class="secondary" type="button">싱크 보정 연습</button>
     <div id="sections" class="sections"></div>
   </dialog>
 
