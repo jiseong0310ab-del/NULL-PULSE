@@ -234,7 +234,8 @@ export function expertChart() {
   phase(47, 0, 0.6);
 
   // DIVISION: an eighth division on every 7/8 downbeat, a moving cut on every 5/8 snare
-  const pairs = [[[3, 0], [0, 1]], [[2, 1], [1, 0]], [[3, 1], [0, 0]], [[2, 0], [1, 1]], [[3, 0], [1, 1]], [[2, 1], [0, 0]], [[3, 1], [1, 0]]];
+  // (its own open pairs: none repeats HARD's division on the same bar)
+  const pairs = [[[2, 0], [0, 1]], [[3, 1], [1, 0]], [[1, 1], [3, 0]], [[0, 0], [2, 1]], [[3, 0], [1, 1]], [[2, 1], [0, 0]], [[3, 1], [1, 0]]];
   pairs.forEach((open, i) => {
     const bar = 49 + 2 * i;
     division(bar, 0, eighthsBut(...open), { warn: 8, cue: bar === 49 ? 'impact' : 'kick' });
