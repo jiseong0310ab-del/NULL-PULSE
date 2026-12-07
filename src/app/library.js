@@ -37,8 +37,12 @@ export class Library {
     this.steering = null; // album a programmatic scroll is heading to (keys, taps, index)
     this.cards = []; this.stages = [];
     this.scene = { id: null, prev: null, changed: 0, idle: performance.now() };
+    // adaptive quality: when frames keep running long here (a slow phone), the backdrop drops to
+    // 30 fps at 1x for the rest of the session — the user's low-spec setting is left as it is
+    this.pace = { last: 0, ema: 16.7, n: 0, slow: false };
+    const lean = () => this.low() || this.pace.slow;
     this.backdrop = new PosterStage(this.$('library-backdrop'), (p, W, H) => this.paintBackdrop(p, W, H), {
-      reduced: this.reduced, maxDpr: () => (this.low() ? 1 : 1.5), interval: () => (this.low() ? 33 : 0),
+      reduced: this.reduced, maxDpr: () => (lean() ? 1 : 1.5), interval: () => (lean() ? 33 : 0),
     });
     this.track.addEventListener('scroll', () => this.scrolled(), { passive: true });
     // a finger or wheel on the shelf takes over from any programmatic scroll
@@ -87,7 +91,11 @@ export class Library {
     door.setAttribute('aria-label', `제작 중인 곡 ${this.production.length}개 보기`);
     door.addEventListener('click', () => this.openIndex());
     door.hidden = !this.production.length;
-    strip.replaceChildren(...this.ticks, door);
+    // the ticks scroll on their own (20+ albums never widen the page); the door stays put
+    this.tickStrip = document.createElement('div');
+    this.tickStrip.className = 'ticks';
+    this.tickStrip.append(...this.ticks);
+    strip.replaceChildren(this.tickStrip, door);
     this.renderIndex();
   }
 
@@ -203,6 +211,10 @@ export class Library {
       li.toggleAttribute('data-released', Math.abs(d) > KEEP);
     });
     this.ticks.forEach((b, n) => b.setAttribute('aria-current', String(n === i)));
+    const strip = this.tickStrip, tick = this.ticks[i];
+    if (strip.scrollWidth > strip.clientWidth) {
+      strip.scrollTo({ left: tick.offsetLeft + tick.offsetWidth / 2 - strip.clientWidth / 2, behavior: this.reduced() ? 'instant' : 'smooth' });
+    }
     if (changed) {
       const id = this.shelf[i].id, s = this.scene;
       if (s.id !== id) { s.prev = s.id; s.id = id; s.changed = performance.now(); s.idle = performance.now(); }
@@ -215,9 +227,23 @@ export class Library {
   /** Album art state for the selected card: the preview's bass. */
   art() { return { bass: this.clock()?.bass ?? 0 }; }
 
+  /** Watch frame pacing while the backdrop runs at full rate; give up 60 fps if it is not being met. */
+  pacing(now) {
+    const pc = this.pace, dt = now - pc.last;
+    pc.last = now;
+    if (pc.slow || this.low() || dt <= 0 || dt > 200) return; // a gap (tab switch, scroll pause) is not a slow frame
+    pc.ema += (dt - pc.ema) * 0.05;
+    if (++pc.n > 90 && pc.ema > 22) {
+      pc.slow = true;
+      // shrink the backing store between frames and repaint at once (the backdrop keeps its own clock)
+      requestAnimationFrame(() => { if (this.backdrop.measure()) this.backdrop.draw(1e9); });
+    }
+  }
+
   paintBackdrop(p, W, H) {
     this.onFrame?.();
     const s = this.scene, now = performance.now(), reduced = this.reduced();
+    this.pacing(now);
     const entry = this.shelf.find(e => e.id === s.id), clock = this.clock();
     const idleBeat = entry ? (now - s.idle) / 1000 * entry.bpm / 60 : 0;
     const state = reduced ? { beat: 0, live: 0, bass: 0, enter: 1e9 }

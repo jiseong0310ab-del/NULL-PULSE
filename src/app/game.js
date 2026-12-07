@@ -44,6 +44,7 @@ const entries = shelfModel.shelf;
 const canvas = $('arena'), arena = new ArenaRenderer(canvas);
 const health = [...$('health').children], beats = [...$('beats').children];
 let scene = 'title', selection = 0, track, difficulty, session, revision = 0;
+let trimming = false; // a history.back() of our own is on its way (see the back guard below)
 let freshBest = null; // { track, difficulty } of the best the last stage set — marked NEW until the next stage
 let busy = false, listeningContext, previewRevision = 0, previewPending = false;
 const DIFFICULTY_IDS = ['normal', 'hard', 'expert'];
@@ -88,7 +89,26 @@ function show(next) {
   const heading = next === 'game' ? $('pause') : $(next).querySelector('h1');
   heading.tabIndex = next === 'game' ? 0 : -1;
   heading.focus({ preventScroll: true });
+  if (next !== 'title') guard();
+  else if (history.state?.np === 'guard') { trimming = true; history.back(); }
 }
+
+// Back (Android button, iOS edge swipe, browser back): one guard entry sits above the page while
+// anything but the title shows, so back steps through the app instead of leaving it — a running
+// stage pauses, a paused stage or a result returns to the library, the library to the title.
+function guard() {
+  if (history.state?.np !== 'guard') history.pushState({ np: 'guard' }, '');
+}
+window.addEventListener('popstate', () => {
+  if (trimming) { trimming = false; if (scene !== 'title') guard(); return; }
+  if (scene === 'title') return;
+  const dialog = [...document.querySelectorAll('dialog[open]')].find(d => d.id !== 'paused');
+  if (dialog) dialog.close();
+  else if (scene === 'game' && ['playing', 'resuming'].includes(session?.state)) pause();
+  else if (scene === 'game' || scene === 'result') browse();
+  else { $('title-back').click(); return; }
+  guard();
+});
 
 let loadingTimer = 0;
 function loading(message = '', delay = 0) {
@@ -663,9 +683,12 @@ function readHUD(run, t) {
   const countUntil = run.mode === 'practice' ? session.begin : 0;
   const count = song.tempo.secToBeat(t);
   const counting = count < countUntil && count >= countUntil - 3.1;
+  // live accuracy is over the notes judged so far (null before the first); once every note is
+  // judged it equals the result's accuracy, which stays defined over the whole chart
+  const r = run.rhythm, judged = r.counts.PERFECT + r.counts.GREAT + r.counts.GOOD + r.counts.MISS;
   return {
     score: run.score,
-    combo: run.rhythm.combo, accuracy: run.rhythm.accuracy, integrity: keeper.integrityLeft, integrityMax: health.length,
+    combo: r.combo, accuracy: judged ? r.earned / judged : null, integrity: keeper.integrityLeft, integrityMax: health.length,
     dash: run.charge(t),
     count: counting ? Math.min(3, Math.ceil(countUntil - count)) : '',
     mode: run.mode, difficulty: difficulty?.label, feedback: lastFeedback,

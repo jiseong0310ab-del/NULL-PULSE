@@ -61,7 +61,7 @@ export function drawHUD(r, t, s, st) {
     const age = t - memo.scoreT, kick = motion && age < 0.22 ? 1 - age / 0.22 : 0;
     // accuracy is the number a player steers by: one decimal, full contrast, next to its label
     M.micro(ctx, 'SYNC_SCORE', 12, y0 - 5, { size: 7, alpha: 0.6, color: tf });
-    M.micro(ctx, `ACC ${((hud.accuracy ?? 0) * 100).toFixed(1)}%`, 70, y0 - 4, { size: 10, alpha: 1, color: tf, weight: 800 });
+    M.micro(ctx, hud.accuracy == null ? 'ACC —' : `ACC ${(hud.accuracy * 100).toFixed(1)}%`, 70, y0 - 4, { size: 10, alpha: 1, color: tf, weight: 800 });
     digits(ctx, str, 12, y0, size, {
       style: i => (i < zeros ? { mode: 'wire', color: tf, alpha: 0.3, lineWidth: 1 }
         : { color: tf, part: kick ? (gi, pi, p) => ({ dx: p.row < 2.5 ? -3 * kick : 3 * kick }) : null }),

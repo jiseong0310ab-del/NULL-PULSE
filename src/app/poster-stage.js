@@ -17,6 +17,7 @@ export class PosterStage {
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.raf = 0; this.t0 = 0; this.running = false; this.idle = false; this.W = 0; this.H = 0; this.painted = 0;
     this.observer = new ResizeObserver(() => {
+      if (!this.running && !this.idle) return; // released (or never shown): keeps no backing store
       if (!this.measure()) return;
       if (this.running) this.frame(performance.now());
       else if (this.idle) this.draw(1e9);

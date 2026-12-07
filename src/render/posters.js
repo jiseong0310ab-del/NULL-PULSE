@@ -258,7 +258,9 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
   if (!ex) p.group({ clip: [W * 0.3, H * 0.5, W * 0.7, H * 0.5] }, q => q.dots(W * 0.3, H * 0.5, W * 0.7, H * 0.5, { cell: 9, fill: INK, from: 2, alpha: 0.4 }));
   // the arc grows in, then advances one segment every two beats (rhythmic hold); on exit it drops
   const grow = settled ? 1 : clamp(0.25 + enter * 0.6 + (Math.floor(b / 2) % 8) / 40, 0, 1);
-  p.group({ translate: [0, xe * H * 0.5], alpha: 1 - ex }, q => signalFigure(q, { ox: -W * 0.04, oy: H * 0.99, R: Math.min(W * 0.86, H * 0.36), wMax: W * 0.16, grow, seed: 5, broken: 12 }));
+  // on a wide screen the arc is sized by height, so it stays under the copy instead of climbing into it
+  const wide = W > H * 1.25, R = wide ? H * 0.2 : Math.min(W * 0.86, H * 0.36), wMax = wide ? H * 0.07 : W * 0.16;
+  p.group({ translate: [0, xe * H * 0.5], alpha: 1 - ex }, q => signalFigure(q, { ox: -W * 0.04, oy: H * 0.99, R, wMax, grow, seed: 5, broken: 12 }));
   // wordmark: NULL / PULSE, with the // as two giant pink cuts
   const size = T.fit('PULSE', H * 0.2, W * 0.94);
   const asm = ex ? (gi, pi) => ({ dx: (hash(gi, pi) - 0.5) * W * 1.1 * xe, dy: (hash(pi, gi) - 0.35) * H * 0.7 * xe, r: (hash(gi, pi, 7) - 0.5) * 2.4 * xe })
