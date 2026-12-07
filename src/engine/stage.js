@@ -1,0 +1,121 @@
+import { chartTimeline } from '../chart/timeline.js';
+import { ScoreKeeper } from './scoring.js';
+
+export const SIM_STEP = 1 / 240;
+export const MAX_CLOCK_GAP = 0.12;
+export const DASH_COOLDOWN = 0.46;
+export const WALK_SPEED = 580;
+const DASH_LENGTH = 0.16;
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+export class StageRun {
+  constructor({ track, rect, from, mode, startAt = Math.max(0, from), endAt, feedback = () => {} }) {
+    this.track = track;
+    this.rect = rect;
+    this.mode = mode;
+    this.feedback = feedback;
+    this.t = from;
+    this.timeline = chartTimeline(track.chart);
+    const attacks = new Set(track.chart.filter(e => e.hazard).map(e => e.group ?? e.id));
+    this.keeper = new ScoreKeeper({ hazardCount: attacks.size, beatSec: track.tempo.spb(0) });
+    const x = rect.l + rect.w / 2, y = rect.t + rect.h / 2;
+    this.player = { x, y, tx: x, ty: y, dx: 0, dy: -1, dashAt: -Infinity, dashUntil: -Infinity, coolUntil: -Infinity };
+    this.lastHitT = -Infinity;
+    this.startAt = startAt;
+    this.outroAt = endAt ?? (mode === 'stage' ? track.endAt : track.clearAt);
+    this.clearTime = Math.min(track.clearAt, this.outroAt);
+    this.result = null;
+    this.dashJudged = false;
+  }
+
+  resize(rect) {
+    const p = this.player, old = this.rect;
+    p.x = rect.l + (p.x - old.l) / Math.max(1, old.w) * rect.w;
+    p.y = rect.t + (p.y - old.t) / Math.max(1, old.h) * rect.h;
+    p.tx = p.x;
+    p.ty = p.y;
+    this.rect = rect;
+  }
+
+  drag(dx, dy) {
+    const p = this.player, r = this.rect;
+    if (this.result || this.t < p.dashUntil || this.t >= this.clearTime) return;
+    const m = Math.hypot(dx, dy);
+    if (m >= 1) { p.dx = dx / m; p.dy = dy / m; }
+    // Keep the virtual target near the core so a fast swipe doesn't queue movement.
+    p.tx = clamp(p.tx + dx * 1.25, Math.max(r.l, p.x - 72), Math.min(r.r, p.x + 72));
+    p.ty = clamp(p.ty + dy * 1.25, Math.max(r.t, p.y - 72), Math.min(r.b, p.y + 72));
+  }
+
+  release() {
+    const p = this.player;
+    p.tx = p.x;
+    p.ty = p.y;
+  }
+
+  dash(dx = 0, dy = 0, t = this.t) {
+    const p = this.player;
+    if (this.result || t < this.startAt || t >= this.clearTime || t < p.coolUntil) return false;
+    const m = Math.hypot(dx, dy);
+    if (m > 0) { p.dx = dx / m; p.dy = dy / m; }
+    p.dashAt = t;
+    p.dashUntil = t + DASH_LENGTH;
+    p.coolUntil = t + DASH_COOLDOWN;
+    this.dashJudged = false;
+    this.keeper.dashes++;
+    this.release();
+    this.feedback({ kind: 'dash' }, t, p);
+    return true;
+  }
+
+  advance(to) {
+    if (this.result || to < this.t) return true;
+    // Leave the checkpoint untouched. The caller pauses the transport and
+    // replays from this tick after a stall, including all intervening attacks.
+    if (to - this.t > MAX_CLOCK_GAP) return false;
+    while (!this.result && this.t + SIM_STEP <= to) this.step();
+    return true;
+  }
+
+  step() {
+    this.t += SIM_STEP;
+    const t = this.t, p = this.player, r = this.rect;
+    if (t >= this.outroAt) { this.finish(true); return; }
+    if (t >= this.clearTime) return;
+    const dashing = t >= p.dashAt && t < p.dashUntil;
+    if (dashing) {
+      const speed = clamp(r.w * 2.05, 570, 880);
+      p.x = clamp(p.x + p.dx * speed * SIM_STEP, r.l, r.r);
+      p.y = clamp(p.y + p.dy * speed * SIM_STEP, r.t, r.b);
+      this.release();
+    } else {
+      const dx = p.tx - p.x, dy = p.ty - p.y, distance = Math.hypot(dx, dy);
+      const k = distance ? Math.min(1 - Math.exp(-38 * SIM_STEP), WALK_SPEED * SIM_STEP / distance) : 0;
+      p.x += dx * k;
+      p.y += dy * k;
+    }
+    if (t < this.startAt) return;
+    const active = this.timeline.active(t);
+    for (const event of this.keeper.step(active, r, p.x, p.y, t, dashing)) {
+      if (event.kind === 'hit') this.lastHitT = t;
+      this.feedback(event, t, p);
+    }
+    if (this.keeper.failed) { this.finish(false); return; }
+    if (dashing && !this.dashJudged) {
+      const timing = this.keeper.dash(active, r, p.x, p.y, p.dashAt, t);
+      if (timing) {
+        this.dashJudged = true;
+        this.feedback(timing, t, p);
+      }
+    }
+  }
+
+  get progress() {
+    return this.result?.cleared ? 1 : clamp((this.t - this.startAt) / Math.max(SIM_STEP, this.outroAt - this.startAt), 0, 0.999);
+  }
+
+  finish(cleared) {
+    const score = this.keeper.finish(cleared);
+    this.result = Object.freeze({ ...score, mode: this.mode, progress: score.cleared ? 1 : this.progress });
+  }
+}

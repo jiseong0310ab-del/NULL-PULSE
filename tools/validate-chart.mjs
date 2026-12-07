@@ -1,30 +1,30 @@
 #!/usr/bin/env node
-// node tools/validate-chart.mjs [lost-signal]
-// Prints sync / telegraph / reachability / escape / density reports for a track chart.
 import { TRACK } from '../src/tracks/lost-signal/track.js';
 import { buildScore } from '../src/tracks/lost-signal/score.js';
 import { checkSync, checkTelegraphs, simulateReachability, checkEscape, densityProfile } from '../src/chart/validate.js';
-import { chartStats } from '../src/chart/schema.js';
 
-export const ARENAS = [
-  { name: 'iPhone SE (1st)', W: 320, H: 568 },
-  { name: 'iPhone SE 2/3', W: 375, H: 667 },
-  { name: 'iPhone 14/15', W: 390, H: 763 },
-  { name: 'iPhone Pro Max', W: 430, H: 839 },
-  { name: 'tablet / desktop column', W: 480, H: 700 },
+const arenas = [
+  [320, 418], [375, 517], [390, 613], [430, 689], [480, 550], [667, 300], [430, 760],
 ];
-
-const chart = TRACK.chart, beatSec = TRACK.tempo.spb(0);
-const score = buildScore();
-const out = { stats: chartStats(chart), density: densityProfile(chart) };
-out.sync = checkSync(chart, score);
-out.telegraph = checkTelegraphs(chart, { minWarnSec: TRACK.difficulty.minWarnSec });
-out.arenas = ARENAS.map(a => {
-  const r = simulateReachability(chart, { ...a, beatSec });
-  const e = checkEscape(chart, { ...a, beatSec });
-  return { name: a.name, reach: r.ok ? `ok (min reachable ${r.minReachableCells}/${r.cells} cells @${r.minReachAt.toFixed(2)}s, min safe ${(r.minSafeFrac * 100).toFixed(0)}% @${r.minSafeAt.toFixed(2)}s)` : `FAIL @${r.failAt.toFixed(2)}s ${r.active.join(', ')}`,
-    escape: e.errors.length ? e.errors : `ok (worst ${(e.worst.ratio * 100).toFixed(0)}% of budget at ${e.worst.at?.join(':')})` };
-});
-console.log(JSON.stringify(out, null, 1));
-const failed = out.sync.length || out.telegraph.length || out.arenas.some(a => a.reach.startsWith('FAIL') || Array.isArray(a.escape));
-process.exit(failed ? 1 : 0);
+const score = buildScore(), beatSec = TRACK.tempo.spb(0);
+let failed = false;
+for (const difficulty of TRACK.difficulties) {
+  const { chart, label, minWarnSec } = difficulty;
+  if (process.argv[2] && process.argv[2].toUpperCase() !== label) continue;
+  const issues = [...checkSync(chart, score), ...checkTelegraphs(chart, { minWarnSec })];
+  if (chart.some(e => e.hazard && e.tEnd > TRACK.clearAt)) issues.push('Hazard exceeds clear boundary');
+  console.log(label, densityProfile(chart), issues);
+  failed ||= issues.length > 0;
+  for (const [W, H] of arenas) {
+    const escape = checkEscape(chart, { W, H, beatSec });
+    for (const speed of [300, 420]) {
+      const reach = simulateReachability(chart, { W, H, beatSec, cell: 5, dt: 5 / speed, speed });
+      const ok = reach.ok && escape.errors.length === 0;
+      failed ||= !ok;
+      console.log(`  ${W}×${H} · ${speed}px/s · ${ok ? 'OK' : 'FAIL'}`,
+        reach.ok ? `min safe ${(reach.minSafeFrac * 100).toFixed(0)}%` : reach.active,
+        escape.errors.length ? escape.errors : `escape uses ≤${Math.ceil(escape.worst.ratio * 100)}% of budget`);
+    }
+  }
+}
+process.exitCode = failed ? 1 : 0;

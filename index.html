@@ -1,571 +1,131 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#09090B">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<title>NULL//PULSE</title>
-<style>
-:root { color-scheme: dark; --bg:#09090B; --fg:#FFFFFF; --accent:#FF1E56; }
-* { box-sizing:border-box; border-radius:0; -webkit-tap-highlight-color:transparent; }
-html,body { width:100%; height:100%; margin:0; overflow:hidden; overscroll-behavior:none; touch-action:none; background:var(--bg); color:var(--fg); font-family:"Courier New",monospace; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-body { display:flex; justify-content:center; position:fixed; inset:0; }
-#stage { position:relative; width:100%; max-width:480px; height:100vh; height:100dvh; overflow:hidden; touch-action:none; background:var(--bg); }
-#field { position:absolute; top:env(safe-area-inset-top,0px); bottom:env(safe-area-inset-bottom,0px); left:0; right:0; overflow:hidden; touch-action:none; }
-canvas { display:block; width:100%; height:100%; touch-action:none; }
-button { appearance:none; -webkit-appearance:none; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--fg); padding:12px; cursor:pointer; touch-action:none; }
-button:active { background:var(--fg); color:var(--bg); }
-button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-#pause { position:absolute; z-index:2; right:25px; bottom:24px; min-height:44px; padding:8px; font-size:10px; border:0; }
-#overlay { position:absolute; z-index:3; inset:0; display:flex; align-items:center; justify-content:center; padding:26px; background:transparent; }
-[hidden] { display:none!important; }
-.panel { position:relative; width:100%; max-width:390px; padding:24px 18px 18px; border:1px solid var(--fg); background:var(--bg); }
-.panel::before,.panel::after { content:""; position:absolute; width:12px; height:12px; background:var(--fg); }
-.panel::before { top:-1px; left:-1px; clip-path:polygon(0 0,100% 0,0 100%); }
-.panel::after { bottom:-1px; right:-1px; clip-path:polygon(100% 0,100% 100%,0 100%); }
-.kicker { display:flex; justify-content:space-between; gap:8px; font-size:10px; letter-spacing:.05em; }
-.hot { color:var(--accent); }
-h1 { font-size:clamp(29px,9vw,52px); line-height:.9; letter-spacing:-.09em; margin:25px 0 12px; font-weight:900; white-space:nowrap; }
-h1 span { color:var(--accent); }
-#heading.error { font-size:clamp(22px,7vw,36px); letter-spacing:-.065em; white-space:normal; line-height:1.02; }
-#status { font-size:11px; line-height:1.55; margin:0 0 20px; }
-.metrics { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--fg); border-bottom:1px solid var(--fg); margin:0 0 20px; }
-.metrics>div { padding:10px 0; }
-.metrics>div+div { padding-left:12px; border-left:1px solid var(--fg); }
-.metrics small { display:block; font-size:9px; margin-bottom:5px; }
-.metrics strong { font-size:19px; }
-#primary { width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; font-weight:bold; min-height:48px; font-size:13px; }
-#primary b { color:var(--accent); }
-#primary:active b { color:var(--bg); }
-#settings { display:flex; justify-content:space-between; gap:8px; margin-top:10px; }
-#settings button { flex:1; padding:8px 4px; font-size:10px; min-height:38px; }
-#hint { font-size:10px; line-height:1.5; margin:14px 0 0; }
-@media(max-height:560px) { .panel { padding:14px; } h1 { margin:12px 0 8px; } #status,.metrics { margin-bottom:10px; } #hint { margin-top:8px; } }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#09090B">
+  <meta name="description" content="박자를 읽고 신호를 따라가는 리듬 액션 게임 NULL//PULSE.">
+  <title>NULL//PULSE</title>
+  <link rel="stylesheet" href="./src/app/game.css">
 </head>
 <body>
-<main id="stage" aria-label="NULL PULSE rhythm action game">
-  <div id="field">
-    <canvas id="game" aria-label="Game arena"></canvas>
-    <button id="pause" hidden aria-label="Pause game">[ II ]</button>
-    <div id="overlay">
-      <section class="panel" aria-label="System console">
-        <div class="kicker"><span>NULL.OS / R.01</span><span id="tag" class="hot">● STANDBY</span></div>
-        <h1 id="heading">NULL<span>//</span>PULSE</h1>
-        <p id="status">SIGNAL DETECTED.<br>MOVE BETWEEN THE BEATS.</p>
-        <div class="metrics"><div><small id="metricLabel">CLOCK / BPM</small><strong id="metric">130.0</strong></div><div><small>BEST_SYNC</small><strong id="best">000000</strong></div></div>
-        <button id="primary"><span id="action">[ TAP_TO_SYNC ]</span><b>»</b></button>
-        <div id="settings"><button id="audioToggle" aria-pressed="true">AUDIO / ON</button><button id="flashToggle" aria-pressed="true">FLASH / ON</button></div>
-        <p id="hint">DRAG // RELATIVE MOVE<br>FLICK / DOUBLE TAP // PHASE_DASH<br>WHITE = WARNING. PINK = IMPACT.<br>FLASHING EFFECTS: TOGGLE FLASH TO DISABLE.</p>
-      </section>
+  <main id="shell">
+    <header id="navigation" class="navigation">
+      <a class="brand" href="./" aria-label="NULL//PULSE 타이틀">NULL<span>//</span>PULSE</a>
+      <button id="settings-open" class="quiet short" type="button">설정 <span aria-hidden="true">↗</span></button>
+    </header>
+
+    <section id="title" class="title scene" aria-labelledby="title-name">
+      <div class="cover title-cover" aria-hidden="true"><img src="./assets/art/lost-signal.svg" alt=""></div>
+      <div class="title-copy">
+        <p class="eyebrow">RHYTHM ACTION</p>
+        <h1 id="title-name">NULL<span>//</span><br>PULSE</h1>
+        <p class="lede">박자를 읽고, 위험을 가로지르세요.</p>
+        <button id="enter" class="primary" type="button">플레이 <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="library" class="library scene" aria-labelledby="library-name" hidden>
+      <div class="list-head">
+        <button id="title-back" class="quiet" type="button" aria-label="타이틀로 돌아가기">←</button>
+        <h1 id="library-name">곡 선택</h1>
+        <span id="track-number" class="eyebrow"></span>
+      </div>
+      <article class="album">
+        <div class="cover album-cover">
+          <img id="album-art" width="640" height="640" alt="">
+          <button id="sample" class="sample" type="button" aria-pressed="false"><span aria-hidden="true">▶</span> 미리 듣기</button>
+        </div>
+        <div class="album-copy">
+          <nav id="track-nav" aria-label="곡 탐색" hidden>
+            <button id="previous" class="quiet" type="button" aria-label="이전 곡">←</button>
+            <button id="next" class="quiet" type="button" aria-label="다음 곡">→</button>
+          </nav>
+          <h2 id="song"></h2>
+          <div class="metadata"><strong id="bpm"></strong><span id="genre"></span></div>
+          <div id="difficulties" class="difficulties" role="group" aria-label="난이도"></div>
+          <p id="challenge"></p>
+          <div class="best"><div><small>최고 랭크</small><strong id="best-rank">—</strong></div><div><small>최고 점수</small><strong id="best-score">—</strong></div></div>
+          <div class="actions">
+            <button id="start" type="button" class="primary">스테이지 시작 <span aria-hidden="true">→</span></button>
+            <button id="practice" type="button" class="secondary">구간 연습</button>
+          </div>
+          <p id="status" role="status" hidden></p>
+        </div>
+      </article>
+    </section>
+
+    <section id="game" class="game scene" aria-label="플레이" hidden>
+      <div class="game-content">
+        <header class="game-head">
+          <strong id="game-song"></strong>
+          <div class="reading"><small>점수</small><b id="score">000000</b></div>
+          <div class="reading"><small>콤보</small><b id="combo">0</b></div>
+          <button id="pause" type="button" aria-label="일시정지"><span aria-hidden="true">Ⅱ</span></button>
+        </header>
+        <progress id="progress" class="progress" max="1" value="0" aria-label="곡 진행률"></progress>
+        <div id="field" class="field">
+          <canvas id="arena" aria-label="드래그로 이동, 플릭 또는 두 번 탭으로 대시"></canvas>
+          <div id="count" class="count" aria-hidden="true"></div>
+          <div id="guide" class="guide" hidden><b>붉은 공격을 피하세요</b><span>드래그로 이동 · 플릭 또는 두 번 탭으로 대시</span></div>
+          <output id="feedback" class="feedback"></output>
+        </div>
+        <footer class="game-foot">
+          <div><small>체력</small><div id="health" class="health" role="meter" aria-label="체력" aria-valuemin="0" aria-valuemax="4" aria-valuenow="4"><i></i><i></i><i></i><i></i></div></div>
+          <div id="beats" class="beats" role="img" aria-label="박자"><i></i><i></i><i></i><i></i></div>
+          <div><small>대시</small><progress id="dash" class="dash" max="1" value="1" aria-label="대시 충전"></progress></div>
+        </footer>
+      </div>
+    </section>
+
+    <section id="result" class="result scene" aria-labelledby="result-title" hidden>
+      <div id="rank" class="rank" aria-label="랭크"></div>
+      <div class="result-copy">
+        <p id="result-track" class="eyebrow"></p>
+        <h1 id="result-title"></h1>
+        <div id="result-score" class="result-score"></div>
+        <p id="record" role="status" hidden></p>
+        <dl id="stats" class="stats"></dl>
+        <div class="actions">
+          <button id="retry" class="primary" type="button">재도전 <span aria-hidden="true">→</span></button>
+          <button id="result-back" class="secondary" type="button">곡 선택</button>
+          <button id="next-track" class="secondary" type="button" hidden>다음 곡</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-heading"><h2 id="settings-title">설정</h2><button data-close class="quiet short" type="button" aria-label="닫기">×</button></div>
+    <div class="settings-list">
+      <label>음악 볼륨 <output id="music-value"></output><input id="music" type="range" min="0" max="100"></label>
+      <label>효과음 볼륨 <output id="sfx-value"></output><input id="sfx" type="range" min="0" max="100"></label>
+      <label>오디오 싱크 보정 <output id="offset-value"></output><input id="offset" type="range" min="-200" max="200" step="5" aria-describedby="offset-help"></label>
+      <p id="offset-help">소리가 화면보다 늦게 들리면 값을 낮추세요.</p>
+      <label class="switch">모션 감소 <input id="reduced" type="checkbox"></label>
+      <label class="switch">저사양 그래픽 <input id="low" type="checkbox"></label>
+      <label class="switch">클라이맥스 화면 반전 <input id="flash" type="checkbox"></label>
+      <label class="switch">햅틱 <input id="haptics" type="checkbox"></label>
     </div>
-  </div>
-</main>
-<script>
-// [A] 디자인 시스템 팔레트 & 상태
-const PALETTE = { bg: '#09090B', fg: '#FFFFFF', accent: '#FF1E56' };
-const FX = {
-  invertTimer: 0,
-  shake: 0,
-  particles: [],
-  triggerImpact(invertSec = 0.08, shakePower = 12) {
-    this.invertTimer = Math.max(this.invertTimer, invertSec);
-    this.shake = Math.max(this.shake, shakePower);
-  },
-  // 체커보드 픽셀 파편 생성기 (둥근 파티클 대신 사각 픽셀 글리치)
-  spawnGlitchPixels(x, y, color = PALETTE.accent, count = 18) {
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 80 + Math.random() * 260;
-      const size = [4, 6, 8, 12][Math.floor(Math.random() * 4)];
-      this.particles.push({
-        x, y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        size, color,
-        life: 0.25 + Math.random() * 0.25,
-        maxLife: 0.5
-      });
-    }
-  }
-};
+  </dialog>
 
-// [B] 0.08초 풀스크린 반전(Invert) & 픽셀 파티클 렌더러 (iOS/Android 100% 호환)
-function renderVisualFX(ctx, w, h, dt) {
-  // 픽셀 파티클 업데이트 및 렌더링
-  for (let i = FX.particles.length - 1; i >= 0; i--) {
-    const p = FX.particles[i];
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.vx *= 0.92;
-    p.vy *= 0.92;
-    p.life -= dt;
-    if (p.life <= 0) { FX.particles.splice(i, 1); continue; }
-    // 깜빡이는 글리치 효과
-    if (Math.random() > 0.2) {
-      ctx.fillStyle = p.color;
-      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
-    }
-  }
+  <dialog id="practice-picker" aria-labelledby="practice-title">
+    <div class="dialog-heading"><h2 id="practice-title">구간 연습</h2><button data-close class="quiet short" type="button" aria-label="닫기">×</button></div>
+    <label class="switch">메트로놈 <input id="metronome" type="checkbox"></label>
+    <div id="sections" class="sections"></div>
+  </dialog>
 
-  // 순간 흑백/보색 반전 (difference 블렌딩으로 모바일 브라우저 완벽 지원)
-  if (FX.invertTimer > 0) {
-    FX.invertTimer -= dt;
-    ctx.save();
-    ctx.globalCompositeOperation = 'difference';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
-  }
-}
+  <dialog id="paused" aria-labelledby="paused-title">
+    <div class="dialog-heading"><h2 id="paused-title">일시정지</h2></div>
+    <p id="pause-reason"></p>
+    <div class="pause-actions">
+      <button id="resume" class="primary" type="button">이어하기 <span aria-hidden="true">→</span></button>
+      <button id="pause-retry" class="secondary" type="button">처음부터</button>
+      <button id="pause-settings" class="secondary" type="button">설정</button>
+      <button id="pause-exit" class="quiet" type="button">곡 선택</button>
+    </div>
+  </dialog>
 
-// [C] 키네틱 HUD 프레임 & 십자선 렌더링 (모서리 브라켓 + 시스템 로그)
-function drawTacticalHUD(ctx, w, h, score, combo, beatPhase) {
-  const pad = 16;
-  const len = 18;
-  ctx.strokeStyle = PALETTE.fg;
-  ctx.lineWidth = 1.5;
-
-  // 4개 모서리 직각 브라켓 ([ ])
-  ctx.beginPath();
-  ctx.moveTo(pad, pad + len); ctx.lineTo(pad, pad); ctx.lineTo(pad + len, pad);
-  ctx.moveTo(w - pad - len, pad); ctx.lineTo(w - pad, pad); ctx.lineTo(w - pad, pad + len);
-  ctx.moveTo(pad, h - pad - len); ctx.lineTo(pad, h - pad); ctx.lineTo(pad + len, h - pad);
-  ctx.moveTo(w - pad - len, h - pad); ctx.lineTo(w - pad, h - pad); ctx.lineTo(w - pad, h - pad - len);
-  ctx.stroke();
-
-  // 중앙 배경 비트 반응형 미세 십자선 & 동심원
-  const cx = w / 2, cy = h / 2;
-  const pulseR = 60 + (1 - beatPhase) * 28;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(cx, cy, pulseR, 0, Math.PI * 2);
-  ctx.moveTo(cx - 12, cy); ctx.lineTo(cx + 12, cy);
-  ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 12);
-  ctx.stroke();
-
-  // 상단 모노스페이스 시스템 타이포그래피
-  ctx.fillStyle = PALETTE.fg;
-  ctx.font = '700 13px "Courier New", monospace';
-  ctx.textAlign = 'left';
-  ctx.fillText(`SYNC_SCORE // ${String(score).padStart(6, '0')}`, pad + 10, pad + 22);
-  
-  ctx.fillStyle = combo > 1 ? PALETTE.accent : 'rgba(255,255,255,0.5)';
-  ctx.fillText(`GRAZE_CHAIN x${combo}`, pad + 10, pad + 40);
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(255,255,255,0.45)';
-  ctx.font = '11px "Courier New", monospace';
-  ctx.fillText(`130_BPM // SYS.OK`, w - pad - 10, pad + 22);
-}
-
-// [D] 외부 음원 없이 130 BPM 사이버 비트를 실시간 합성하고 박자 시계를 제공하는 엔진
-class CyberBeatEngine {
-  constructor(bpm = 130) {
-    this.bpm = bpm;
-    this.secPerBeat = 60 / bpm;
-    this.ctx = null;
-    this.startTime = 0;
-    this.lastBeatIndex = -1;
-    this.isPlaying = false;
-  }
-  start() {
-    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (this.ctx.state === 'suspended') this.ctx.resume();
-    this.startTime = this.ctx.currentTime;
-    this.lastBeatIndex = -1;
-    this.isPlaying = true;
-  }
-  // 현재 정확한 박자 정보 반환 (onBeat: 정박자 트리거, phase: 0.0~1.0 진행률)
-  update() {
-    if (!this.isPlaying || !this.ctx) return { beat: 0, phase: 0, onBeat: false };
-    const elapsed = this.ctx.currentTime - this.startTime;
-    const totalBeats = elapsed / this.secPerBeat;
-    const currentBeat = Math.floor(totalBeats);
-    const phase = totalBeats - currentBeat;
-    let onBeat = false;
-    if (currentBeat > this.lastBeatIndex) {
-      this.lastBeatIndex = currentBeat;
-      onBeat = true;
-      this.playSynthDrum(currentBeat);
-    }
-    return { beat: currentBeat, phase, onBeat };
-  }
-  playSynthDrum(beat) {
-    const t = this.ctx.currentTime;
-    // 킥 드럼 (매 박자)
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(140, t);
-    osc.frequency.exponentialRampToValueAtTime(32, t + 0.12);
-    gain.gain.setValueAtTime(0.45, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-    osc.connect(gain); gain.connect(this.ctx.destination);
-    osc.start(t); osc.stop(t + 0.16);
-
-    // 2, 4박자 날카로운 글리치 스네어/하이햇
-    if (beat % 2 === 1) {
-      const nOsc = this.ctx.createOscillator();
-      const nGain = this.ctx.createGain();
-      nOsc.type = 'sawtooth';
-      nOsc.frequency.setValueAtTime(900, t);
-      nOsc.frequency.exponentialRampToValueAtTime(120, t + 0.06);
-      nGain.gain.setValueAtTime(0.18, t);
-      nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-      nOsc.connect(nGain); nGain.connect(this.ctx.destination);
-      nOsc.start(t); nOsc.stop(t + 0.08);
-    }
-  }
-}
-
-// [E] Game integration: the supplied A–D engines above are unchanged.
-(() => {
-'use strict';
-const $ = id => document.getElementById(id);
-const canvas = $('game'), field = $('field'), ctx = canvas.getContext('2d', {alpha:false});
-const beatEngine = new CyberBeatEngine(130);
-const SPB = beatEngine.secPerBeat, TAU = Math.PI*2;
-const CORE = 7, GRAZE = 15, DASH_TIME = .16, DASH_COOLDOWN = .34;
-const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
-const rand = (a,b) => a+Math.random()*(b-a);
-const angleDiff = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
-const padScore = n => String(n).padStart(6,'0');
-function read(key,fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
-function write(key,value) { try { localStorage.setItem(key,String(value)); } catch {} }
-let W=390,H=844,DPR=1, mode='ready', busy=false, score=0, combo=0, maxCombo=0;
-let best = Math.max(0,Number(read('nullpulse.best',0))||0);
-let sound = read('nullpulse.sound','1')==='1';
-let flash = read('nullpulse.flash',matchMedia('(prefers-reduced-motion: reduce)').matches?'0':'1')==='1';
-let attacks=[], trail=[], notices=[], lastGrazeBeat=-999, lastFlash=-999;
-let now=0, simTime=0, beat=0, phase=0, lastFrame=performance.now(), pauseAt=0;
-let player={x:W/2,y:H/2,tx:W/2,ty:H/2,dx:Math.SQRT1_2,dy:-Math.SQRT1_2,dashUntil:-1,coolUntil:-1};
-let pointer=null,lastTap=null, activeKeys=new Set();
-// Muting gates the original drum method without suspending the audio clock.
-const originalDrum=beatEngine.playSynthDrum.bind(beatEngine);
-beatEngine.playSynthDrum = b => { if(sound) originalDrum(b); };
-function settingsUI(){
-  $('audioToggle').textContent=`AUDIO / ${sound?'ON':'OFF'}`;
-  $('audioToggle').setAttribute('aria-pressed',String(sound));
-  $('flashToggle').textContent=`FLASH / ${flash?'ON':'OFF'}`;
-  $('flashToggle').setAttribute('aria-pressed',String(flash));
-}
-$('audioToggle').addEventListener('click',()=>{sound=!sound;write('nullpulse.sound',+sound);settingsUI();});
-$('flashToggle').addEventListener('click',()=>{flash=!flash;FX.invertTimer=0;FX.shake=0;write('nullpulse.flash',+flash);settingsUI();});
-settingsUI();overlay('ready');
-function bounds(){ const l=12,r=Math.max(l,W-12),t=Math.min(78,H*.25),b=Math.max(t,H-65);return {l,r,t,b}; }
-function contain(){const b=bounds();player.x=clamp(player.x,b.l,b.r);player.y=clamp(player.y,b.t,b.b);player.tx=clamp(player.tx,b.l,b.r);player.ty=clamp(player.ty,b.t,b.b);}
-function resize(){
-  const rect=field.getBoundingClientRect();const nw=Math.max(1,rect.width),nh=Math.max(1,rect.height);
-  const changed=Math.abs(nw-W)>2||Math.abs(nh-H)>2;
-  if(changed&&mode==='playing') pause('VIEWPORT_CHANGED');
-  const sx=nw/W,sy=nh/H;
-  player.x*=sx;player.y*=sy;player.tx*=sx;player.ty*=sy;
-  W=nw;H=nh;DPR=Math.min(3,window.devicePixelRatio||1);
-  canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);
-  ctx.setTransform(DPR,0,0,DPR,0,0);contain();
-  if(changed&&mode==='paused'){attacks=[];trail=[];FX.particles=[];}
-  if(mode==='ready'){player.x=player.tx=W/2;player.y=player.ty=H/2;}
-}
-new ResizeObserver(resize).observe(field);resize();
-function reset(){
-  score=combo=maxCombo=0;beat=phase=now=simTime=0;lastGrazeBeat=lastFlash=-999;
-  attacks=[];trail=[];notices=[];FX.particles=[];FX.invertTimer=FX.shake=0;
-  pointer=lastTap=null;activeKeys.clear();
-  player={x:W/2,y:H/2,tx:W/2,ty:H/2,dx:Math.SQRT1_2,dy:-Math.SQRT1_2,dashUntil:-1,coolUntil:-1};contain();
-}
-function overlay(kind,reason=''){
-  $('overlay').hidden=false;$('pause').hidden=true;
-  const head=$('heading');head.classList.toggle('error',kind!=='ready');
-  $('best').textContent=padScore(best);
-  if(kind==='ready') return;
-  if(kind==='dead'){
-    head.textContent='SYS.ERR // SIGNAL_LOST';$('tag').textContent='× OFFLINE';
-    $('status').textContent=`${reason} / BEAT ${String(beat).padStart(3,'0')} / PEAK_CHAIN x${maxCombo}`;
-    $('action').textContent='[ RECONNECT ]';
-  }else{
-    head.textContent='SYS.HALT // SUSPENDED';$('tag').textContent='II PAUSED';
-    $('status').textContent=reason||'CLOCK HELD. AWAITING INPUT.';$('action').textContent='[ RESUME_SYNC ]';
-  }
-  $('metricLabel').textContent='SYNC_SCORE';$('metric').textContent=padScore(score);
-  $('hint').textContent='DRAG // MOVE · FLICK / DOUBLE TAP // DASH';
-}
-function storeBest(){ if(score>best){best=score;write('nullpulse.best',best);} }
-async function startOrResume(){
-  if(busy||mode==='playing')return;busy=true;
-  try{
-    if(mode==='paused'){
-      // Pause preserves the beat clock and obstacle ages; compensate for any elapsed audio time.
-      if(beatEngine.ctx.state!=='running')await beatEngine.ctx.resume();
-      beatEngine.startTime+=Math.max(0,beatEngine.ctx.currentTime-pauseAt);
-      beatEngine.isPlaying=true;
-    }else{
-      reset();beatEngine.start();
-      if(beatEngine.ctx.state!=='running')await beatEngine.ctx.resume();
-      // Establish beat zero after the user-gesture audio unlock has completed.
-      beatEngine.startTime=beatEngine.ctx.currentTime;beatEngine.lastBeatIndex=-1;
-    }
-    if(beatEngine.ctx.state!=='running')throw new Error('Audio clock unavailable');
-    mode='playing';$('overlay').hidden=true;$('pause').hidden=false;
-    lastFrame=performance.now();
-  }catch(e){beatEngine.isPlaying=false;$('status').textContent='SYS.ERR // AUDIO_CLOCK_LOCKED. TAP TO RETRY.';}
-  finally{busy=false;}
-}
-$('primary').addEventListener('click',startOrResume);
-function pause(reason=''){
-  if(mode!=='playing')return;
-  mode='paused';beatEngine.isPlaying=false;pauseAt=beatEngine.ctx.currentTime;
-  beatEngine.ctx.suspend().catch(()=>{});
-  pointer=lastTap=null;activeKeys.clear();player.tx=player.x;player.ty=player.y;
-  FX.invertTimer=FX.shake=0;storeBest();overlay('paused',reason);
-}
-$('pause').addEventListener('click',()=>pause());
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause('SIGNAL_BACKGROUND');});
-window.addEventListener('pagehide',()=>pause('SIGNAL_BACKGROUND'));
-window.addEventListener('blur',()=>{if(mode==='playing')pause('SIGNAL_FOCUS_LOST');});
-function die(reason){
-  if(mode!=='playing')return;mode='dead';beatEngine.isPlaying=false;
-  beatEngine.ctx.suspend().catch(()=>{});storeBest();
-  FX.spawnGlitchPixels(player.x,player.y,PALETTE.accent,28);FX.shake=flash?12:0;
-  pointer=lastTap=null;activeKeys.clear();overlay('dead',reason);
-}
-// [F] Beat-gated pattern scheduler. Every object has its own immutable target beat.
-function makeLaser(at,level){
-  const angles=Math.floor(at/4)%2===0?[0,Math.PI/2]:[Math.PI/4,-Math.PI/4];
-  const x=player.x,y=player.y, len=Math.hypot(W,H)*1.5;
-  const lines=angles.map(a=>({x,y,ux:Math.cos(a),uy:Math.sin(a),len}));
-  return {kind:'laser',at,active:false,scored:false,lines,width:Math.min(13,8+level*.6),duration:SPB*.38};
-}
-function makeRing(at,level){
-  const x=player.x,y=player.y;
-  const r0=Math.max(Math.hypot(x,y),Math.hypot(W-x,y),Math.hypot(x,H-y),Math.hypot(W-x,H-y))-18;
-  const b=bounds();let gap=Math.atan2((b.t+b.b)/2-y,(b.l+b.r)/2-x);
-  if(Math.hypot(W/2-x,H/2-y)<50)gap=rand(-Math.PI,Math.PI);
-  gap+=rand(-.28,.28);
-  return {kind:'ring',at,active:false,scored:false,x,y,r0,gap,half:Math.max(.43,.84-level*.035),width:7,duration:SPB*Math.max(1.35,2.15-level*.06)};
-}
-function makeBlocks(at,level){
-  const vertical=(Math.floor(at/8)+Math.floor(at/4))%2===0, positive=Math.floor(at/8)%2===0;
-  const cross=vertical?W:H, along=vertical?H:W;
-  const count=Math.min(6,3+Math.floor(level/2));
-  const size=Math.min(30,Math.max(14,cross/(count*2.6)));
-  const from=positive?-size*.22:along+size*.22,to=positive?along+size:-size;
-  const slots=[];const safe=Math.floor(rand(0,count+1));
-  for(let i=0;i<=count;i++){
-    if(i===safe)continue;
-    const lane=(i+.5)*cross/(count+1);
-    slots.push({lane,scored:false});
-  }
-  return {kind:'blocks',at,active:false,vertical,from,to,size,slots,duration:SPB*Math.max(1.7,2.8-level*.09)};
-}
-function difficulty(b){return Math.min(12,Math.floor(b/12));}
-function onBeat(b){
-  if(b>0)score+=10;
-  if(b-lastGrazeBeat>4)combo=0;
-  // No late activations: a stalled frame may not introduce an untelegraphed attack.
-  attacks=attacks.filter(a=>a.active||a.at>=b);
-  for(const a of attacks)if(!a.active&&a.at===b){a.active=true;a.start=b*SPB;if(flash)FX.shake=Math.max(FX.shake,2.5);}
-  const slot=b%8, level=difficulty(b);
-  // Two warm-up beats, then a structured 8-beat phrase. Higher levels add attacks.
-  if(b<1)return;
-  const at=b+1;
-  if(slot===1||slot===5||(level>=2&&slot===3))attacks.push(makeLaser(at,level));
-  else if(slot===3||(level>=5&&slot===0))attacks.push(makeRing(at,level));
-  else if(slot===6||(level>=4&&slot===2))attacks.push(makeBlocks(at,level));
-  if(level>=2&&slot===7)attacks.push(makeRing(at,level));
-}
-function progress(a,t){return clamp((t-a.start)/a.duration,0,1);}
-function ringR(a,t){return a.r0*(1-progress(a,t));}
-function blockPos(a,t,s){const q=a.from+(a.to-a.from)*progress(a,t);return a.vertical?{x:s.lane,y:q}:{x:q,y:s.lane};}
-// Signed distance to the visible hazard; CORE is added in the collision stage.
-function laserDistance(a,x,y){let d=Infinity;for(const l of a.lines){d=Math.min(d,Math.abs((x-l.x)*l.uy-(y-l.y)*l.ux)-a.width/2);}return d;}
-function ringDistance(a,x,y,t){
-  const dx=x-a.x,dy=y-a.y,r=Math.hypot(dx,dy),R=ringR(a,t),ang=Math.atan2(dy,dx);
-  const rel=angleDiff(ang,a.gap);
-  if(Math.abs(rel)>=a.half)return Math.abs(r-R)-a.width/2;
-  // Inside the escape gap, only the two actual arc endpoints can collide.
-  const edge=a.gap+(rel<0?-a.half:a.half);
-  return Math.hypot(dx-Math.cos(edge)*R,dy-Math.sin(edge)*R)-a.width/2;
-}
-function boxDistance(x,y,cx,cy,half){const dx=Math.abs(x-cx)-half,dy=Math.abs(y-cy)-half;return Math.hypot(Math.max(dx,0),Math.max(dy,0))+Math.min(Math.max(dx,dy),0);}
-function blockDistance(a,s,x,y,t){
-  const p=blockPos(a,t,s),tile=a.size/3;let d=Infinity;
-  for(let j=0;j<3;j++)for(let i=0;i<3;i++)if((i+j)%2===0){d=Math.min(d,boxDistance(x,y,p.x+(i-1)*tile,p.y+(j-1)*tile,tile/2));}
-  return d;
-}
-function award(entity,dash,x,y,t){
-  if(entity.scored)return;entity.scored=true;combo++;maxCombo=Math.max(maxCombo,combo);lastGrazeBeat=beat;
-  const points=(dash?180:90)*Math.min(combo,10);score+=points;
-  // Per-obstacle score; a small refractory interval limits repeated full-screen flashes.
-  const existingFlash=FX.invertTimer;
-  FX.triggerImpact(0.08,10);
-  if(!flash)FX.invertTimer=0;else if(t-lastFlash<.35)FX.invertTimer=existingFlash;else lastFlash=t;
-  if(!flash)FX.shake=0;
-  FX.spawnGlitchPixels(x,y,PALETTE.accent,18);
-  notices.push({x,y,text:`${dash?'PHASE':'GRAZE'} +${points}`,until:t+.55});
-  if(notices.length>6)notices.shift();
-}
-function checkCollisions(t){
-  if(mode!=='playing')return;
-  const contacts=[];const x=player.x,y=player.y,dash=t<player.dashUntil;
-  for(const a of attacks){
-    if(!a.active||t<a.start||t>=a.start+a.duration)continue;
-    if(a.kind==='blocks')for(const s of a.slots)contacts.push({entity:s,d:blockDistance(a,s,x,y,t),kind:'BLOCK'});
-    else contacts.push({entity:a,d:a.kind==='laser'?laserDistance(a,x,y):ringDistance(a,x,y,t),kind:a.kind.toUpperCase()});
-  }
-  // Lethal contact takes precedence over non-dash grazing on the same step.
-  if(!dash){const fatal=contacts.find(c=>c.d<=CORE);if(fatal){die(`COLLISION_${fatal.kind}`);return;}}
-  for(const c of contacts)if(c.d<=CORE+GRAZE)award(c.entity,dash,x,y,t);
-}
-// [G] Relative pointer input and short invulnerability dash.
-function clock(){return mode==='playing'&&beatEngine.ctx?Math.max(0,beatEngine.ctx.currentTime-beatEngine.startTime):now;}
-function dash(dx,dy){
-  if(mode!=='playing')return false;
-  const t=clock();if(t<player.coolUntil)return false;
-  const mag=Math.hypot(dx,dy);if(mag<.01){dx=player.dx;dy=player.dy;}else{dx/=mag;dy/=mag;}
-  player.dx=dx;player.dy=dy;player.dashUntil=t+DASH_TIME;player.coolUntil=t+DASH_COOLDOWN;
-  player.tx=player.x;player.ty=player.y;
-  trail.push({x:player.x,y:player.y,t});
-  return true;
-}
-function pointerDown(e){
-  if(mode!=='playing'||pointer||e.button>0)return;
-  e.preventDefault();canvas.setPointerCapture(e.pointerId);
-  const t=performance.now();pointer={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t,samples:[{x:e.clientX,y:e.clientY,t}],moved:0,flicked:false};
-  if(lastTap&&t-lastTap.t<280&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<38){dash(player.dx,player.dy);lastTap=null;pointer.flicked=true;}
-}
-function pointerMove(e){
-  if(mode!=='playing'||!pointer||pointer.id!==e.pointerId)return;
-  e.preventDefault();const p=pointer,t=performance.now(),dx=e.clientX-p.x,dy=e.clientY-p.y;
-  p.x=e.clientX;p.y=e.clientY;p.moved+=Math.hypot(dx,dy);p.samples.push({x:p.x,y:p.y,t});
-  while(p.samples.length>2&&t-p.samples[0].t>85)p.samples.shift();
-  const s=p.samples[0],vx=p.x-s.x,vy=p.y-s.y,dist=Math.hypot(vx,vy),ms=t-s.t;
-  if(!p.flicked&&ms>=8&&ms<=130&&dist>=28&&dist/ms>1.15){p.flicked=dash(vx,vy);}
-  if(Math.hypot(dx,dy)>1){const m=Math.hypot(dx,dy);if(clock()>=player.dashUntil){player.dx=dx/m;player.dy=dy/m;}}
-  if(clock()>=player.dashUntil){player.tx+=dx;player.ty+=dy;contain();}
-}
-function pointerEnd(e,cancel=false){
-  if(!pointer||pointer.id!==e.pointerId)return;
-  const p=pointer,t=performance.now();pointer=null;
-  if(!cancel&&mode==='playing'){
-    const s=p.samples.find(v=>t-v.t<=110)||p.samples[p.samples.length-1];
-    const dx=e.clientX-s.x,dy=e.clientY-s.y,d=Math.hypot(dx,dy),ms=t-s.t;
-    if(!p.flicked&&d>=24&&ms>0&&ms<=110&&d/ms>1.05)p.flicked=dash(dx,dy);
-    if(!p.flicked&&p.moved<12&&t-p.t<230)lastTap={x:e.clientX,y:e.clientY,t};else lastTap=null;
-  }else lastTap=null;
-  if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
-}
-canvas.addEventListener('pointerdown',pointerDown,{passive:false});
-canvas.addEventListener('pointermove',pointerMove,{passive:false});
-canvas.addEventListener('pointerup',e=>pointerEnd(e));
-canvas.addEventListener('pointercancel',e=>pointerEnd(e,true));
-canvas.addEventListener('lostpointercapture',e=>{if(pointer?.id===e.pointerId){pointer=null;lastTap=null;}});
-for(const event of ['touchmove','gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>{if(e.cancelable)e.preventDefault();},{passive:false});
-document.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('keydown',e=>{if(mode!=='playing')return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Escape'].includes(e.key)){e.preventDefault();if(e.key==='Escape')pause();else if(e.key===' '&&!e.repeat)dash(player.dx,player.dy);else activeKeys.add(e.key);}});
-window.addEventListener('keyup',e=>activeKeys.delete(e.key));
-function moveStep(dt,t){
-  const dashing=t<player.dashUntil;
-  if(dashing){const speed=Math.min(900,Math.max(580,W*1.95));player.x+=player.dx*speed*dt;player.y+=player.dy*speed*dt;player.tx=player.x;player.ty=player.y;}
-  else{
-    const kx=+activeKeys.has('ArrowRight')-+activeKeys.has('ArrowLeft'),ky=+activeKeys.has('ArrowDown')-+activeKeys.has('ArrowUp');
-    if(kx||ky){const m=Math.hypot(kx,ky);player.dx=kx/m;player.dy=ky/m;player.tx+=kx/m*260*dt;player.ty+=ky/m*260*dt;}
-    contain();const smooth=1-Math.exp(-dt*32);player.x+=(player.tx-player.x)*smooth;player.y+=(player.ty-player.y)*smooth;
-  }
-  contain();
-  if(dashing&&(!trail.length||t-trail[trail.length-1].t>.014))trail.push({x:player.x,y:player.y,t});
-  checkCollisions(t);
-}
-// [H] Crisp vector rendering. Beam thickness is filled geometry, never glow.
-function line(x1,y1,x2,y2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
-function diamond(x,y,r,filled){ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();if(filled)ctx.fill();else ctx.stroke();}
-function drawLaser(a){
-  ctx.save();ctx.strokeStyle=a.active?PALETTE.accent:PALETTE.fg;ctx.fillStyle=PALETTE.accent;
-  ctx.lineWidth=1;ctx.setLineDash(a.active?[]:[5,7]);
-  for(const l of a.lines){
-    const x1=l.x-l.ux*l.len,y1=l.y-l.uy*l.len,x2=l.x+l.ux*l.len,y2=l.y+l.uy*l.len;
-    if(a.active){const nx=-l.uy*a.width/2,ny=l.ux*a.width/2;ctx.beginPath();ctx.moveTo(x1+nx,y1+ny);ctx.lineTo(x2+nx,y2+ny);ctx.lineTo(x2-nx,y2-ny);ctx.lineTo(x1-nx,y1-ny);ctx.closePath();ctx.fill();}
-    else line(x1,y1,x2,y2);
-  }
-  if(!a.active){const l=a.lines[0];ctx.setLineDash([]);diamond(l.x,l.y,12,false);}
-  ctx.restore();
-}
-function arc(x,y,r,start,end){ctx.beginPath();ctx.arc(x,y,Math.max(0,r),start,end);ctx.stroke();}
-function drawRing(a,t){
-  ctx.save();ctx.strokeStyle=a.active?PALETTE.accent:PALETTE.fg;
-  const start=a.gap+a.half,end=a.gap+TAU-a.half;
-  if(a.active){const r=ringR(a,t);ctx.lineWidth=1;ctx.fillStyle=PALETTE.accent;ctx.beginPath();ctx.arc(a.x,a.y,r+a.width/2,start,end);if(r>a.width/2)ctx.arc(a.x,a.y,r-a.width/2,end,start,true);else ctx.lineTo(a.x,a.y);ctx.closePath();ctx.fill();}
-  else{
-    ctx.lineWidth=1;ctx.setLineDash([5,7]);
-    // The actual outer arc can be off screen; two interior radii preview its exact sweep.
-    arc(a.x,a.y,a.r0,start,end);arc(a.x,a.y,a.r0*.56,start,end);arc(a.x,a.y,a.r0*.28,start,end);
-    for(const ang of [a.gap-a.half,a.gap+a.half])line(a.x,a.y,a.x+Math.cos(ang)*a.r0,a.y+Math.sin(ang)*a.r0);
-    ctx.setLineDash([]);diamond(a.x,a.y,9,false);
-  }ctx.restore();
-}
-function drawBlocks(a,t){
-  ctx.save();ctx.strokeStyle=PALETTE.fg;ctx.fillStyle=PALETTE.accent;ctx.lineWidth=1;
-  if(!a.active){ctx.setLineDash([4,8]);for(const s of a.slots){if(a.vertical)line(s.lane,0,s.lane,H);else line(0,s.lane,W,s.lane);}ctx.setLineDash([]);for(const s of a.slots){const x=a.vertical?s.lane:(a.from<0?18:W-18),y=a.vertical?(a.from<0?18:H-18):s.lane;ctx.strokeRect(x-a.size/2,y-a.size/2,a.size,a.size);}}
-  else{const tile=a.size/3;for(const s of a.slots){const p=blockPos(a,t,s);for(let j=0;j<3;j++)for(let i=0;i<3;i++)if((i+j)%2===0){const x=p.x+(i-1.5)*tile,y=p.y+(j-1.5)*tile;ctx.fillRect(x,y,tile,tile);}
-    // The core remains visible; outer outline ticks pulse without changing hit geometry.
-    if(phase<.20){ctx.strokeStyle=PALETTE.accent;ctx.strokeRect(p.x-a.size/2-3,p.y-a.size/2-3,a.size+6,a.size+6);}
-  }}ctx.restore();
-}
-function drawPlayer(t){
-  ctx.save();ctx.strokeStyle=PALETTE.fg;ctx.fillStyle=PALETTE.fg;ctx.lineWidth=1;
-  for(const p of trail){const age=t-p.t;if(age>=0&&age<.22)diamond(p.x,p.y,Math.max(2,7-age*23),false);}
-  const {x,y}=player,rot=t*2.7;
-  for(let i=0;i<4;i++)arc(x,y,t<player.dashUntil?19:14,rot+i*TAU/4,rot+i*TAU/4+.85);
-  diamond(x,y,CORE,true);
-  if(t<player.dashUntil){diamond(x,y,11,false);}
-  ctx.restore();
-}
-function drawBeatHUD(t){
-  ctx.save();ctx.fillStyle=PALETTE.fg;ctx.strokeStyle=PALETTE.fg;ctx.lineWidth=1;
-  const x=26,y=H-43,cell=12;
-  for(let i=0;i<4;i++){ctx.strokeRect(x+i*(cell+4),y,cell,4);if(i===beat%4)ctx.fillRect(x+i*(cell+4),y,cell,4);}
-  ctx.fillRect(x+(beat%4)*(cell+4),y+7,Math.max(1,cell*(1-phase)),1);
-  ctx.font='10px "Courier New", monospace';ctx.textAlign='left';
-  ctx.fillText(`BEAT ${String(beat).padStart(3,'0')} / LV.${String(difficulty(beat)+1).padStart(2,'0')}`,x,y+23);
-  const dashReady=t>=player.coolUntil;
-  ctx.textAlign='center';ctx.fillText(dashReady?'PHASE // READY':'PHASE // LOAD',W/2,H-36);
-  const bar=78,bx=(W-bar)/2,by=H-28;
-  ctx.strokeRect(bx,by,bar,3);ctx.fillRect(bx,by,bar*(dashReady?1:clamp(1-(player.coolUntil-t)/DASH_COOLDOWN,0,1)),3);
-  ctx.restore();
-}
-function render(dt,t){
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalCompositeOperation='source-over';ctx.fillStyle=PALETTE.bg;ctx.fillRect(0,0,W,H);
-  ctx.save();if(flash&&FX.shake>.15){ctx.translate(Math.round(rand(-FX.shake,FX.shake)),Math.round(rand(-FX.shake,FX.shake)));}
-  drawTacticalHUD(ctx,W,H,score,combo,phase);
-  for(const a of attacks){if(a.kind==='laser')drawLaser(a);else if(a.kind==='ring')drawRing(a,t);else drawBlocks(a,t);}
-  drawPlayer(t);drawBeatHUD(t);
-  ctx.font='700 11px "Courier New", monospace';ctx.textAlign='center';ctx.fillStyle=PALETTE.fg;
-  for(const n of notices)if(t<n.until)ctx.fillText(n.text,clamp(n.x,55,W-55),clamp(n.y-25-(.55-(n.until-t))*42,84,H-65));
-  ctx.restore();
-  if(!flash){FX.invertTimer=0;FX.shake=0;FX.particles=[];}
-  renderVisualFX(ctx,W,H,dt);FX.shake*=Math.exp(-dt*27);
-}
-// [I] Audio-clock-driven simulation; movement/collision substeps prevent tunneling.
-function frame(ts){
-  const dt=clamp((ts-lastFrame)/1000,0,.05);lastFrame=ts;
-  if(mode==='playing'){
-    const info=beatEngine.update();beat=info.beat;phase=info.phase;now=(beat+phase)*SPB;
-    if(info.onBeat)onBeat(beat);
-    // On unusually long stalls, skip stale simulation and warn on the next full beat.
-    if(now-simTime>.18){simTime=now;attacks=attacks.filter(a=>!a.active);}
-    while(simTime<now-1e-6&&mode==='playing'){
-      const step=Math.min(1/240,now-simTime);simTime+=step;moveStep(step,simTime);
-    }
-    attacks=attacks.filter(a=>!a.active||now<a.start+a.duration);
-    trail=trail.filter(p=>now-p.t<.22);notices=notices.filter(n=>now<n.until);
-    render(dt,now);
-  }else{render(dt,mode==='ready'?ts/1000:now);}
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-})();
-</script>
+  <script type="module" src="./src/app/game.js"></script>
 </body>
 </html>

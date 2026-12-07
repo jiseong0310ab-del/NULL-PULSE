@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0v40" fill="none" stroke="#fff" stroke-opacity=".15"/></pattern>
+    <pattern id="lines" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 1h7" stroke="#fff" stroke-opacity=".52"/></pattern>
+    <clipPath id="signal"><path d="M45 342 278 108 592 421 359 657Z"/></clipPath>
+  </defs>
+  <path fill="#09090B" d="M0 0h640v640H0z"/>
+  <path fill="url(#grid)" d="M0 0h640v640H0z"/>
+  <path fill="url(#lines)" clip-path="url(#signal)" d="M0 0h640v640H0z"/>
+  <path d="m44 342 234-234 314 313-233 234M75 342l203-203 285 282-204 204M107 342l171-171 253 250-172 172M139 342l139-139 221 218-140 140M171 342l107-107 188 186-107 107" fill="none" stroke="#fff" stroke-width="3"/>
+  <path fill="#09090B" d="m0 313 640-63v24L0 334zm0 90 640-104v34L0 426zm0 127 640-136v14L0 544z"/>
+  <path fill="#FF1E56" d="m0 410 640-107v15L0 425zm254-298 24-24 67 67-18 18zm94 433 13-14 33 33-13 14z"/>
+  <path stroke="#fff" fill="none" stroke-width="2" d="M26 90V26h64m460 0h64v64m0 460v64h-64m-460 0H26v-64M278 26v56m-28-28h56M26 186h22m-22 22h13m-13 22h22m-22 22h13m-13 22h22"/>
+  <path stroke="#FF1E56" fill="none" stroke-width="2" d="M506 76h77M544 38v76m18-18 18 18m-18 0 18-18"/>
+  <path fill="#fff" d="M549 565h3v23h-3zm7 0h5v23h-5zm9 0h2v23h-2zm6 0h8v23h-8zm12 0h3v23h-3zM53 563h74v3H53zm0 9h34v3H53zm0 9h53v3H53z"/>
+</svg>

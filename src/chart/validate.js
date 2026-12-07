@@ -47,7 +47,7 @@ function maskOf(e, rect, g, t, beatSec, margin) {
   return m;
 }
 
-const isStatic = e => e.type === 'laser' || (e.type === 'block' && !e.move);
+const isStatic = e => (e.type === 'laser' && !e.sweep) || (e.type === 'gate' && e.gapEnd == null) || (e.type === 'block' && !e.move);
 
 /**
  * Reachable-set simulation without dashing. A cell is reachable at time t if the player could be
@@ -60,7 +60,8 @@ export function simulateReachability(compiled, { W, H, beatSec, cell = 6, dt = 1
   let R = new Uint8Array(g.n), next = new Uint8Array(g.n), unsafe = new Uint8Array(g.n);
   const si = Math.round((start[0] * rect.w) / cell), sj = Math.round((start[1] * rect.h) / cell);
   R[Math.min(g.ny - 1, sj) * g.nx + Math.min(g.nx - 1, si)] = 1;
-  const k = Math.max(1, Math.floor(speed * dt / cell + 1e-9));
+  const k = Math.floor(speed * dt / cell + 1e-9);
+  if (k < 1) throw new RangeError('adjust cell or timestep for the movement speed');
   const tEnd = Math.max(...hazards.map(e => e.tEnd)) + 0.1;
   let minReach = Infinity, minReachAt = 0, minSafeFrac = 1, minSafeAt = 0;
   for (let t = 0; t <= tEnd; t += dt) {
@@ -72,11 +73,11 @@ export function simulateReachability(compiled, { W, H, beatSec, cell = 6, dt = 1
       const m = masks.get(e.id) || maskOf(e, rect, g, t, beatSec, margin);
       for (let i = 0; i < g.n; i++) unsafe[i] |= m[i];
     }
-    for (let r = 0; r < k; r++) { // Chebyshev dilation by one cell
+    for (let r = 0; r < k; r++) { // cardinal movement by one cell
       next.fill(0);
       for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
         if (!R[j * g.nx + i]) continue;
-        for (let dj = -1; dj <= 1; dj++) { const jj = j + dj; if (jj < 0 || jj >= g.ny) continue; for (let di = -1; di <= 1; di++) { const ii = i + di; if (ii >= 0 && ii < g.nx) next[jj * g.nx + ii] = 1; } }
+        for (let dj = -1; dj <= 1; dj++) { const jj = j + dj; if (jj < 0 || jj >= g.ny) continue; for (let di = -1; di <= 1; di++) { const ii = i + di; if (Math.abs(di) + Math.abs(dj) <= 1 && ii >= 0 && ii < g.nx && !unsafe[jj * g.nx + ii]) next[jj * g.nx + ii] = 1; } }
       }
       [R, next] = [next, R];
     }
@@ -114,14 +115,14 @@ export function checkEscape(compiled, { W, H, beatSec, cell = 6, escapeSpeed = 3
       const steps = isStatic(e) ? [e.tHit] : Array.from({ length: 8 }, (_, i) => Math.max(e.tHit, tHit) + i / 7 * (Math.min(e.tEnd, tEnd) - Math.max(e.tHit, tHit)));
       for (const t of steps) { const m = maskOf(e, rect, g, t, beatSec, margin); for (let i = 0; i < g.n; i++) unsafe[i] |= m[i]; }
     }
-    // multi-source BFS (Chebyshev) from safe cells
+    // multi-source BFS (cardinal) from safe cells
     const dist = new Int32Array(g.n).fill(-1), q = new Int32Array(g.n); let h = 0, tl = 0;
     for (let i = 0; i < g.n; i++) if (!unsafe[i]) { dist[i] = 0; q[tl++] = i; }
     if (tl === 0) { errors.push(`${key}: no safe cell at all at ${tHit.toFixed(2)}s`); continue; }
     while (h < tl) {
       const c = q[h++], i = c % g.nx, j = (c / g.nx) | 0;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= g.nx || jj >= g.ny) continue;
+        const ii = i + di, jj = j + dj; if (Math.abs(di) + Math.abs(dj) > 1 || ii < 0 || jj < 0 || ii >= g.nx || jj >= g.ny) continue;
         const nc = jj * g.nx + ii; if (dist[nc] < 0) { dist[nc] = dist[c] + 1; q[tl++] = nc; }
       }
     }

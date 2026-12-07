@@ -19,6 +19,7 @@ export class Conductor {
     this.decoderOffsetSec = decoderOffsetSec; this.userOffsetSec = userOffsetSec; this.tailSec = tailSec;
     this.out = ctx.createGain(); this.out.connect(ctx.destination);
     this.state = 'stopped';  // stopped | playing | paused | ended
+    this.revision = 0; this.disposed = false;
     this.source = null; this.when0 = 0; this.from = 0; this.pausedAt = 0; this._last = -Infinity;
     this.onended = null; this.oninterrupt = null;
     this._onState = () => { if (this.state === 'playing' && ctx.state !== 'running') { this.pause(); this.oninterrupt?.(ctx.state); } };
@@ -29,27 +30,39 @@ export class Conductor {
 
   /** Start (or restart) playback so that song time `fromSec` is heard after a short scheduling margin. */
   async play(fromSec = this.pausedAt, { margin = 0.08 } = {}) {
+    if (this.disposed) return false;
+    const revision = ++this.revision;
     if (this.ctx.state !== 'running') await this.ctx.resume();
+    if (revision !== this.revision || this.ctx.state !== 'running') return false;
     this._stopSource();
     const src = this.ctx.createBufferSource();
     src.buffer = this.buffer; src.connect(this.out);
     const when0 = this.ctx.currentTime + margin;
     let fileOffset = this.leadInSec + this.decoderOffsetSec + fromSec, when = when0;
     if (fileOffset < 0) { when -= fileOffset; fileOffset = 0; } // count-in before the file starts
-    src.start(when, fileOffset);
-    src.onended = () => { if (this.source === src && this.state === 'playing') { this.state = 'ended'; this.onended?.(); } };
+    try { src.start(when, fileOffset); }
+    catch (error) { src.disconnect(); throw error; }
+    src.onended = () => {
+      if (this.source !== src || this.state !== 'playing') return;
+      this.pausedAt = this.songTime();
+      this._stopSource();
+      this.state = 'ended';
+      this.onended?.();
+    };
     this.source = src; this.when0 = when0; this.from = fromSec; this.state = 'playing'; this._last = -Infinity;
+    return true;
   }
 
-  pause() {
-    if (this.state !== 'playing') return;
-    this.pausedAt = Math.max(0, this.songTime());
+  pause(at) {
+    this.revision++;
+    if (this.state !== 'playing' && at === undefined) return;
+    this.pausedAt = at ?? Math.max(this.from, this.songTime());
     this._stopSource(); this.state = 'paused';
   }
   async resume() { if (this.state === 'paused') await this.play(this.pausedAt); }
   async seek(sec) { const wasPlaying = this.state === 'playing'; this.pausedAt = sec; if (wasPlaying) await this.play(sec); }
-  stop() { this._stopSource(); this.state = 'stopped'; this.pausedAt = 0; }
-  dispose() { this.stop(); this.ctx.removeEventListener?.('statechange', this._onState); this.out.disconnect(); }
+  stop() { this.revision++; this._stopSource(); this.state = 'stopped'; this.pausedAt = 0; }
+  dispose() { if (this.disposed) return; this.disposed = true; this.stop(); this.ctx.removeEventListener?.('statechange', this._onState); this.out.disconnect(); }
 
   /** Scheduler clock: song time at AudioContext.currentTime. */
   songTime() {
@@ -60,14 +73,19 @@ export class Conductor {
   /** Context time of the sample the listener hears *now*. */
   audibleContextTime() {
     const ctx = this.ctx;
-    if (typeof ctx.getOutputTimestamp === 'function') {
-      const ts = ctx.getOutputTimestamp();
-      if (ts && ts.contextTime > 0 && ts.performanceTime > 0) {
-        const t = ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
-        return Math.min(t, ctx.currentTime + 0.05);
+    const latency = ctx.outputLatency || ctx.baseLatency || 0;
+    const ts = ctx.getOutputTimestamp?.();
+    if (ts?.contextTime > 0 && ts.performanceTime > 0) {
+      const age = (performance.now() - ts.performanceTime) / 1000;
+      const estimate = ts.contextTime + age;
+      // Some engines report uninitialized, future, or stale timestamp pairs.
+      // Only interpolate a recent output sample from this performance clock.
+      if (age >= -0.02 && age <= 0.15 && estimate <= ctx.currentTime + 0.025 &&
+          estimate >= ctx.currentTime - Math.max(0.5, latency + 0.1)) {
+        return Math.min(estimate, ctx.currentTime);
       }
     }
-    return ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+    return ctx.currentTime - latency;
   }
 
   /** Visual / judgement clock (latency compensated, monotonic within a play segment). */

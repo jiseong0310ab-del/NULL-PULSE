@@ -21,7 +21,7 @@ const pulse = (bar, step, strength = 0.5, o = {}) => ev.push({ type: 'pulse', at
 
 // ---------------------------------------------------------------- INTRO 1–8
 space(1, 0, 'grid-in', { dur: 16 });
-text(1, 0, 'NULL.OS // CARRIER SEARCH', 'type', { dur: 8 });
+text(1, 0, 'LOST SIGNAL', 'type', { dur: 8 });
 // bars 1–4: every piano melody note becomes a coordinate tick — no hazards, just listen
 [[1, [0, 3, 6, 8]], [2, [0, 6, 8]], [3, [0, 3, 6, 8, 14]], [4, [0, 6, 8]]]
   .forEach(([b, steps]) => steps.forEach(s => pulse(b, s, 0.25, { cue: 'piano' })));
@@ -47,7 +47,8 @@ const ACC = [0, 3, 6, 8, 11, 14];
 ACC.forEach((s, i) => beam(9, s, 0.1 + i * 0.16, 0.5, V, { cue: 'arp' }));
 ACC.forEach((s, i) => beam(10, s, 0.9 - i * 0.16, 0.5, V, { cue: 'arp' }));
 laser(11, 0, 0.5, 0.3, H, { cue: 'kick' }); laser(11, 8, 0.5, 0.7, H, { cue: 'kick' });
-laser(12, 0, 0.3, 0.5, V, { cue: 'kick' }); laser(12, 8, 0.7, 0.5, V, { cue: 'kick' });
+ev.push({ type: 'gate', at: [12, 0], cue: 'kick', y: 0.56, gap: 0.34, open: 0.36, warn: 3 });
+ev.push({ type: 'gate', at: [12, 8], cue: 'kick', y: 0.56, gap: 0.66, open: 0.36, warn: 3 });
 laser(13, 0, 0.5, 0.5, CROSS, { cue: 'kick' }); block(13, 4, 0.2, 0.2, 0.2, { cue: 'snare' });
 laser(13, 8, 0.5, 0.5, X, { cue: 'kick' }); block(13, 12, 0.8, 0.8, 0.2, { cue: 'snare' });
 laser(14, 0, 0.35, 0.62, CROSS, { cue: 'kick' }); block(14, 4, 0.8, 0.2, 0.2, { cue: 'snare' });
@@ -91,11 +92,13 @@ for (const [x, y] of [[0.18, 0.18], [0.82, 0.18], [0.82, 0.82], [0.18, 0.82]]) b
 
 // ---------------------------------------------------------------- BREAKDOWN 29–36 (density drop)
 space(29, 0, 'drift', { dur: 24 }); text(29, 0, 'NO CARRIER', 'fade', { dur: 8 });
-laser(29, 8, 0.5, 0.5, H, { cue: 'piano', warn: 4 });
-laser(30, 8, 0.5, 0.5, V, { cue: 'piano', warn: 4 });
+// Sustained piano notes open alternating passages across the two halves.
+for (const [bar, step, x, gap] of [[29, 8, 0.22, 0.62], [30, 8, 0.78, 0.38],
+  [31, 0, 0.22, 0.32], [32, 0, 0.78, 0.68]]) {
+  ev.push({ type: 'gate', at: [bar, step], cue: 'piano', axis: 'y', x, gap, open: 0.29,
+    depth: 0.51, warn: 4, dur: 0.65 });
+}
 text(31, 0, 'RETRYING', 'fade', { dur: 8 });
-laser(31, 0, 0.5, 0.5, [45], { cue: 'piano', warn: 4 });
-laser(32, 0, 0.5, 0.5, [-45], { cue: 'piano', warn: 4 });
 text(33, 0, 'ECHO', 'fade', { dur: 8 });
 [0.25, 0.5, 0.75].forEach((x, k) => beam(33, [0, 3, 6][k], x, 0.5, V, { cue: 'piano', warn: 3 }));
 laser(34, 0, 0.5, 0.35, H, { cue: 'piano', warn: 3 });

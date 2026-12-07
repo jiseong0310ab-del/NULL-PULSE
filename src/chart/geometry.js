@@ -27,9 +27,37 @@ export function blockCentre(e, rect, t, beatSec) {
   return toPx(rect, x, y);
 }
 
-export function laserLines(e, rect) {
-  const [ax, ay] = toPx(rect, e.x, e.y);
-  return e.angles.map(a => ({ x: ax, y: ay, ux: Math.cos(a * DEG), uy: Math.sin(a * DEG) }));
+const laserRotation = (e, t) => (e.sweep ?? 0) * activeProgress(e, t);
+const activeProgress = (e, t) => Math.max(0, Math.min(1, (t - e.tHit) / (e.tEnd - e.tHit)));
+
+export function laserLines(e, rect, t = e.tHit) {
+  const x = rect.l + e.x * rect.w, y = rect.t + e.y * rect.h;
+  const rotation = laserRotation(e, t);
+  return e.angles.map(a => ({ x, y, ux: Math.cos((a + rotation) * DEG), uy: Math.sin((a + rotation) * DEG) }));
+}
+
+// Barricades span the arena with a gap that can slide across the perpendicular axis.
+export function gateWidth(e, rect) {
+  return e.depth == null ? e.width : e.depth * (e.axis === 'x' ? rect.h : rect.w);
+}
+
+export function gateGap(e, rect, t) {
+  const vertical = e.axis === 'x';
+  const start = vertical ? rect.l : rect.t, extent = vertical ? rect.w : rect.h;
+  const stop = e.gapEnd ?? e.gap;
+  const center = start + extent * (e.gap + (stop - e.gap) * activeProgress(e, t));
+  const half = e.open * extent / 2;
+  return [center - half, center + half];
+}
+
+export function orbCenter(e, rect, t) {
+  const u = activeProgress(e, t), angle = (e.angle + e.turn * u) * DEG;
+  const radius = (e.r0 + (e.r1 - e.r0) * u) * Math.min(rect.w, rect.h);
+  return [rect.l + e.x * rect.w + Math.cos(angle) * radius, rect.t + e.y * rect.h + Math.sin(angle) * radius];
+}
+
+function boxDistance(dx, dy) {
+  return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0);
 }
 
 export function ringRadius(e, rect, t) {
@@ -48,13 +76,29 @@ export function hazardDistance(e, rect, px, py, t, beatSec) {
   switch (e.type) {
     case 'laser': {
       let d = Infinity;
-      for (const l of laserLines(e, rect)) d = Math.min(d, Math.abs((px - l.x) * l.uy - (py - l.y) * l.ux) - e.width / 2);
+      const dx = px - (rect.l + e.x * rect.w), dy = py - (rect.t + e.y * rect.h);
+      const rot = laserRotation(e, t);
+      for (const a of e.angles) {
+        const angle = (a + rot) * DEG;
+        d = Math.min(d, Math.abs(dx * Math.sin(angle) - dy * Math.cos(angle)) - e.width / 2);
+      }
       return d;
     }
     case 'block': {
       const [cx, cy] = blockCentre(e, rect, t, beatSec), half = e.size * rect.w / 2;
       const dx = Math.abs(px - cx) - half, dy = Math.abs(py - cy) - half;
-      return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0);
+      return boxDistance(dx, dy);
+    }
+    case 'gate': {
+      const [left, right] = gateGap(e, rect, t);
+      const vertical = e.axis === 'x';
+      const axis = vertical ? px : py;
+      const depth = Math.abs(vertical ? py - (rect.t + e.y * rect.h) : px - (rect.l + e.x * rect.w)) - gateWidth(e, rect) / 2;
+      return Math.min(boxDistance(axis - left, depth), boxDistance(right - axis, depth));
+    }
+    case 'orb': {
+      const [x, y] = orbCenter(e, rect, t);
+      return Math.hypot(px - x, py - y) - e.radius;
     }
     case 'ring': {
       const [cx, cy] = toPx(rect, e.x, e.y), R = ringRadius(e, rect, t);
