@@ -58,10 +58,17 @@ const tutorialKey = 'nullpulse.v3.tutorial';
 
 function motion() { return settings.reduced || reducedMotion.matches; }
 
-// Brand posters: the title, the album art (reacts to the preview) and the result card.
-let resultState = {};
+// Brand posters: the title and the result card (the album art lives on the library shelf).
+// The title assembles from far away on a first visit and settles quickly on a return; a tap skips
+// it, PLAY breaks it apart before the library assembles.
+const visitedKey = 'nullpulse.v4.visited';
+const firstVisit = !read(visitedKey, false);
+let resultState = {}, titleExit = null;
 const posters = {
-  title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t, { playable: entries.map(e => e.no) }), { reduced: motion }),
+  title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t, {
+    playable: entries.map(e => e.no), intensity: firstVisit ? 1 : 0.4, speed: firstVisit ? 1 : 1.8,
+    exit: titleExit == null ? null : (performance.now() - titleExit) / 1000,
+  }), { reduced: motion }),
   result: new PosterStage($('result-poster'), (p, W, H, t) => resultPoster(p, W, H, t, resultState), { reduced: motion, settleAfter: 2.4 }),
 };
 
@@ -812,10 +819,28 @@ settingsUI();
 posters.title.play();
 
 $('enter').onclick = () => {
+  if (titleExit != null) return;
   // the PLAY tap is the gesture that allows audio (iOS Safari): the library preview may start
   if (settings.preview) audio.unlock().then(watchContext, () => {});
-  browse();
+  store(visitedKey, true);
+  if (motion()) { browse(); return; }
+  // the title breaks apart (0.42 s), then the library assembles
+  titleExit = performance.now();
+  $('title').classList.add('leaving');
+  posters.title.skip(3);
+  setTimeout(() => {
+    titleExit = null;
+    $('title').classList.remove('leaving');
+    if (scene !== 'title') return;
+    browse();
+    const root = $('library');
+    root.setAttribute('data-arrive', '');
+    setTimeout(() => root.removeAttribute('data-arrive'), 800);
+  }, 420);
 };
+// skip the entrance: a tap on the poster or any key
+$('title-poster').addEventListener('pointerdown', () => posters.title.skip(3));
+window.addEventListener('keydown', e => { if (scene === 'title' && e.target === document.body) posters.title.skip(3); });
 $('title-back').onclick = () => {
   ++revision;
   audio.stop();

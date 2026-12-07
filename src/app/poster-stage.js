@@ -41,6 +41,8 @@ export class PosterStage {
     this.raf = requestAnimationFrame(now => this.frame(now));
   }
   stop() { this.running = false; cancelAnimationFrame(this.raf); this.raf = 0; }
+  /** Jump the clock forward (skip an entrance): t continues from `to` seconds. */
+  skip(to) { if (this.running) this.t0 = Math.min(this.t0, performance.now() - to * 1000); }
   /** Show the settled frame without animating (a visible poster that is not the focus). */
   still() { this.stop(); this.idle = true; this.measure(); this.draw(1e9); }
   /** Free the backing store (posters far off screen); the next play()/still() re-measures. */
