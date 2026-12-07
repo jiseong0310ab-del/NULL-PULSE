@@ -163,6 +163,9 @@ export class ArenaRenderer {
     if (motion) this.drawParticles(t, scheme);
     if (s.player) this.drawPlayer(s, t, st);
 
+    // ---- stage entry (the album breaking into the stage during the count-in), under the HUD
+    if (s.entry) { main.save(); main.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); s.entry(main, W, H); main.restore(); }
+
     // ---- HUD
     drawHUD(this, t, s, st);
 

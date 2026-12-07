@@ -10,6 +10,7 @@ import { GameAudio } from './audio.js';
 import { PosterStage } from './poster-stage.js';
 import { letter } from './lettering-dom.js';
 import { titlePoster, resultPoster } from '../render/posters.js';
+import { entryArt, drawEntry } from '../render/stage-entry.js';
 import { themeOf, themeCss, uiOf } from '../render/theme.js';
 import { Library } from './library.js';
 import { PreviewPlayer } from './preview.js';
@@ -375,6 +376,11 @@ async function start(mode = 'stage', section = null) {
     session = { run, song, mode, section, begin, state: 'playing', clockReady: false, flashAt: song.presentation?.invertAt
       ? song.tempo.posToSec(...song.presentation.invertAt) : Infinity };
     session.samples = new Map();
+    // the album breaks into the stage over the first two count-in beats (TrackUi.entrance)
+    session.entry = ['stage', 'practice'].includes(mode) && !motion() ? {
+      art: entryArt(song.id, Math.min(arena.W, arena.H) * 0.8, arena.dpr), style: uiOf(song.theme).entrance,
+      accent: song.theme?.accent ?? '#FF1E56', from: begin - beatsBefore, to: begin - 1,
+    } : null;
     session.goal = goal;
     session.log = { reached: false, dashes: [], rhythm: run.rhythm };
     $('training').hidden = !['tutorial','calibration'].includes(mode);
@@ -626,7 +632,10 @@ function frame(now) {
   const choice = settings.low || frameStats.averageMs > 22;
   const accent = session.flashAt;
   const hud = readHUD(run, t);
+  const entry = session.entry, beatNow = entry ? song.tempo.secToBeat(t) : 0;
+  if (entry && beatNow >= entry.to) session.entry = null;
   arena.draw(t, {
+    entry: session.entry ? (ctx, W, H) => drawEntry(ctx, W, H, (beatNow - entry.from) / (entry.to - entry.from), entry.art, entry) : null,
     game: true, track: song, low: choice, reduced: motion(), flash: settings.flash && !motion(),
     bass: moving && !choice ? audio.bass() : 0, hud,
     notes: run.rhythm.visible(t), resolved: run.rhythm.resolved(t), goal: session.goal, player: run.player, lastHitT: run.lastHitT, clearT: song.clearAt, mercyUntil: run.keeper.mercyUntil,

@@ -177,8 +177,65 @@ function synapticResult(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
   p.micro(`SYNAPSE ${String(o.practice ? 0 : drawn).padStart(2, '0')}/${segs}`, hx + hs * 0.95, hy + hs * 0.95, { size: Math.max(8, H * 0.014), fill: fg, align: 'right', alpha: 0.8 });
 }
 
+/**
+ * TRACK 01 result composition: the signal arc reaches for the receiver in the top-right corner.
+ * One segment per 1/18 of SYNC RATE stays connected; the rest fall apart into pixels. The lost
+ * piece floats away by (1 − ACCURACY). S: the lost piece is back in the arc and the signal reaches
+ * the receiver. A/B: a dashed link (B only part way). C: no link. F: the arc collapses. Practice: a
+ * wire outline only.
+ */
+function lostSignalResult(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
+  const h01 = (...x) => Math.abs(hash(...x)), segs = 18, LOST = 11, lw = Math.max(1, W / 540);
+  const sync = o.practice ? 0 : clamp(o.syncRate ?? 0, 0, 1), accuracy = clamp(o.accuracy ?? 0, 0, 1);
+  const connected = rank === 'S' ? segs : o.practice ? 0 : Math.max(rank === 'F' ? 2 : 4, Math.min(segs - 1, Math.round(segs * sync)));
+  const ox = W * 0.4, oy = H * 0.6, R = W * 0.5, a0 = -PI / 2, span = (PI / 2) / segs, wMax = W * 0.1, seam = 1.6 / R;
+  const grow = settle ? 1 : k, collapse = rank === 'F' ? 1 : 0;
+  const at = (a, r = R) => [ox + Math.cos(a) * r, oy + Math.sin(a) * r];
+  let lostMid = null;
+  for (let i = 0; i < segs * grow; i++) {
+    const w = lerp(2, wMax, ease(i / segs)), s0 = a0 + i * span + seam, s1 = a0 + (i + 1) * span - seam;
+    if (i === LOST) lostMid = { s0, s1, w };
+    if (o.practice) { p.band(ox, oy, R, w, s0, s1, { stroke: fg, width: lw, alpha: 0.6 }); continue; }
+    if (i === LOST && rank !== 'S') continue; // drawn below, floating
+    if (i < connected) {
+      const drop = collapse * h01(i, 21) * H * 0.05;
+      p.band(ox, oy + drop, R, w, s0, s1, { fill: rank === 'S' && i === LOST ? acc : fg });
+      continue;
+    }
+    // past the sync: the segment falls apart into squares, the later ones furthest
+    const lost = (i - connected + 1) / (segs - connected + 1);
+    for (let c = 0; c < 4; c++) {
+      const a = lerp(s0, s1, (c + 0.5) / 4), sz = w * (0.25 + h01(i, c, 3) * 0.35);
+      const [x, y] = at(a), drop = (h01(i, c, 4) * 0.6 + lost) * H * 0.12 * (settle ? 1 : k);
+      p.rect(x - sz / 2 + (h01(i, c, 5) - 0.5) * W * 0.03, y - sz / 2 + drop, sz, sz, { fill: fg, alpha: 0.8 - lost * 0.45 });
+    }
+  }
+  // the receiver, top right, and the link to it
+  const rx = W * 0.9, ry = H * 0.1, rs = W * 0.03;
+  if (lostMid && !o.practice) {
+    // the gap grows with the missed accuracy but stays inside the frame (≤ 1.4 × the heaviest segment)
+    const gap = rank === 'S' ? 0 : wMax * (0.5 + (1 - accuracy) * 0.9) * (settle ? 1 : k), r = R + gap, mid = (lostMid.s0 + lostMid.s1) / 2;
+    if (rank !== 'S') {
+      const tilt = rank === 'F' ? 0.5 : 0.2 + (1 - accuracy) * 0.6;
+      p.band(ox, oy, r, lostMid.w, lostMid.s0 + span * tilt, lostMid.s1 + span * tilt, { fill: acc });
+      if (bg === PAPER) p.band(ox, oy, r, lostMid.w, lostMid.s0 + span * tilt, lostMid.s1 + span * tilt, { stroke: INK, width: lw });
+    }
+    const [lx, ly] = at(mid + (rank === 'S' ? 0 : span * 0.2), r + lostMid.w / 2);
+    if (rank === 'S') p.line(lx, ly, rx, ry, { stroke: fg, width: lw * 2.5 });
+    else if (rank === 'A') p.line(lx, ly, rx, ry, { stroke: fg, width: lw * 1.5, dash: [lw * 5, lw * 6] });
+    else if (rank === 'B') p.line(lx, ly, lerp(lx, rx, 0.55), lerp(ly, ry, 0.55), { stroke: fg, width: lw * 1.5, dash: [lw * 5, lw * 6] });
+    p.rect(lx - rs * 0.3, ly - rs * 0.3, rs * 0.6, rs * 0.6, { fill: rank === 'S' ? bg : fg });
+  }
+  if (o.practice) return; // a practice run is not a reading of the signal
+  const reached = rank === 'S' || rank === 'A';
+  p.rect(rx - rs / 2, ry - rs / 2, rs, rs, reached ? { fill: rank === 'S' ? fg : acc } : { stroke: fg, width: lw * 1.5 });
+  if (reached && bg === PAPER) p.rect(rx - rs / 2, ry - rs / 2, rs, rs, { stroke: INK, width: lw });
+  const label = rank === 'S' ? `SIGNAL RESTORED ${segs}/${segs}` : `SIGNAL ${String(connected).padStart(2, '0')}/${segs}`;
+  p.micro(label, rx + rs / 2, ry + rs * 1.6, { size: Math.max(8, H * 0.014), fill: fg, align: 'right', alpha: 0.85 });
+}
+
 /** Result composition per track id; tracks without one use the shared rank figures. */
-const RESULT_ART = { 'synaptic-error': synapticResult };
+const RESULT_ART = { 'lost-signal': lostSignalResult, 'synaptic-error': synapticResult };
 
 // ------------------------------------------------------------------ title poster
 export function titlePoster(p, W, H, t = 1e9, o = {}) {
