@@ -1,3 +1,4 @@
+import { drawPulseNotes } from './pulse-notes.js';
 // Canvas renderer for chart playback. Pure function of (song time, state) apart from short-lived
 // FX memory (particles, HUD counters) — it never advances time itself, so it can be driven by
 // Conductor.audibleTime() in the game, in the preview, or by a fixed clock in tools/frames.html.
@@ -146,6 +147,8 @@ export class ArenaRenderer {
       else if (e.type === 'gate') this.drawGate(e, t, scheme);
       else if (e.type === 'orb') this.drawOrb(e, t, scheme);
     }
+
+    if (s.notes) drawPulseNotes(main, rect, s.notes, scheme);
 
     // ---- FX + player
     if (s.player) this.drawTear(s, t, st);

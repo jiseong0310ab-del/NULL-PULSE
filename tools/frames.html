@@ -20,14 +20,14 @@
 //   tools/frames.html?t=0.2,31,52&w=390&h=700&difficulty=hard&dash=52&reduced&low&flash
 import { TRACK } from '../src/tracks/lost-signal/track.js';
 import { ArenaRenderer } from '../src/render/arena-renderer.js';
-import { StageRun, DASH_COOLDOWN } from '../src/engine/stage.js';
+import { StageRun } from '../src/engine/stage.js';
 import { hazardDistance, arenaRect } from '../src/chart/geometry.js';
 
 await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search);
 const W = Number(q.get('w')) || 390, H = Number(q.get('h')) || 700, dpr = Number(q.get('dpr')) || 1;
 const variant = TRACK.difficulties.find(d => d.id === q.get('difficulty')) ?? TRACK.difficulties[0];
-const track = { ...TRACK, chart: variant.chart };
+const track = { ...TRACK, chart: variant.chart, rhythm: variant.rhythm };
 const spb = track.tempo.spb(0);
 // default sheet: the review moments of docs/VISUAL_SYSTEM.md (intro, build, drop entry, drop middle,
 // paper void entry + body, final entry, climax, outro, last poster)
@@ -66,7 +66,7 @@ let feedback = null;
 const from = -3 * spb;
 const run = new StageRun({ track, mode: 'stage', rect, from, feedback: (e, t, p) => {
   events.push({ kind: e.kind, t, x: p.x, y: p.y });
-  if (e.kind !== 'dash') feedback = { kind: e.kind, t, dash: Boolean(e.dash) };
+  if (e.kind !== 'dash') feedback = { kind: e.kind, word:e.rating, t, dash: Boolean(e.dash) };
 } });
 let tick = 0;
 for (const T of times) {
@@ -87,11 +87,11 @@ for (const T of times) {
   const d = track.tempo.describe(Math.max(0, t)), sec = track.sections.find(s => t >= s.start && t < s.end);
   const count = track.tempo.secToBeat(t);
   r.draw(t, {
-    game: true, track, ...flags, bass: 0.35, player: run.player, lastHitT: run.lastHitT, clearT: track.clearAt,
+    game: true, track, ...flags, bass: 0.35, notes: run.rhythm.visible(t), player: run.player, lastHitT: run.lastHitT, clearT: track.clearAt,
     mercyUntil: run.keeper.mercyUntil, invertUntil: flags.flash ? track.tempo.posToSec(...track.presentation.invertAt) + 0.055 : -Infinity,
     hud: {
-      score: run.keeper.score, combo: run.keeper.combo, integrity: run.keeper.integrityLeft, integrityMax: 4,
-      dash: Math.max(0, Math.min(1, 1 - (run.player.coolUntil - t) / DASH_COOLDOWN)),
+      score: run.score, combo: run.rhythm.combo, accuracy: run.rhythm.accuracy, integrity: run.keeper.integrityLeft, integrityMax: 4,
+      dash: run.charge(t),
       count: count < 0 && count >= -3.1 ? Math.min(3, Math.ceil(-count)) : '', mode: 'stage', difficulty: variant.label, feedback,
     },
   });

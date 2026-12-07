@@ -1,9 +1,10 @@
 import { chartTimeline } from '../chart/timeline.js';
+import { PulseSync } from './pulse-sync.js';
 import { ScoreKeeper } from './scoring.js';
 
 export const SIM_STEP = 1 / 240;
 export const MAX_CLOCK_GAP = 0.12;
-export const DASH_COOLDOWN = 0.46;
+
 export const WALK_SPEED = 580;
 const DASH_LENGTH = 0.16;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -17,13 +18,14 @@ export class StageRun {
     this.t = from;
     this.timeline = chartTimeline(track.chart);
     const attacks = new Set(track.chart.filter(e => e.hazard).map(e => e.group ?? e.id));
-    this.keeper = new ScoreKeeper({ hazardCount: attacks.size, beatSec: track.tempo.spb(0) });
+    this.rhythm = track.rhythm && new PulseSync(track.rhythm.filter(n => n.at >= startAt && n.at < (endAt ?? track.endAt)));
+    this.keeper = new ScoreKeeper({ rhythm: this.rhythm, hazardCount: attacks.size, beatSec: track.tempo.spb(0) });
     const x = rect.l + rect.w / 2, y = rect.t + rect.h / 2;
     this.player = { x, y, tx: x, ty: y, dx: 0, dy: -1, dashAt: -Infinity, dashUntil: -Infinity, coolUntil: -Infinity };
     this.lastHitT = -Infinity;
     this.startAt = startAt;
     this.outroAt = endAt ?? (mode === 'stage' ? track.endAt : track.clearAt);
-    this.clearTime = Math.min(track.clearAt, this.outroAt);
+    this.clearTime = Math.min(Math.max(track.clearAt, (this.rhythm?.notes.at(-1)?.at ?? -Infinity) + 0.14), this.outroAt);
     this.result = null;
     this.dashJudged = false;
   }
@@ -32,6 +34,10 @@ export class StageRun {
     const p = this.player, old = this.rect;
     p.x = rect.l + (p.x - old.l) / Math.max(1, old.w) * rect.w;
     p.y = rect.t + (p.y - old.t) / Math.max(1, old.h) * rect.h;
+    if (p.fromX != null) {
+      p.fromX = rect.l + (p.fromX-old.l)/Math.max(1,old.w)*rect.w;
+      p.fromY = rect.t + (p.fromY-old.t)/Math.max(1,old.h)*rect.h;
+    }
     p.tx = p.x;
     p.ty = p.y;
     this.rect = rect;
@@ -53,6 +59,17 @@ export class StageRun {
     p.ty = p.y;
   }
 
+  dashTo(x, y, t) {
+    const dx = x - this.player.x, dy = y - this.player.y;
+    return Math.hypot(dx, dy) < 10 ? this.dash(0, 0, t) : this.dash(dx, dy, t);
+  }
+
+  charge(t) {
+    const p = this.player, tempo = this.track.tempo;
+    if (t >= p.coolUntil) return 1;
+    return clamp((tempo.secToBeat(t) - p.dashBeat) / (tempo.secToBeat(p.coolUntil) - p.dashBeat), 0, 1);
+  }
+
   dash(dx = 0, dy = 0, t = this.t) {
     const p = this.player;
     if (this.result || t < this.startAt || t >= this.clearTime || t < p.coolUntil) return false;
@@ -61,8 +78,10 @@ export class StageRun {
     p.fromX = p.x; // dash origin, used by the renderer's vector tear
     p.fromY = p.y;
     p.dashAt = t;
-    p.dashUntil = t + DASH_LENGTH;
-    p.coolUntil = t + DASH_COOLDOWN;
+    const tempo = this.track.tempo;
+    p.dashBeat = tempo.secToBeat(t);
+    p.coolUntil = tempo.beatToSec(p.dashBeat + 1);
+    p.dashUntil = Math.min(t + DASH_LENGTH, tempo.beatToSec(p.dashBeat + 0.38));
     this.dashJudged = false;
     this.keeper.dashes++;
     this.release();
@@ -85,6 +104,7 @@ export class StageRun {
     if (t >= this.outroAt) { this.finish(true); return; }
     if (t >= this.clearTime) return;
     const dashing = t >= p.dashAt && t < p.dashUntil;
+    const x = p.x, y = p.y;
     if (dashing) {
       const speed = clamp(r.w * 2.05, 570, 880);
       p.x = clamp(p.x + p.dx * speed * SIM_STEP, r.l, r.r);
@@ -103,7 +123,14 @@ export class StageRun {
       this.feedback(event, t, p);
     }
     if (this.keeper.failed) { this.finish(false); return; }
-    if (dashing && !this.dashJudged) {
+    if (this.rhythm) {
+      for (const event of this.rhythm.step(t, SIM_STEP, x, y, p, r, active)) {
+        if (event.action === 'phase' && event.rating === 'PERFECT') {
+          p.coolUntil = this.track.tempo.beatToSec(p.dashBeat + 0.5);
+        }
+        this.feedback(event, t, p);
+      }
+    } else if (dashing && !this.dashJudged) {
       const timing = this.keeper.dash(active, r, p.x, p.y, p.dashAt, t);
       if (timing) {
         this.dashJudged = true;
@@ -112,12 +139,16 @@ export class StageRun {
     }
   }
 
+  get score() {
+    return this.rhythm ? Math.round(1e6*this.keeper.syncRate(this.progress)) : this.keeper.score;
+  }
+
   get progress() {
     return this.result?.cleared ? 1 : clamp((this.t - this.startAt) / Math.max(SIM_STEP, this.outroAt - this.startAt), 0, 0.999);
   }
 
   finish(cleared) {
-    const score = this.keeper.finish(cleared);
+    const score = this.keeper.finish(cleared, cleared ? 1 : this.progress);
     this.result = Object.freeze({ ...score, mode: this.mode, progress: score.cleared ? 1 : this.progress });
   }
 }

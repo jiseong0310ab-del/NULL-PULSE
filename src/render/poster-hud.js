@@ -58,7 +58,7 @@ export function drawHUD(r, t, s, st) {
     if (hud.score !== memo.score) { memo.scoreT = memo.score == null ? -Infinity : t; memo.score = hud.score; }
     const str = String(hud.score).padStart(6, '0'), zeros = Math.min(5, str.match(/^0*/)[0].length);
     const age = t - memo.scoreT, kick = motion && age < 0.22 ? 1 - age / 0.22 : 0;
-    M.micro(ctx, 'SYNC_SCORE', 12, y0 - 5, { size: 7, alpha: 0.6, color: tf });
+    M.micro(ctx, 'SYNC_SCORE  /  ACC '+Math.round((hud.accuracy ?? 0)*100)+'%', 12, y0 - 5, { size: 7, alpha: 0.6, color: tf });
     digits(ctx, str, 12, y0, size, {
       style: i => (i < zeros ? { mode: 'wire', color: tf, alpha: 0.3, lineWidth: 1 }
         : { color: tf, part: kick ? (gi, pi, p) => ({ dx: p.row < 2.5 ? -3 * kick : 3 * kick }) : null }),
@@ -76,8 +76,8 @@ export function drawHUD(r, t, s, st) {
     });
     const f = hud.feedback, fAge = f ? t - f.t : Infinity;
     if (f && fAge >= 0 && fAge < 0.5) {
-      const word = f.kind === 'graze' && f.dash ? 'PIERCE' : JUDGE[f.kind] ?? f.kind.toUpperCase();
-      M.micro(ctx, word, cx, y0 - 5, { size: 9, weight: 800, align: 'right', color: f.kind === 'just' || f.kind === 'hit' ? chainColor : tf, alpha: 1 });
+      const word = f.word ?? (f.kind === 'graze' && f.dash ? 'PIERCE' : JUDGE[f.kind] ?? f.kind.toUpperCase());
+      M.micro(ctx, f.detail ?? word, cx, y0 - 5, { size: 9, weight: 800, align: 'right', color: f.kind === 'just' || f.kind === 'hit' ? chainColor : tf, alpha: 1 });
     } else M.micro(ctx, hud.combo > 1 ? 'CHAIN' : 'CHAIN / -', cx, y0 - 5, { size: 7, align: 'right', alpha: 0.6, color: tf });
   } else {
     T.draw(ctx, tr.title, 12, y0, { size: size * 0.9, color: tf });
@@ -154,7 +154,7 @@ export function drawHUD(r, t, s, st) {
   // ---------------------------------------------------------------- judgement tag on the player
   const f = hud?.feedback, p = s.player;
   if (f && p && t - f.t >= 0 && t - f.t < 0.5) {
-    const word = f.kind === 'graze' && f.dash ? 'PIERCE' : JUDGE[f.kind] ?? f.kind.toUpperCase();
+    const word = f.word ?? (f.kind === 'graze' && f.dash ? 'PIERCE' : JUDGE[f.kind] ?? f.kind.toUpperCase());
     const hot = f.kind === 'just' || f.kind === 'hit', age = t - f.t;
     M.monoFont(ctx, 10, 800);
     const tw = M.measure(ctx, word) + 10, th = 15;

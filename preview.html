@@ -55,7 +55,7 @@ button.wide b { color:var(--acc); }
 <body>
 <main id="app" aria-label="LOST SIGNAL audio and chart preview">
   <header>
-    <div class="kicker"><span>NULL.OS / TRACK PREVIEW / v2.0-a</span><span id="tag" class="hot">● STANDBY</span></div>
+    <div class="kicker"><span>NULL.OS / TRACK PREVIEW / v3.0</span><span id="tag" class="hot">● STANDBY</span></div>
     <h1>01 LOST<span>//</span>SIGNAL</h1>
     <div class="meta">130 BPM · F MINOR · 4/4 · 48 BARS · 01:28.6 · NORMAL · EMOTIONAL ELECTRONIC / PIANO GLITCH</div>
   </header>
@@ -68,7 +68,7 @@ button.wide b { color:var(--acc); }
         <p id="gateText">오디오를 켜고 곡과 채보를 같은 시간축에서 재생합니다.<br>WATCH = 감상 / PRACTICE = 드래그 이동, 플릭·더블 탭 대시.</p>
         <div class="grid2" id="resultGrid" hidden>
           <div><small>RANK</small><strong id="rRank">-</strong></div><div><small>SYNC_RATE</small><strong id="rSync">-</strong></div>
-          <div><small>SCORE</small><strong id="rScore">-</strong></div><div><small>HITS / JUST</small><strong id="rHits">-</strong></div>
+          <div><small>SCORE</small><strong id="rScore">-</strong></div><div><small>HITS / BREAK</small><strong id="rHits">-</strong></div>
         </div>
         <button class="wide" id="gateBtn"><span id="gateAction">[ LOAD_SIGNAL ]</span><b>»</b></button>
       </div>
@@ -99,7 +99,7 @@ button.wide b { color:var(--acc); }
 <script type="module">
 import { TRACK as BUNDLE } from './src/tracks/lost-signal/track.js';
 import { GameAudio } from './src/app/audio.js';
-import { StageRun, MAX_CLOCK_GAP, DASH_COOLDOWN } from './src/engine/stage.js';
+import { StageRun, MAX_CLOCK_GAP } from './src/engine/stage.js';
 import { bindControls } from './src/engine/controls.js';
 import { ArenaRenderer, PALETTE } from './src/render/arena-renderer.js';
 import { SCORING } from './src/engine/scoring.js';
@@ -110,7 +110,7 @@ const read = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { re
 const write = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
 const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return `${String(m).padStart(2, '0')}:${r.toFixed(1).padStart(4, '0')}`; };
 const variant = BUNDLE.difficulties.find(d => d.id === new URLSearchParams(location.search).get('difficulty')) ?? BUNDLE.difficulties[0];
-const TRACK = { ...BUNDLE, chart: variant.chart };
+const TRACK = { ...BUNDLE, chart: variant.chart, rhythm: variant.rhythm };
 document.querySelector('.meta').textContent = document.querySelector('.meta').textContent.replace('NORMAL', variant.label);
 const spb = TRACK.tempo.spb(0);
 const hazards = TRACK.chart.filter(e => e.hazard);
@@ -184,7 +184,7 @@ function gate(show, head, text, action, result = null) {
   $('gate').hidden = !show; if (!show) return;
   $('gateHead').textContent = head; $('gateText').textContent = text; $('gateAction').textContent = action;
   $('resultGrid').hidden = !result;
-  if (result) { $('rRank').textContent = result.rank; $('rSync').textContent = `${(result.syncRate * 100).toFixed(1)}%`; $('rScore').textContent = String(result.score).padStart(6, '0'); $('rHits').textContent = `${result.hits} / ${result.just}`; }
+  if (result) { $('rRank').textContent = result.rank; $('rSync').textContent = `${(result.syncRate * 100).toFixed(1)}%`; $('rScore').textContent = String(result.score).padStart(6, '0'); $('rHits').textContent = `${result.hits} / ${result.phaseBreaks}`; }
 }
 
 // ------------------------------------------------------------------ audio
@@ -221,10 +221,10 @@ async function play(from) {
       resize();
       arena.resetEffects();
       feedback = null;
-      run = new StageRun({ track: TRACK, rect: arena.rect, from: position, mode: 'practice',
+      run = new StageRun({ track: TRACK, rect: arena.rect, from: position, mode: 'practice', endAt:TRACK.endAt,
         feedback: (event, t, player) => {
           arena.burst(player.x, player.y, t, event.kind, false);
-          if (event.kind !== 'dash') feedback = { kind: event.kind, t, dash: Boolean(event.dash) };
+          if (event.kind !== 'dash') feedback = { kind: event.kind, word:event.rating, t, dash: Boolean(event.dash) };
         } });
     }
     transport.metronome(TRACK, metro);
@@ -291,6 +291,7 @@ const resetInput = bindControls($('arena'), {
     return advance(conductor.audibleTime());
   },
   drag: (x, y) => run.drag(x, y),
+  dashTo: (x, y) => run.dashTo(x,y,conductor.audibleTime()),
   dash: (x, y) => run.dash(x, y, conductor.audibleTime()),
   release: () => run?.release(),
 });
@@ -346,9 +347,9 @@ function frame(ts) {
   const s = { track: TRACK, flash, clearT: TRACK.clearAt, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, lastHitT: run?.lastHitT };
   const inversion = TRACK.tempo.posToSec(...TRACK.presentation.invertAt);
   if (flash && !s.reduced && t >= inversion) s.invertUntil = inversion + 0.055;
-  if (run) Object.assign(s, { player: run.player, mercyUntil: run.keeper.mercyUntil,
-    hud: { score: run.keeper.score, combo: run.keeper.combo, integrity: run.keeper.integrityLeft, integrityMax: SCORING.integrity,
-      dash: clamp(1 - (run.player.coolUntil - t) / DASH_COOLDOWN, 0, 1), difficulty: `PREVIEW ${variant.label}`, feedback } });
+  if (run) Object.assign(s, { notes: run.rhythm.visible(t), player: run.player, mercyUntil: run.keeper.mercyUntil,
+    hud: { score: run.score, combo: run.rhythm.combo, accuracy: run.rhythm.accuracy, integrity: run.keeper.integrityLeft, integrityMax: SCORING.integrity,
+      dash: run.charge(t), difficulty: `PREVIEW ${variant.label}`, feedback } });
   arena.draw(t, s);
   drawLane(t);
   if (ts - lastWave > 120) { drawWave(); lastWave = ts; }
