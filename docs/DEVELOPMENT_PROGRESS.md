@@ -16,13 +16,13 @@
 | B ART DIRECTION III | 완료 | [VISUAL_SYSTEM §8-1](VISUAL_SYSTEM.md) |
 | C TRACK IDENTITY SYSTEM | 완료 | `src/render/theme.js`, [VISUAL_SYSTEM §9-1](VISUAL_SYSTEM.md), [TRACK_ROADMAP](TRACK_ROADMAP.md) |
 | D SYNAPTIC ERROR | 완료 | playable · [SYNAPTIC_ERROR_COMPOSITION](SYNAPTIC_ERROR_COMPOSITION.md) |
-| E AFTERLIGHT 기획 | 다음 작업 | |
-| F 종합 검수 | 대기 | |
+| E AFTERLIGHT 기획 | 완료 | [AFTERLIGHT_CONCEPT](AFTERLIGHT_CONCEPT.md) — 음악·스테이지 미제작(concept 유지) |
+| F 종합 검수 | 진행 중 | |
 
 ## 테스트 상태
 
 - 기준 커밋 `npm test`: 55개 중 54 통과, 1 건너뜀(`build/lost-signal.wav` 미렌더 — 다이내믹스 테스트는 WAV 렌더 후에만 실행).
-- 현재 `npm test`: **129개 중 129 통과, 0 실패, 0 건너뜀**(`build/lost-signal.wav`, `build/synaptic-error.wav`가 렌더된 상태. 새로 클론하면 WAV 조건부 다이내믹스 테스트 2개가 건너뜀 — `npm run render`, `npm run render:synaptic-error` 후 실행).
+- 현재 `npm test`: **130개 중 130 통과, 0 실패, 0 건너뜀**(`build/lost-signal.wav`, `build/synaptic-error.wav`가 렌더된 상태. 새로 클론하면 WAV 조건부 다이내믹스 테스트 2개가 건너뜀 — `npm run render`, `npm run render:synaptic-error` 후 실행).
   - `tests/synaptic-error-score.test.mjs` 8개: 형식·조성·DROP B = 훅 +1반음·모티프 변형(복사 아님)·음역·드럼·피벗 화음·아르페지오 구간.
   - `tests/synaptic-error-stage.test.mjs`: 독립 채보 3종·NORMAL 5개 아레나 탈출·밀도·마지막 음 클리어·링 방향 전환·리듬 데이터 최신성·매핑·난이도별 비겹침/윤곽/전 PERFECT 경로(7개 필드)/+70 ms 늦은 플레이어·난이도 사다리·런타임 플레이스루·등록.
   - `tests/audio.test.mjs`: SE 자산·메타, 타임라인, 디코드 온셋·클립 없음, 섹션 다이내믹스.
@@ -83,6 +83,10 @@
 - **D-5 아트.** 앨범 아트 `synapticArt`, 전용 결과 포스터 `synapticResult`(SYNC RATE만큼 완성되는 하트). 결과 포스터의 액센트 글자는 바탕 대비 3:1 미만이면 잉크로 대체(액시드/종이 1.21:1).
 - **D-6 통합.** 레지스트리 `playable`, 곡 선택(액센트 `#B6FF2E`, 미리듣기 17마디부터 12 s), 난이도 3종, 연습(섹션 7개, 기록 미저장 — 헤드리스에서 `연습 종료`·저장 키 없음 확인), 프리뷰(`preview.html?track=synaptic-error&difficulty=expert`), 판정음 키 추종(C# → 49마디부터 D), 첫 실행 튜토리얼.
 
+### E. AFTERLIGHT 기획 (완료)
+
+`docs/AFTERLIGHT_CONCEPT.md`: 02의 마지막 D가 B♭ 장조의 3음으로 다시 들리는 연결, 146 BPM·64마디(105.2 s)·B♭ major(빌린 단조 화음), 7섹션 형식과 화성, 장조화 S(+4 +3 −2)·확대·3스텝 메아리 카논·역행, 훅 스케치, 게임 매핑(HOLD NODE·ECHO LINK·잔상 공격·지평선 빔), 난이도 Lv5/8/11과 예고·밀도 목표, 실측 대비가 붙은 팔레트(종이 위 금색 글자 금지), 긴 지평선 모션·광과민 규칙, 엔진 확장 P0–P2와 제작 순서, 앨범 아트 스케치. 음악·채보·스테이지는 만들지 않았고 레지스트리는 `concept` 그대로.
+
 ## 발견한 오류 (미해결)
 
 - (해결) 우상단 판정 상세가 BAR 라벨과 겹침 → 판정 상세는 노트 옆 키네틱 타이포로 이동.
@@ -90,8 +94,7 @@
 
 ## 다음 작업
 
-1. E: `docs/AFTERLIGHT_CONCEPT.md`(음악·스테이지 제작 없음).
-2. F: 두 곡 종합 검수 — 320/375/390/430 스크린샷, 저사양·동작 줄이기·광과민 검사, 성능, 곡 전환·기록, 일시정지/백그라운드, PR 본문 갱신.
+1. F: 두 곡 종합 검수 — 320/375/390/430 스크린샷, 저사양·동작 줄이기·광과민 검사, 성능, 곡 전환·기록, 일시정지/백그라운드, PR 본문 갱신.
 
 ## 실기기 미검증 항목
 
