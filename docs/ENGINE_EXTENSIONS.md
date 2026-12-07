@@ -1,0 +1,162 @@
+# NULL//PULSE — 공통 엔진 확장 명세 (E1–E7)
+
+> TRACK 04–13의 신규 기믹이 필요로 하는 **공통 엔진** 변경을, 구현하기 전에 인터페이스와 변경 범위로 먼저 고정한다([PARALLEL_DEVELOPMENT](PARALLEL_DEVELOPMENT.md) §4 RFC 절차).
+> 원칙: **기존 엔진을 다시 쓰지 않는다.** 모든 확장은 (1) 옵트인 필드라서 기존 곡의 데이터·결과를 바꾸지 않고, (2) 판정 창(`WINDOWS` PERFECT 45 / GREAT 85 / GOOD 130 ms), 가중치, HOLD 보너스, 점수·랭크 공식을 바꾸지 않으며, (3) 기존 3곡의 회귀 테스트(`npm test`, `npm run validate:all`)를 통과해야 병합한다.
+> 상태: 이 문서의 모든 항목은 **명세(RFC)** 다. 아직 구현하지 않았다. 각 항목은 그것을 처음 쓰는 곡의 P1 단계에서 구현한다.
+
+## 0. 현재 엔진이 이미 제공하는 것 (확장 없이 쓸 수 있음)
+
+| 영역 | 기능 | 위치 |
+|---|---|---|
+| 템포 | 여러 BPM 구간(`changes`), 박↔초 변환 | `src/engine/tempo-map.js` |
+| 위험 | laser(`angles`, `sweep`, `slide`), block(`size`, `move`), ring(수축·틈 `gap/half`), gate(`axis`, `gap→gapEnd`, `depth`), orb(`angle→turn`, `r0→r1`) | `src/chart/schema.js`, `geometry.js` |
+| 잔상 | `echo {count, beats, decay, dx, dy}` — 컴파일 시 복제(AFTERIMAGE) | `compileChart` |
+| 리듬 | node, chain(`echo`, `ghost`), hold, phase | `src/engine/pulse-sync.js` |
+| 연출 | text, space, pulse, clear 이벤트, 곡별 `presentation.js`, 곡별 렌더러 | `src/tracks/<id>/presentation.js` |
+| 검증 | `cue` ↔ 악보 동기, 예고 최소 시간, 탈출 가능성(`checkEscape`), 도달성, 밀도, 기준 플레이어 | `src/chart/validate.js`, `src/engine/autopilot.js`, `tools/validate-chart.mjs` |
+| 그룹 | `group` 공유로 복합 공격 1회 집계 | schema |
+
+곡별 명세(`docs/tracks/NN-<id>.md`)는 기믹마다 **"기존 엔진"** 과 **"확장 E#"** 을 구분해 적는다. 확장 없이 기존 기능 조합으로 표현할 수 있으면 반드시 그쪽을 택한다.
+
+## 1. 확장 목록 요약
+
+| ID | 이름 | 종류 | 처음 쓰는 곡 | 이후 사용 | 바뀌는 파일 (예상) | 위험도 |
+|---|---|---|---|---|---|---|
+| E1 | METER MAP — 박자표 변화 | 템포 | 04 | 12 | `tempo-map.js`, `schema.js`(echo 마디 계산), `audio.js`(메트로놈) | 중 |
+| E2 | ZONE — 직사각 구역 위험 | 위험 타입 | 04 | 12 | `schema.js`, `geometry.js`, `arena-renderer.js`, `validate.js` | 낮음 |
+| E3 | CHART MACROS — 컴파일 시 변형 | 채보 도구 | 05 | 08, 10, 12, 13 | 신규 `src/chart/macros.js`(순수 함수) | 낮음 |
+| E4 | FORCE FIELD — 플레이어 표류 | 이동 | 06 | 12 | `stage.js`(step 한 줄 추가), `validate.js`, `autopilot.js` | **높음** |
+| E5 | FRAME — 아레나 경계 애니메이션 | 공간 | 07 | 11, 12 | `stage.js`(rect 갱신), `geometry.js`, `arena-renderer.js`, `validate.js` | 높음 |
+| E6 | PRECISION — 노트별 반경·정지 | 리듬 | 09 | 12, 13 | `pulse-sync.js`(반경 필드), 신규 still 판정, 렌더러 | 중 |
+| E7 | RECALL — 런타임 기억 노드 | 리듬/연출 | 05(선택) | 13 | `pulse-sync.js` 또는 연출 전용 | 중 |
+
+위험도는 기존 곡의 동작을 깨뜨릴 가능성과 공정성 검증의 난도를 합친 것이다. 높음인 항목은 단독 PR, 회귀 테스트 + 기준 플레이어 + 곡 1개의 전체 플레이로 검수한다.
+
+---
+
+## E1. METER MAP — 박자표 변화
+
+**필요**: 04 ZERO DIVISION의 DIVISION 구간(7/8 + 5/8 교대), 12 NULL//PULSE의 04 인용.
+
+**현재 제약**: `TempoMap.posToBeat(bar, step)`는 `beatsPerBar` 하나를 가정한다. `compileChart`의 echo 복제도 `Math.floor(b / 4)`로 마디를 계산한다. 메트로놈(`GameAudio.metronome`)과 HUD 마디 표시(`describe`)도 고정 박자다.
+
+**인터페이스**:
+```js
+new TempoMap({ bpm: 180, meters: [{ bar: 41, beats: 3.5 }, { bar: 42, beats: 2.5 }, …, { bar: 57, beats: 4 }] })
+tm.barStartBeat(bar)   // 신규. 마디 시작 박 (meters 누적)
+tm.beatsInBar(bar)     // 신규
+tm.posToBeat(bar, step) // = barStartBeat(bar) + step / stepsPerBeat (step 범위 검사는 beatsInBar 기준)
+tm.beatToPos(beat)     // 신규. {bar, step} — echo 복제가 이걸로 마디를 다시 계산
+tm.totalBeats(bars)    // 신규. 레지스트리 길이 검사용
+```
+- `meters`가 없으면 모든 함수가 지금과 **같은 값**을 낸다(기존 3곡의 compiled chart 해시가 바뀌지 않음을 테스트로 고정).
+- 박 단위는 그대로 4분음표. 7/8 = 3.5박. 16분 스텝 그리드는 유지한다.
+- `schema.validateEvent`의 `step < 16` 검사 → `step < beatsInBar*4`(검사에 tempo가 필요하므로 `compileChart`에서 검사).
+
+**검수**: 기존 3곡 compiled chart의 `beat/tHit/tWarn/tEnd` 전체가 비트 단위로 동일. `meters` 곡에서 echo 복제 위치 = `beatToPos` 왕복. 메트로놈 강박이 마디 시작에 정확히 나옴.
+
+## E2. ZONE — 직사각 구역 위험
+
+**필요**: 04의 재귀 분할(아레나를 1/2 → 1/4 → 1/8로 나눈 칸이 위험해짐), 12의 인용.
+
+**현재로 가능한 것**: `block`은 정사각형(`size` = 아레나 폭 비율)이다. 직사각 칸은 블록 여러 개로 덮을 수 있지만 경계가 겹치고 예고 그래픽이 칸 모양이 아니다.
+
+**인터페이스**: 새 위험 타입을 추가하지 않고 `block`에 옵트인 필드를 더한다.
+```js
+{ type: 'block', x, y, w: 0.5, h: 0.25, … }   // w, h: 아레나 폭·높이 비율. 있으면 size 대신 사용
+```
+- `w`·`h`가 없으면 지금 그대로(`size` 정사각형).
+- 충돌: `hazardDistance`의 block 분기에서 반폭·반높이를 각각 사용(축 정렬 사각 거리). 회전 없음.
+- 렌더: 같은 위험 패턴(핫핑크 면 + 45° 사선 + 이중 외곽선). 예고는 칸 외곽선의 점선 → 실선.
+- 검증: `checkEscape`는 이미 격자 샘플링 기반이라 거리 함수만 맞으면 그대로 동작한다.
+
+**공정성 규칙**: 한 시점에 아레나 면적의 **75% 이상**을 덮을 수 없다(검증기 신규 검사 `maxCoverage`). 분할 공격은 반드시 남는 칸 하나를 예고 시점에 함께 표시한다.
+
+## E3. CHART MACROS — 컴파일 시 변형
+
+**필요**: 05의 RECALL(앞서 나온 공격을 변형해 재생), 08의 DELAY·REWIND(시간차·회문), 10의 MONUMENT(그룹 회전), 12의 재해석, 13의 ENTITY.
+
+**핵심 결정**: 런타임이 아니라 **작성 시점의 순수 함수**로 만든다. 매크로 결과는 평범한 이벤트 배열이므로 엔진·렌더러·검증기·기준 플레이어를 바꾸지 않는다. 게임은 매크로의 존재를 모른다.
+
+**인터페이스** (`src/chart/macros.js`, 모두 순수 함수, 입력 불변):
+```js
+recall(events, { from: [bar, step], to: [bar, step], shift: [bars, steps], transform })  // 구간 복사 → 이동
+mirror(events, { axis: 'x' | 'y' })           // x → 1-x 등. laser 각도·ring gap·gate gap 일관 변환
+reverse(events, { pivot: [bar, step] })       // 회문: pivot 기준 시간 반전 (warn·dur 재계산)
+delay(events, { beats, mark: 'delay' })       // 같은 공격을 n박 뒤에 다시 (원본이 예고 역할)
+rotateGroup(events, { center: [x, y], deg })  // 그룹 전체 회전 (laser angles, 좌표)
+tag(events, fields)                          // presentation 전용 표식 추가 (렌더러 연출용)
+```
+- 모든 결과 이벤트는 원본의 `cue`를 유지하되, **시간이 바뀌면 새 위치의 악보 음과 다시 대조**된다(`checkSync`가 그대로 검사). 매크로로 만든 공격도 음악과 무관할 수 없다.
+- 결과 이벤트에 `origin: { macro, sourceIndex }`를 남겨 디버그 오버레이와 검증 메시지가 원본을 가리키게 한다.
+- `reverse`는 예고(`warn`)를 뒤집지 않는다. 예고는 항상 공격 앞에 온다.
+
+**검수**: 매크로별 단위 테스트(왕복성: `mirror∘mirror = id`, `reverse∘reverse = id`), 결과가 `validateEvent` 통과, 기존 곡 데이터 불변.
+
+## E4. FORCE FIELD — 플레이어 표류
+
+**필요**: 06 GRAVITY WELL의 중력 우물, 12의 인용.
+
+**현재 동작**: `StageRun.step()`은 걷기 시 목표점(`p.tx, p.ty`)으로 지수 접근, 대시 시 직선 이동, 둘 다 `rect` 안으로 clamp.
+
+**인터페이스**: 채보의 visual 이벤트로 장을 켜고 끈다.
+```js
+{ at: [bar, step], type: 'field', cue: 'bass', dur: 8, x: 0.5, y: 0.5, pull: 0.22, falloff: 'flat' | 'inverse', mode: 'pull' | 'push' | 'orbit' }
+```
+- `step()`에 한 단계 추가: 걷기 중 위치에 `drift = pull × WALK_SPEED × dir(x,y→center)`를 더한다. **대시 중에는 장을 무시**한다(대시 = 중력 탈출 수단, 학습 가능한 규칙).
+- **상한**: `pull ≤ 0.35`(표류 속도 < 걷기 속도의 35%). 플레이어는 항상 장을 이기고 원하는 곳에 갈 수 있다.
+- 시작·끝은 0.5박 램프(급격한 끌림 금지). 장의 범위와 방향은 아레나에 항상 보인다(휘어진 격자).
+- 결정성: 장은 시간·위치의 순수 함수. 재생·연습 구간 시작에서도 같은 결과.
+
+**검증기 변경**: `checkEscape`와 도달성 검사에 장 벡터를 반영한다(탈출 속도 − 표류). 기준 플레이어(`autopilot.js`)도 같은 장을 받는다. 판정·점수는 바꾸지 않는다.
+
+**위험 이유**: 이동 규칙이 바뀌는 유일한 확장이다. 모바일 터치(상대 드래그)에서 손가락 위치와 캐릭터 위치가 계속 어긋나므로, 장이 켜진 동안 HUD에 장 방향을 보여 주고 실기기 감각 검수를 따로 받는다(미수행 시 "미검증"으로 기록).
+
+## E5. FRAME — 아레나 경계 애니메이션
+
+**필요**: 07 CHROMATIC VEIL(무대 비율이 바뀜), 11 EVENT HORIZON(아레나가 수축), 12.
+
+**인터페이스**:
+```js
+{ at: [bar, step], type: 'frame', cue: 'impact', dur: 4, inset: { l: 0.1, r: 0.1, t: 0, b: 0.2 }, ease: 'beat' }
+```
+- `inset`: 원래 아레나 대비 각 변이 안쪽으로 들어오는 비율. 위험 좌표(0..1)는 **원래 아레나 기준 그대로**다(프레임이 줄어도 공격 위치가 따라 움직이지 않는다 — 예측 가능).
+- 경계가 플레이어 쪽으로 움직일 때 플레이어는 밀려난다(죽지 않음). 단 **경계 이동 속도 ≤ 걷기 속도의 50%**, 최소 크기 = 원래의 40% 이상.
+- 이전 프레임 상태는 차트에서 결정적으로 계산(`frameAt(t)` 순수 함수). 연습 시작 지점에서도 동일.
+- 렌더: 경계 밖은 바탕 톤 + 곡 연출. 경계선 자체는 위험이 아니므로 위험 패턴을 쓰지 않는다.
+
+**검증기 변경**: 도달성·탈출 검사의 rect를 `frameAt(t)`로. 노트 배치(`voiceRhythm`)는 노트가 그 시점의 프레임 안에 있음을 검사.
+
+## E6. PRECISION — 노트별 반경과 정지(STILL)
+
+**필요**: 09 SILENT BLUE(작은 HOLD 반경, 움직이지 않고 머무는 구간), 12·13.
+
+**인터페이스**:
+```js
+// rhythm note
+{ type: 'hold', …, radius: 0.6 }            // 기본 반경 대비 배율 (0.5 ≤ radius ≤ 1)
+{ type: 'still', at, dur, cue: 'piano', drift: 10 }   // dur 동안 이동 거리 ≤ drift px
+```
+- **판정 창은 그대로**다. 바뀌는 것은 "어디에 있어야 하는가"(공간 허용치)이지 "언제"(시간 허용치)가 아니다.
+- `still`의 판정은 HOLD와 같은 등급 체계로 환산(구간 중 유지 비율 → PERFECT/GREAT/GOOD/MISS, 기존 HOLD 유지 판정 함수 재사용). 정지 중 대시는 실패.
+- 모바일: 터치 상대 이동의 손떨림을 고려해 `drift` 최소값 8 px(CSS). 실기기 검수 전에는 EXPERT에서만 6 px까지 허용.
+
+## E7. RECALL NODE — 런타임 기억
+
+**필요**: 05(선택), 13의 REBUILD.
+
+**아이디어**: 플레이어가 몇 마디 전에 있던 위치를 기록해 그 자리에 노드나 잔상을 놓는다("내가 지나간 길이 기억이 된다").
+
+**결정**: 채보의 결정성(같은 차트 = 같은 판정 대상)을 깨므로 **판정 대상 노트로는 쓰지 않는다.** 연출 전용(트레일·잔상 그래픽)으로만 허용하고, 판정이 필요한 기억 노드는 E3의 `recall`(작성 시점 고정)로 만든다. 이 결정은 기록 비교와 리플레이의 공정성을 위해서다.
+
+---
+
+## 2. 확장 공통 규칙
+
+1. **옵트인**: 새 필드가 없는 데이터는 지금과 같은 결과를 낸다. 회귀 테스트가 기존 3곡의 compiled chart 해시와 기준 플레이어 결과를 고정한다.
+2. **판정·점수 불변**: `WINDOWS`, `WEIGHT`, `HOLD_BONUS`, `SCORING`, `RANKS`는 어떤 확장도 바꾸지 않는다.
+3. **검증기 동반**: 공격 형태나 이동 규칙을 바꾸는 확장(E2, E4, E5)은 `validate.js`와 `autopilot.js` 수정이 같은 PR에 들어간다. 검증기가 모르는 기믹은 출시할 수 없다.
+4. **렌더 패턴 불변**: 위험은 항상 핫핑크 면 + 45° 사선 + 이중 외곽선. 새 기믹도 "어디가 위험한가"를 색이 아니라 이 패턴으로 알려 준다.
+5. **광과민**: 새 연출도 `tools/luminance.html`의 초당 3회 미만 점멸 기준을 통과한다. 모션 감소 설정 시 프레임·장의 램프는 즉시 전환 대신 페이드로 바꾼다(위치는 동일).
+6. **성능**: 프레임당 추가 비용은 저사양 모드 기준 1 ms 이하(`perf` 스크립트로 측정).
+7. **문서**: 구현 시 이 문서의 해당 절 상태를 "구현됨 (커밋 해시)"로 바꾸고 TECH_SPEC에 요약한다.
