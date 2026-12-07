@@ -97,7 +97,7 @@ button.wide b { color:var(--acc); }
   </section>
 </main>
 <script type="module">
-import { TRACK as BUNDLE } from './src/tracks/lost-signal/track.js';
+import { TRACKS } from './src/tracks/registry.js';
 import { GameAudio } from './src/app/audio.js';
 import { StageRun, MAX_CLOCK_GAP } from './src/engine/stage.js';
 import { bindControls } from './src/engine/controls.js';
@@ -110,9 +110,20 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const read = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
 const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return `${String(m).padStart(2, '0')}:${r.toFixed(1).padStart(4, '0')}`; };
-const variant = BUNDLE.difficulties.find(d => d.id === new URLSearchParams(location.search).get('difficulty')) ?? BUNDLE.difficulties[0];
+// ?track=synaptic-error&difficulty=hard — any playable track of the registry
+const query = new URLSearchParams(location.search);
+const entry = TRACKS.find(t => t.id === query.get('track') && t.load) ?? TRACKS.find(t => t.load);
+const BUNDLE = await entry.load();
+const variant = BUNDLE.difficulties.find(d => d.id === query.get('difficulty')) ?? BUNDLE.difficulties[0];
 const TRACK = { ...BUNDLE, chart: variant.chart, rhythm: variant.rhythm };
-document.querySelector('.meta').textContent = document.querySelector('.meta').textContent.replace('NORMAL', variant.label);
+{
+  const [first, ...rest] = BUNDLE.title.split(' '), sec = BUNDLE.audio.songSec;
+  document.title = `NULL//PULSE — TRACK ${BUNDLE.no} ${BUNDLE.title} // PREVIEW`;
+  $('app').setAttribute('aria-label', `${BUNDLE.title} audio and chart preview`);
+  document.querySelector('header h1').innerHTML = `${BUNDLE.no} ${first}<span>//</span>${rest.join(' ')}`;
+  document.querySelector('.meta').textContent = [`${BUNDLE.bpm} BPM`, BUNDLE.key.toUpperCase(), '4/4', `${BUNDLE.bars} BARS`,
+    `${String(Math.floor(sec / 60)).padStart(2, '0')}:${(sec % 60).toFixed(1).padStart(4, '0')}`, `${variant.label} LV${variant.level}`, BUNDLE.genre.toUpperCase()].join(' · ');
+}
 const spb = TRACK.tempo.spb(0);
 const hazards = TRACK.chart.filter(e => e.hazard);
 
