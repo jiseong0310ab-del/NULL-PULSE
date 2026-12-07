@@ -32,7 +32,7 @@ const canvas = $('arena'), arena = new ArenaRenderer(canvas);
 const health = [...$('health').children], beats = [...$('beats').children];
 let scene = 'title', selection = 0, track, difficulty, session, revision = 0;
 let samplePlaying = false, pendingSample = false, busy = false, listeningContext;
-let raf = 0, lastFrame = 0, feedbackEnd = -Infinity, paintTime = 0, lastTone = -Infinity;
+let raf = 0, lastFrame = 0, feedbackEnd = -Infinity, paintTime = 0, lastTone = -Infinity, lastFeedback = null;
 const frameStats = { averageMs: 16.7, stalls: 0 };
 let hud = {};
 
@@ -170,8 +170,8 @@ function measureArena() {
   const box = $('field').getBoundingClientRect();
   if (!box.width || !box.height) return false;
   const dpr = settings.low ? 1 : Math.min(1.75, window.devicePixelRatio || 1);
-  if (box.width - 2 === arena.W && box.height === arena.H && dpr === arena.dpr) return false;
-  arena.resize(box.width - 2, box.height, dpr);
+  if (box.width === arena.W && box.height === arena.H && dpr === arena.dpr) return false;
+  arena.resize(box.width, box.height, dpr);
   return true;
 }
 
@@ -214,6 +214,7 @@ async function start(mode = 'stage', section = null) {
     hud = {};
     paintTime = from;
     lastTone = feedbackEnd = -Infinity;
+    lastFeedback = null;
     arena.resetEffects();
     resetInput();
     audio.metronome(song, mode === 'practice' && $('metronome').checked);
@@ -348,6 +349,7 @@ function effect(event, t, p) {
   }[kind];
   $('feedback').dataset.hot = String(kind === 'just' || kind === 'hit');
   feedbackEnd = t + 0.48;
+  lastFeedback = { kind, t, dash: Boolean(dash) };
 }
 
 function scheduleFrame() {
@@ -376,17 +378,32 @@ function frame(now) {
   const t = moving ? paintTime : run.t;
   const choice = settings.low || frameStats.averageMs > 22;
   const accent = session.flashAt;
+  const hud = readHUD(run, t);
   arena.draw(t, {
     game: true, track: song, low: choice, reduced: motion(), flash: settings.flash && !motion(),
-    bass: moving && !choice ? audio.bass() : 0,
+    bass: moving && !choice ? audio.bass() : 0, hud,
     player: run.player, lastHitT: run.lastHitT, clearT: song.clearAt, mercyUntil: run.keeper.mercyUntil,
     invertUntil: t >= accent ? accent + 0.055 : -Infinity,
   });
-  paintHUD(run, t);
+  paintHUD(run, t, hud);
   if (session.state === 'playing') scheduleFrame();
 }
 
-function paintHUD(run, t) {
+// One HUD state feeds both the canvas poster HUD and the screen-reader copy in the DOM.
+function readHUD(run, t) {
+  const { keeper, track: song } = run;
+  const countUntil = run.mode === 'practice' ? session.begin : 0;
+  const count = song.tempo.secToBeat(t);
+  const counting = count < countUntil && count >= countUntil - 3.1;
+  return {
+    score: keeper.score, combo: keeper.combo, integrity: keeper.integrityLeft, integrityMax: health.length,
+    dash: clamp(1 - (run.player.coolUntil - t) / DASH_COOLDOWN, 0, 1),
+    count: counting ? Math.min(3, Math.ceil(countUntil - count)) : '',
+    mode: run.mode, difficulty: difficulty?.label, feedback: lastFeedback,
+  };
+}
+
+function paintHUD(run, t, state) {
   const { keeper, track: song } = run;
   if (hud.score !== keeper.score) $('score').textContent = String(hud.score = keeper.score).padStart(6, '0');
   if (hud.combo !== keeper.combo) $('combo').textContent = hud.combo = keeper.combo;
@@ -397,7 +414,7 @@ function paintHUD(run, t) {
   }
   const progress = Math.floor(run.progress * 1000) / 1000;
   if (progress !== hud.progress) $('progress').value = hud.progress = progress;
-  const dash = clamp(1 - (run.player.coolUntil - t) / DASH_COOLDOWN, 0, 1);
+  const dash = state.dash;
   if (dash !== hud.dash) $('dash').value = hud.dash = dash;
   const position = song.tempo.describe(t);
   const beat = t < 0 ? -1 : position.beat - 1;
@@ -405,11 +422,7 @@ function paintHUD(run, t) {
     for (const [i, node] of beats.entries()) node.classList.toggle('on', i === beat);
     hud.beat = beat;
   }
-  const countUntil = run.mode === 'practice' ? session.begin : 0;
-  const count = song.tempo.secToBeat(t);
-  const counting = count < countUntil && count >= countUntil - 3.1;
-  const numeral = counting ? Math.min(3, Math.ceil(countUntil - count)) : '';
-  if (numeral !== hud.count) $('count').textContent = hud.count = numeral;
+  if (state.count !== hud.count) $('count').textContent = hud.count = state.count;
   $('guide').hidden = session.mode !== 'stage' || t > 5 || hud.score > 0;
   if (t >= feedbackEnd && $('feedback').textContent) $('feedback').textContent = '';
 }
@@ -421,11 +434,18 @@ function complete() {
   audio.stop();
   resetInput();
   const { newBest } = records.put(track.id, difficulty.id, result);
-  $('rank').textContent = mode === 'stage' ? result.rank : '–';
+  $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');
   $('result-track').textContent = `${song.title} / ${difficulty.label}`;
   $('result-title').textContent = mode === 'practice' ? '연습 종료' : result.cleared ? '스테이지 클리어' : '신호를 잃었습니다';
-  $('result-score').textContent = result.score.toLocaleString('ko-KR');
+  // poster numerals: leading zeros as outlines, the earned digits solid
+  const digits = String(result.score).padStart(6, '0'), zeros = Math.min(digits.length - 1, digits.match(/^0*/)[0].length);
+  const zeroSpan = document.createElement('span');
+  zeroSpan.className = 'zeros'; zeroSpan.textContent = digits.slice(0, zeros);
+  $('result-score').replaceChildren(zeroSpan, digits.slice(zeros));
+  $('result-score').setAttribute('aria-label', `${result.score.toLocaleString('ko-KR')}점`);
+  const bar = Math.max(1, Math.min(song.bars, Math.ceil(result.progress * song.bars)));
+  $('result-meta').textContent = `RESULT // TR.${song.no} ${song.title} // ${difficulty.label} // BAR ${String(bar).padStart(2, '0')}/${song.bars} // SYNC ${Math.floor(result.progress * 100)}%`;
   $('record').hidden = !newBest && !result.noHit;
   $('record').textContent = [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : ''].filter(Boolean).join(' · ');
   const rows = [

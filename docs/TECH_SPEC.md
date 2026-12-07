@@ -4,7 +4,7 @@
 
 `index.html`은 타이틀 → 곡 선택·난이도·미리 듣기 → 3박 카운트다운 → 플레이 → 결과를 연결한다. 섹션 연습은 그 섹션 3박 전에 재생을 시작하고 해당 섹션에서만 판정한다. `preview.html`은 같은 Conductor, StageRun, Canvas 렌더러, 터치 입력을 사용한다. 프리뷰에는 파형 탐색과 메트로놈, 타이밍 및 디코드 진단을 제공한다.
 
-`src/tracks/registry.js`의 `playable` 항목만 곡 선택에 노출된다. 곡을 추가하려면 앨범 아트와 배포 음원, 메타데이터, 채보를 등록하고 지연 로딩 항목을 추가한다. 트랙 번들은 `tempo`, `audio`(URL, 파일 리드인, 기준 어택), `sample`(시간, 길이), `sections`, `difficulties`(ID, 레벨, 설명, 컴파일된 채보), `clearAt`, `endAt`을 제공한다. `presentation.draw`는 곡별 공간 형상과 음악 반응을 그리는 선택 훅이다. 채보 좌표와 충돌 판정은 이 훅의 Canvas 변환과 독립적이다. LOST SIGNAL의 세 채보는 같은 악보와 음원을 공유한다.
+`src/tracks/registry.js`의 `playable` 항목만 곡 선택에 노출된다. 곡을 추가하려면 앨범 아트와 배포 음원, 메타데이터, 채보를 등록하고 지연 로딩 항목을 추가한다. 트랙 번들은 `tempo`, `audio`(URL, 파일 리드인, 기준 어택), `sample`(시간, 길이), `sections`, `difficulties`(ID, 레벨, 설명, 컴파일된 채보), `clearAt`, `endAt`을 제공한다. `presentation.draw`는 곡별 포스터 구성(MID 레이어)을 그리는 선택 훅이며 마지막 인자로 장면 상태 `st`를 받는다. 채보 좌표와 충돌 판정은 이 훅의 Canvas 변환과 독립적이다. 레이어, 색 문법, 모티프는 [비주얼 시스템](VISUAL_SYSTEM.md)을 따른다. HUD는 캔버스에 그리고 같은 값을 화면 밖 DOM에도 갱신한다. LOST SIGNAL의 세 채보는 같은 악보와 음원을 공유한다.
 
 ## 시간 모델
 

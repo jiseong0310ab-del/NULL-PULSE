@@ -57,33 +57,33 @@
 
     <section id="game" class="game scene" aria-label="플레이" hidden>
       <div class="game-content">
-        <header class="game-head">
+        <div id="field" class="field">
+          <canvas id="arena" aria-label="드래그로 이동, 플릭 또는 두 번 탭으로 대시"></canvas>
+          <button id="pause" type="button" aria-label="일시정지"><span aria-hidden="true">Ⅱ</span></button>
+          <div id="count" class="count" aria-hidden="true"></div>
+          <div id="guide" class="guide" hidden><b>붉은 면은 치명적입니다</b><span>흰 선은 예고 · 드래그로 이동 · 플릭 또는 두 번 탭으로 대시</span></div>
+        </div>
+        <!-- The HUD is drawn into the canvas as part of the poster; this copy keeps it available to assistive tech. -->
+        <div class="sr-hud">
           <strong id="game-song"></strong>
           <div class="reading"><small>점수</small><b id="score">000000</b></div>
           <div class="reading"><small>콤보</small><b id="combo">0</b></div>
-          <button id="pause" type="button" aria-label="일시정지"><span aria-hidden="true">Ⅱ</span></button>
-        </header>
-        <progress id="progress" class="progress" max="1" value="0" aria-label="곡 진행률"></progress>
-        <div id="field" class="field">
-          <canvas id="arena" aria-label="드래그로 이동, 플릭 또는 두 번 탭으로 대시"></canvas>
-          <div id="count" class="count" aria-hidden="true"></div>
-          <div id="guide" class="guide" hidden><b>붉은 공격을 피하세요</b><span>드래그로 이동 · 플릭 또는 두 번 탭으로 대시</span></div>
+          <progress id="progress" class="progress" max="1" value="0" aria-label="곡 진행률"></progress>
           <output id="feedback" class="feedback"></output>
-        </div>
-        <footer class="game-foot">
           <div><small>체력</small><div id="health" class="health" role="meter" aria-label="체력" aria-valuemin="0" aria-valuemax="4" aria-valuenow="4"><i></i><i></i><i></i><i></i></div></div>
           <div id="beats" class="beats" role="img" aria-label="박자"><i></i><i></i><i></i><i></i></div>
           <div><small>대시</small><progress id="dash" class="dash" max="1" value="1" aria-label="대시 충전"></progress></div>
-        </footer>
+        </div>
       </div>
     </section>
 
     <section id="result" class="result scene" aria-labelledby="result-title" hidden>
-      <div id="rank" class="rank" aria-label="랭크"></div>
+      <div class="rank-plate"><div id="rank" class="rank" aria-label="랭크"></div><span class="plate-mark" aria-hidden="true"></span></div>
       <div class="result-copy">
         <p id="result-track" class="eyebrow"></p>
         <h1 id="result-title"></h1>
         <div id="result-score" class="result-score"></div>
+        <p id="result-meta" class="system-line" aria-hidden="true"></p>
         <p id="record" role="status" hidden></p>
         <dl id="stats" class="stats"></dl>
         <div class="actions">

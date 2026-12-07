@@ -5,6 +5,8 @@ import { checkSync, checkTelegraphs, simulateReachability, checkEscape, densityP
 
 const arenas = [
   [320, 418], [375, 517], [390, 613], [430, 689], [480, 550], [667, 300], [430, 760],
+  // full-bleed play field (HUD drawn in the canvas): SE, iPhone Safari / standalone, Android
+  [375, 553], [390, 664], [390, 800], [412, 780],
 ];
 const score = buildScore(), beatSec = TRACK.tempo.spb(0);
 let failed = false;
