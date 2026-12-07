@@ -34,6 +34,10 @@ export class StageRun {
     const p = this.player, old = this.rect;
     p.x = rect.l + (p.x - old.l) / Math.max(1, old.w) * rect.w;
     p.y = rect.t + (p.y - old.t) / Math.max(1, old.h) * rect.h;
+    if (p.fromX != null) {
+      p.fromX = rect.l + (p.fromX-old.l)/Math.max(1,old.w)*rect.w;
+      p.fromY = rect.t + (p.fromY-old.t)/Math.max(1,old.h)*rect.h;
+    }
     p.tx = p.x;
     p.ty = p.y;
     this.rect = rect;
@@ -135,12 +139,16 @@ export class StageRun {
     }
   }
 
+  get score() {
+    return this.rhythm ? Math.round(1e6*this.keeper.syncRate(this.progress)) : this.keeper.score;
+  }
+
   get progress() {
     return this.result?.cleared ? 1 : clamp((this.t - this.startAt) / Math.max(SIM_STEP, this.outroAt - this.startAt), 0, 0.999);
   }
 
   finish(cleared) {
-    const score = this.keeper.finish(cleared);
+    const score = this.keeper.finish(cleared, cleared ? 1 : this.progress);
     this.result = Object.freeze({ ...score, mode: this.mode, progress: score.cleared ? 1 : this.progress });
   }
 }

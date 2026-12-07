@@ -201,6 +201,7 @@ async function start(mode = 'stage', section = null) {
   $('practice-picker').close();
   $('paused').close();
   audio.stop();
+  if (session) session.state = 'loading';
   const song = { ...track, chart: difficulty.chart, rhythm: difficulty.rhythm };
   if (mode === 'tutorial') {
     Object.assign(song, trainingChart(song, lesson));
@@ -235,7 +236,6 @@ async function start(mode = 'stage', section = null) {
     session = { run, song, mode, section, begin, state: 'playing', clockReady: false, flashAt: song.presentation?.invertAt
       ? song.tempo.posToSec(...song.presentation.invertAt) : Infinity };
     session.samples = new Map();
-    session.walk = 0;
     $('training').hidden = !['tutorial','calibration'].includes(mode);
     $('tap-cal').hidden = mode !== 'calibration';
     $('skip').hidden = mode !== 'tutorial';
@@ -262,7 +262,7 @@ async function start(mode = 'stage', section = null) {
 }
 
 function pause(reason = '이어하기를 누르면 같은 위치에서 시작합니다.') {
-  if (scene !== 'game' || session?.state === 'paused') return;
+  if (scene !== 'game' || !['playing','resuming'].includes(session?.state)) return;
   ++revision;
   session.state = 'paused';
   session.clockReady = false;
@@ -345,16 +345,10 @@ new ResizeObserver(() => {
 
 const resetInput = bindControls(canvas, {
   ready: () => advanceInput(),
-  drag: (x, y) => {
-    session.run.drag(x,y);
-    if (session.mode === 'tutorial' && lesson === 0 && session.run.t >= 0) {
-      const {x,y} = session.run.player, r = session.run.rect;
-      if (Math.hypot(x-r.l-r.w/2,y-r.t-r.h/2) > 16) passLesson();
-    }
-  },
+  drag: (x, y) => session.run.drag(x,y),
   dashTo: (x,y) => {
     const ok = session.run.dashTo(x,y,audio.conductor.audibleTime());
-    if (ok && lesson === 1) passLesson();
+    if (ok && lesson === 1 && Math.hypot(x-session.run.player.x,y-session.run.player.y) >= 10) passLesson();
     return ok;
   },
   dash: (x,y) => {
@@ -456,6 +450,10 @@ function frame(now) {
   lastFrame = now;
   const moving = session.state === 'playing' && session.clockReady;
   const t = moving ? paintTime : run.t;
+  if (moving && session.mode === 'tutorial' && lesson === 0 && t >= 0 && !session.passed) {
+    const p = run.player, r = run.rect;
+    if (p.dashAt === -Infinity && Math.hypot(p.x-r.l-r.w/2,p.y-r.t-r.h/2) > 16) passLesson();
+  }
   const choice = settings.low || frameStats.averageMs > 22;
   const accent = session.flashAt;
   const hud = readHUD(run, t);
@@ -476,7 +474,7 @@ function readHUD(run, t) {
   const count = song.tempo.secToBeat(t);
   const counting = count < countUntil && count >= countUntil - 3.1;
   return {
-    score: Math.round(1e6 * (keeper.syncRate() - 0.3 * keeper.integrityLeft / 4 * (1-run.progress))),
+    score: run.score,
     combo: run.rhythm.combo, accuracy: run.rhythm.accuracy, integrity: keeper.integrityLeft, integrityMax: health.length,
     dash: run.charge(t),
     count: counting ? Math.min(3, Math.ceil(countUntil - count)) : '',
@@ -643,6 +641,6 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape') pause();
   if (e.code === 'Space' && document.activeElement !== $('pause') && advanceInput()) {
     e.preventDefault();
-    session.run.dash();
+    session.run.dash(0,0,audio.conductor.audibleTime());
   }
 });
