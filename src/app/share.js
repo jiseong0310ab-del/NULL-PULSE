@@ -18,10 +18,12 @@ export function renderPoster(paint, W = EXPORT_W, H = EXPORT_H) {
 }
 
 /** File name: nullpulse-01-lost-signal-hard-S-20261207.png */
-export function posterName({ no, title, difficulty, rank, practice }, date = new Date()) {
+export function posterName({ no, title, difficulty, rank, practice, score }, date = new Date()) {
   const slug = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const day = date.toISOString().slice(0, 10).replace(/-/g, '');
-  return ['nullpulse', no, slug(title), slug(difficulty), practice ? 'practice' : rank, day].filter(Boolean).join('-') + '.png';
+  // the score keeps two runs of the same chart on the same day apart
+  const run = practice ? 'practice' : [rank, Number.isFinite(score) ? String(score).padStart(7, '0') : null].filter(Boolean).join('-');
+  return ['nullpulse', no, slug(title), slug(difficulty), run, day].filter(Boolean).join('-') + '.png';
 }
 
 /** Can this browser share image files? (iOS Safari 15+, Android Chrome; not most desktops.) */

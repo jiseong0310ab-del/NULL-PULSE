@@ -59,7 +59,9 @@ export function drawHUD(r, t, s, st) {
     if (hud.score !== memo.score) { memo.scoreT = memo.score == null ? -Infinity : t; memo.score = hud.score; }
     const str = String(hud.score).padStart(6, '0'), zeros = Math.min(5, str.match(/^0*/)[0].length);
     const age = t - memo.scoreT, kick = motion && age < 0.22 ? 1 - age / 0.22 : 0;
-    M.micro(ctx, 'SYNC_SCORE  /  ACC '+Math.round((hud.accuracy ?? 0)*100)+'%', 12, y0 - 5, { size: 7, alpha: 0.6, color: tf });
+    // accuracy is the number a player steers by: one decimal, full contrast, next to its label
+    M.micro(ctx, 'SYNC_SCORE', 12, y0 - 5, { size: 7, alpha: 0.6, color: tf });
+    M.micro(ctx, hud.accuracy == null ? 'ACC —' : `ACC ${(hud.accuracy * 100).toFixed(1)}%`, 70, y0 - 4, { size: 10, alpha: 1, color: tf, weight: 800 });
     digits(ctx, str, 12, y0, size, {
       style: i => (i < zeros ? { mode: 'wire', color: tf, alpha: 0.3, lineWidth: 1 }
         : { color: tf, part: kick ? (gi, pi, p) => ({ dx: p.row < 2.5 ? -3 * kick : 3 * kick }) : null }),
@@ -150,6 +152,28 @@ export function drawHUD(r, t, s, st) {
     T.draw(ctx, n, cx, yy, { size: big, align: 'center', color: sch.fg,
       part: k ? (gi, pi, p) => ({ dx: (p.col - 1) * 16 * k, dy: (p.row - 2) * 12 * k }) : null });
     T.draw(ctx, n, cx, yy, { size: big, align: 'center', color: sch.bg, mode: 'wire', lineWidth: 2, alpha: k ? 0 : 0.9 });
+  }
+
+  // ---------------------------------------------------------------- dash charge at the player
+  // the bottom PHASE bar sits under the thumbs; the same charge is drawn as a thin arc around the
+  // player while it refills, and a short ring marks the moment it is ready again
+  const pl = s.player;
+  if (hud && pl && t >= 0) {
+    const ratio = clamp(hud.dash ?? 1, 0, 1), R = 21;
+    if (ratio < 1) memo.charging = true;
+    else if (memo.charging) { memo.charging = false; memo.readyT = t; }
+    ctx.save(); ctx.lineCap = 'butt';
+    if (ratio < 1) {
+      ctx.globalAlpha = 0.28; ctx.strokeStyle = sch.fg; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(pl.x, pl.y, R, 0, M.TAU); ctx.stroke();
+      ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(pl.x, pl.y, R, -Math.PI / 2, -Math.PI / 2 + ratio * M.TAU); ctx.stroke();
+    }
+    const rAge = t - (memo.readyT ?? -Infinity);
+    if (motion && rAge >= 0 && rAge < 0.25) {
+      ctx.globalAlpha = 1 - rAge / 0.25; ctx.strokeStyle = ACC; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(pl.x, pl.y, R + rAge * 24, 0, M.TAU); ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // ---------------------------------------------------------------- judgement tag on the player

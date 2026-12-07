@@ -163,6 +163,9 @@ export class ArenaRenderer {
     if (motion) this.drawParticles(t, scheme);
     if (s.player) this.drawPlayer(s, t, st);
 
+    // ---- stage entry (the album breaking into the stage during the count-in), under the HUD
+    if (s.entry) { main.save(); main.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); s.entry(main, W, H); main.restore(); }
+
     // ---- HUD
     drawHUD(this, t, s, st);
 
@@ -671,10 +674,6 @@ export class ArenaRenderer {
       ctx.beginPath();
       for (const d of [24, 31]) { const cx = p.x + hx * d, cy = p.y + hy * d; ctx.moveTo(cx - hx * 5 + nx * 5, cy - hy * 5 + ny * 5); ctx.lineTo(cx, cy); ctx.lineTo(cx - hx * 5 - nx * 5, cy - hy * 5 - ny * 5); }
       ctx.stroke(); ctx.restore();
-    }
-    if (!st.low) {
-      const nx = (p.x - rect.l) / rect.w, ny = (p.y - rect.t) / rect.h;
-      M.micro(ctx, `${nx.toFixed(2)}·${ny.toFixed(2)}`, p.x + R + 4, p.y + R + 8, { size: 7, alpha: 0.6, color: sch.fg });
     }
   }
 }

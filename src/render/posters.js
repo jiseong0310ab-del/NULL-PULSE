@@ -177,43 +177,117 @@ function synapticResult(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
   p.micro(`SYNAPSE ${String(o.practice ? 0 : drawn).padStart(2, '0')}/${segs}`, hx + hs * 0.95, hy + hs * 0.95, { size: Math.max(8, H * 0.014), fill: fg, align: 'right', alpha: 0.8 });
 }
 
+/**
+ * TRACK 01 result composition: the signal arc reaches for the receiver in the top-right corner.
+ * One segment per 1/18 of SYNC RATE stays connected; the rest fall apart into pixels. The lost
+ * piece floats away by (1 − ACCURACY). S: the lost piece is back in the arc and the signal reaches
+ * the receiver. A/B: a dashed link (B only part way). C: no link. F: the arc collapses. Practice: a
+ * wire outline only.
+ */
+function lostSignalResult(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
+  const h01 = (...x) => Math.abs(hash(...x)), segs = 18, LOST = 11, lw = Math.max(1, W / 540);
+  const sync = o.practice ? 0 : clamp(o.syncRate ?? 0, 0, 1), accuracy = clamp(o.accuracy ?? 0, 0, 1);
+  const connected = rank === 'S' ? segs : o.practice ? 0 : Math.max(rank === 'F' ? 2 : 4, Math.min(segs - 1, Math.round(segs * sync)));
+  const ox = W * 0.4, oy = H * 0.6, R = W * 0.5, a0 = -PI / 2, span = (PI / 2) / segs, wMax = W * 0.1, seam = 1.6 / R;
+  const grow = settle ? 1 : k, collapse = rank === 'F' ? 1 : 0;
+  const at = (a, r = R) => [ox + Math.cos(a) * r, oy + Math.sin(a) * r];
+  let lostMid = null;
+  for (let i = 0; i < segs * grow; i++) {
+    const w = lerp(2, wMax, ease(i / segs)), s0 = a0 + i * span + seam, s1 = a0 + (i + 1) * span - seam;
+    if (i === LOST) lostMid = { s0, s1, w };
+    if (o.practice) { p.band(ox, oy, R, w, s0, s1, { stroke: fg, width: lw, alpha: 0.6 }); continue; }
+    if (i === LOST && rank !== 'S') continue; // drawn below, floating
+    if (i < connected) {
+      const drop = collapse * h01(i, 21) * H * 0.05;
+      p.band(ox, oy + drop, R, w, s0, s1, { fill: rank === 'S' && i === LOST ? acc : fg });
+      continue;
+    }
+    // past the sync: the segment falls apart into squares, the later ones furthest
+    const lost = (i - connected + 1) / (segs - connected + 1);
+    for (let c = 0; c < 4; c++) {
+      const a = lerp(s0, s1, (c + 0.5) / 4), sz = w * (0.25 + h01(i, c, 3) * 0.35);
+      const [x, y] = at(a), drop = (h01(i, c, 4) * 0.6 + lost) * H * 0.12 * (settle ? 1 : k);
+      p.rect(x - sz / 2 + (h01(i, c, 5) - 0.5) * W * 0.03, y - sz / 2 + drop, sz, sz, { fill: fg, alpha: 0.8 - lost * 0.45 });
+    }
+  }
+  // the receiver, top right, and the link to it
+  const rx = W * 0.9, ry = H * 0.1, rs = W * 0.03;
+  if (lostMid && !o.practice) {
+    // the gap grows with the missed accuracy but stays inside the frame (≤ 1.4 × the heaviest segment)
+    const gap = rank === 'S' ? 0 : wMax * (0.5 + (1 - accuracy) * 0.9) * (settle ? 1 : k), r = R + gap, mid = (lostMid.s0 + lostMid.s1) / 2;
+    if (rank !== 'S') {
+      const tilt = rank === 'F' ? 0.5 : 0.2 + (1 - accuracy) * 0.6;
+      p.band(ox, oy, r, lostMid.w, lostMid.s0 + span * tilt, lostMid.s1 + span * tilt, { fill: acc });
+      if (bg === PAPER) p.band(ox, oy, r, lostMid.w, lostMid.s0 + span * tilt, lostMid.s1 + span * tilt, { stroke: INK, width: lw });
+    }
+    const [lx, ly] = at(mid + (rank === 'S' ? 0 : span * 0.2), r + lostMid.w / 2);
+    if (rank === 'S') p.line(lx, ly, rx, ry, { stroke: fg, width: lw * 2.5 });
+    else if (rank === 'A') p.line(lx, ly, rx, ry, { stroke: fg, width: lw * 1.5, dash: [lw * 5, lw * 6] });
+    else if (rank === 'B') p.line(lx, ly, lerp(lx, rx, 0.55), lerp(ly, ry, 0.55), { stroke: fg, width: lw * 1.5, dash: [lw * 5, lw * 6] });
+    p.rect(lx - rs * 0.3, ly - rs * 0.3, rs * 0.6, rs * 0.6, { fill: rank === 'S' ? bg : fg });
+  }
+  if (o.practice) return; // a practice run is not a reading of the signal
+  const reached = rank === 'S' || rank === 'A';
+  p.rect(rx - rs / 2, ry - rs / 2, rs, rs, reached ? { fill: rank === 'S' ? fg : acc } : { stroke: fg, width: lw * 1.5 });
+  if (reached && bg === PAPER) p.rect(rx - rs / 2, ry - rs / 2, rs, rs, { stroke: INK, width: lw });
+  const label = rank === 'S' ? `SIGNAL RESTORED ${segs}/${segs}` : `SIGNAL ${String(connected).padStart(2, '0')}/${segs}`;
+  p.micro(label, rx + rs / 2, ry + rs * 1.6, { size: Math.max(8, H * 0.014), fill: fg, align: 'right', alpha: 0.85 });
+}
+
 /** Result composition per track id; tracks without one use the shared rank figures. */
-const RESULT_ART = { 'synaptic-error': synapticResult };
+const RESULT_ART = { 'lost-signal': lostSignalResult, 'synaptic-error': synapticResult };
 
 // ------------------------------------------------------------------ title poster
+/**
+ * o.playable   track numbers on the shelf
+ * o.intensity  1 on a first visit (full assembly from far away), lower on a return (short settle)
+ * o.speed      entrance tempo multiplier (a return plays the same sequence faster)
+ * o.exit       seconds since PLAY was pressed: the poster breaks apart (wordmark scatters, the pink
+ *              mass contracts toward the album position, the arc falls) before the library assembles
+ */
 export function titlePoster(p, W, H, t = 1e9, o = {}) {
-  const beat = 60 / 130, b = t / beat, enter = clamp(t / 1.2, 0, 1);
+  const settled = t > 1e8, beat = 60 / 130, b = t / beat;
+  const te = settled ? 1e9 : t * (o.speed ?? 1), power = o.intensity ?? 1, enter = clamp(te / 1.2, 0, 1);
+  const ex = o.exit == null ? 0 : clamp(o.exit / 0.42, 0, 1), xe = V.backIn(ex, 1.2);
   p.rect(0, 0, W, H, { fill: INK });
-  for (let i = 1; i < 8; i++) p.rect(W * i / 8, 0, 1, H, { fill: PAPER, alpha: 0.05 });
-  // pink mass, lower right
-  const dr = W * 0.62 * V.backOut(clamp((t - 0.15) / 0.7, 0, 1), 1.3);
-  p.disc(W * 0.92, H * 0.8, dr, { fill: SIGNAL });
-  p.group({ clip: [W * 0.3, H * 0.5, W * 0.7, H * 0.5] }, q => q.dots(W * 0.3, H * 0.5, W * 0.7, H * 0.5, { cell: 9, fill: INK, from: 2, alpha: 0.4 }));
-  // the arc grows in, then advances one segment every two beats (rhythmic hold)
-  const grow = t > 1e8 ? 1 : clamp(0.25 + enter * 0.6 + (Math.floor(b / 2) % 8) / 40, 0, 1);
-  signalFigure(p, { ox: -W * 0.04, oy: H * 0.99, R: Math.min(W * 0.86, H * 0.36), wMax: W * 0.16, grow, seed: 5, broken: 12 });
+  for (let i = 1; i < 8; i++) p.rect(W * i / 8, 0, 1, H, { fill: PAPER, alpha: 0.05 * (1 - ex) });
+  // pink mass, lower right — on exit it contracts toward where the album will be
+  const dr = W * 0.62 * V.backOut(clamp((te - 0.15) / 0.7, 0, 1), 1.3) * (1 - xe * 0.85);
+  const dx = lerp(W * 0.92, W * 0.5, V.smooth(ex)), dy = lerp(H * 0.8, H * 0.3, V.smooth(ex));
+  p.disc(dx, dy, dr, { fill: SIGNAL });
+  if (!ex) p.group({ clip: [W * 0.3, H * 0.5, W * 0.7, H * 0.5] }, q => q.dots(W * 0.3, H * 0.5, W * 0.7, H * 0.5, { cell: 9, fill: INK, from: 2, alpha: 0.4 }));
+  // the arc grows in, then advances one segment every two beats (rhythmic hold); on exit it drops
+  const grow = settled ? 1 : clamp(0.25 + enter * 0.6 + (Math.floor(b / 2) % 8) / 40, 0, 1);
+  // on a wide screen the arc is sized by height, so it stays under the copy instead of climbing into it
+  const wide = W > H * 1.25, R = wide ? H * 0.2 : Math.min(W * 0.86, H * 0.36), wMax = wide ? H * 0.07 : W * 0.16;
+  p.group({ translate: [0, xe * H * 0.5], alpha: 1 - ex }, q => signalFigure(q, { ox: -W * 0.04, oy: H * 0.99, R, wMax, grow, seed: 5, broken: 12 }));
   // wordmark: NULL / PULSE, with the // as two giant pink cuts
   const size = T.fit('PULSE', H * 0.2, W * 0.94);
-  const asm = t > 1e8 ? null : (gi, pi) => {
-    const q = clamp((t - 0.1 - hash(gi, pi, 4) * 0.5) / 0.35, 0, 1);
-    if (q <= 0) return null;
-    const j = 1 - V.backOut(q, 2);
-    return { dx: (hash(gi, pi) - 0.5) * 120 * j, dy: (hash(pi, gi) - 0.5) * 80 * j };
-  };
+  const asm = ex ? (gi, pi) => ({ dx: (hash(gi, pi) - 0.5) * W * 1.1 * xe, dy: (hash(pi, gi) - 0.35) * H * 0.7 * xe, r: (hash(gi, pi, 7) - 0.5) * 2.4 * xe })
+    : settled ? null : (gi, pi) => {
+      const q = clamp((te - 0.1 - hash(gi, pi, 4) * 0.5) / 0.35, 0, 1);
+      if (q <= 0) return null;
+      const j = (1 - V.backOut(q, 2)) * power;
+      return { dx: (hash(gi, pi) - 0.5) * 120 * j, dy: (hash(pi, gi) - 0.5) * 80 * j };
+    };
   const slash = T.fit('//', H * 0.5, W * 0.42);
-  const drop = t > 1e8 ? 0 : -H * 0.6 * (1 - V.backOut(clamp((t - 0.25) / 0.45, 0, 1), 1.6));
-  const snap = t > 1e8 ? 0 : (b % 4 < 0.12 ? 6 : 0);
+  const drop = (settled ? 0 : -H * 0.6 * power * (1 - V.backOut(clamp((te - 0.25) / 0.45, 0, 1), 1.6))) + xe * H;
+  const snap = settled || ex ? 0 : (b % 4 < 0.12 ? 6 : 0);
   p.word('//', W * 0.98 + snap, H * 0.05 + drop, slash, { align: 'right', fill: SIGNAL });
   p.word('NULL', W * 0.05, H * 0.07, size * 1.08, { fill: PAPER, part: asm });
   p.word('PULSE', W * 0.05, H * 0.07 + size * 1.08 + size * 0.12, size, { fill: PAPER, mode: 'stencil', gap: Math.max(2, size * 0.03), part: asm });
   const y = H * 0.07 + size * 2.4;
-  p.rect(W * 0.05, y, W * 0.5, 4, { fill: PAPER });
-  p.micro('RHYTHM ACTION / EXPERIMENTAL SIGNAL', W * 0.05, y + 18, { size: 9, fill: PAPER });
-  const playable = o.playable ?? ['01'];
-  p.micro(`TR.01 LOST SIGNAL  130 BPM  PLAYABLE${playable.includes('02') ? '  /  TR.02 SYNAPTIC ERROR  155 BPM' : ''}`, W * 0.05, y + 31, { size: 9, fill: PAPER, alpha: 0.7 });
-  p.micro(`${playable.includes('02') ? '' : 'TR.02 SYNAPTIC ERROR  /  '}TR.03 AFTERLIGHT  /  TR.04 ZERO DIVISION  /  TR.05 AFTER THE END — IN PRODUCTION`, W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
-  cropMarks(p, 10, 10, W - 20, H - 20, 16, { fill: PAPER, width: 1.5 });
-  p.micro('NULL//PULSE  V3  ART DIRECTION III', W - 6, H * 0.4, { size: 7, fill: PAPER, rotate: PI / 2, alpha: 0.6 });
+  p.group({ alpha: 1 - ex }, q => {
+    q.rect(W * 0.05, y, W * 0.5, 4, { fill: PAPER });
+    q.micro('RHYTHM ACTION / EXPERIMENTAL SIGNAL', W * 0.05, y + 18, { size: 9, fill: PAPER });
+    const playable = o.playable ?? ['01'];
+    q.micro(`TR.01 LOST SIGNAL  130 BPM  PLAYABLE${playable.includes('02') ? '  /  TR.02 SYNAPTIC ERROR  155 BPM' : ''}`, W * 0.05, y + 31, { size: 9, fill: PAPER, alpha: 0.7 });
+    q.micro(`${playable.includes('02') ? '' : 'TR.02 SYNAPTIC ERROR  /  '}TR.03 AFTERLIGHT  /  TR.04 ZERO DIVISION  /  TR.05 AFTER THE END — IN PRODUCTION`, W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
+  });
+  // crop marks close in on exit (the frame becomes the album's frame)
+  const inset = 10 + ex * Math.min(W, H) * 0.12;
+  cropMarks(p, inset, inset, W - inset * 2, H - inset * 2, 16, { fill: PAPER, width: 1.5 });
+  p.micro('NULL//PULSE  V3  ART DIRECTION III', W - 6, H * 0.4, { size: 7, fill: PAPER, rotate: PI / 2, alpha: 0.6 * (1 - ex) });
 }
 
 // ------------------------------------------------------------------ result poster
@@ -329,9 +403,18 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
   const zw = zeros ? T.measure(digits.slice(0, zeros), ds) + T.cells(ds).cw * 0.55 : 0;
   p.word(shown.slice(zeros), mx + zw, sy, ds, { fill: fg });
   const tag = `${o.no ? 'TR.' + o.no + ' ' : ''}${o.title ?? 'LOST SIGNAL'} / ${o.difficulty ?? 'NORMAL'}${o.level ? ' LV' + o.level : ''}`;
+  // the track title, set large enough to read in a shared thumbnail
+  const ts = Math.min(ms * 1.9, T.fit(o.title ?? 'LOST SIGNAL', ms * 1.9, cw * 0.72));
+  p.word(o.title ?? 'LOST SIGNAL', mx, sy - ms * 1.6 - ts, ts, { fill: fg });
   p.micro(tag, mx, sy - ms * 0.7, { size: ms, fill: fg });
   p.micro(o.practice ? 'PRACTICE RUN' : `RANK ${rank} / ${Math.floor((o.progress ?? 1) * 100)}%`, mx + cw, sy - ms * 0.7, { size: ms, fill: fg, align: 'right' });
   if (o.date) p.micro(o.date, mx + cw, sy + ds + ms * 1.3, { size: ms * 0.85, fill: fg, align: 'right', alpha: 0.7 });
+  // the game's wordmark under the score: NULL // PULSE, the cut always in the brand pink
+  const ws = ms * 1.05, wy = sy + ds + ms * 0.55, slashFill = bg === SIGNAL ? INK : SIGNAL;
+  const nw = T.measure('NULL', ws), sw = T.measure('//', ws), gap = T.cells(ws).cw * 0.55;
+  p.word('NULL', mx, wy, ws, { fill: fg });
+  p.word('//', mx + nw + gap, wy, ws, { fill: slashFill });
+  p.word('PULSE', mx + nw + sw + gap * 2, wy, ws, { fill: fg });
   const cm = W * 0.02;
   cropMarks(p, cm, cm, W - cm * 2, H - cm * 2, W * 0.036, { fill: fg, width: Math.max(1.5, W * 0.0035) });
   p.micro('NULL//PULSE  RESULT', W - cm * 0.75, H * 0.06, { size: ms * 0.85, fill: fg, rotate: PI / 2, alpha: 0.7 });

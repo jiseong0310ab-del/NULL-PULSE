@@ -28,7 +28,7 @@ test('practice poster has no rank and an older-style record still renders', () =
 });
 
 test('poster file names are stable and safe', () => {
-  assert.equal(posterName(record, new Date('2026-12-07T10:00:00Z')), 'nullpulse-01-lost-signal-hard-A-20261207.png');
+  assert.equal(posterName(record, new Date('2026-12-07T10:00:00Z')), 'nullpulse-01-lost-signal-hard-A-0902150-20261207.png');
   assert.equal(posterName({ ...record, practice: true }, new Date('2026-12-07T10:00:00Z')), 'nullpulse-01-lost-signal-hard-practice-20261207.png');
 });
 
@@ -51,4 +51,15 @@ test('TRACK 02 brings its own result composition: the heart is completed as far 
   assert.ok(own.includes('TR.02 SYNAPTIC ERROR / HARD LV7') && own.includes('ACCURACY 92.0%'), 'the record block is shared');
   for (const rank of ['S', 'B', 'C', 'F']) assert.ok(draw({ ...se, rank }).includes('SYNAPSE'), rank);
   assert.ok(draw({ ...se, practice: true }).includes('SYNAPSE 00/28'));
+});
+
+test('TRACK 01 result: the signal stays connected as far as the run stayed in sync; only S restores the lost piece', () => {
+  const ls = { ...record, track: 'lost-signal' };
+  const draw = o => { const pen = new SvgPen(); resultPoster(pen, 1080, 1350, 1e9, o); return pen.svg(1080, 1350); };
+  assert.ok(draw(ls).includes('SIGNAL 16/18'), 'SYNC RATE 90.2% → 16 of 18 segments');
+  assert.ok(draw({ ...ls, rank: 'S', syncRate: 0.99 }).includes('SIGNAL RESTORED 18/18'));
+  assert.ok(!draw({ ...ls, rank: 'A', syncRate: 0.999 }).includes('RESTORED'), 'below S the lost piece stays lost (at most 17/18)');
+  assert.ok(draw({ ...ls, rank: 'F', syncRate: 0.05 }).includes('SIGNAL 02/18'));
+  assert.ok(!/SIGNAL (\d\d\/18|RESTORED)/.test(draw({ ...ls, practice: true })), 'a practice run is not a reading of the signal');
+  assert.ok(draw(ls).includes('TR.01 LOST SIGNAL / HARD LV7'), 'the record block is shared');
 });
