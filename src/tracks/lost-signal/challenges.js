@@ -57,6 +57,10 @@ for (const bar of [18, 19, 20, 21, 22, 23, 38, 39, 40, 41, 42, 43, 44]) {
 
 // EXPERT: the 3+3+2 motifs carve moving lanes into the arena. Broad phase beams
 // reward entering on the onset. The edges stay navigable on a no-dash route.
+const expertApertures = [[13, 0.78, 0.26], [14, 0.22, 0.74], [18, 0.78, 0.74],
+  [20, 0.22, 0.26], [22, 0.78, 0.38], [23, 0.22, 0.62], [39, 0.22, 0.74], [41, 0.78, 0.26]];
+const hasNextAperture = bar => expertApertures.some(([next]) => next === bar + 1);
+
 const expert = [
   gate([5, 0], 'piano', 0.5, 0.30, 0.65, { warn: 3, open: 0.29, dur: 2 }),
   gate([7, 0], 'piano', 0.5, 0.70, 0.35, { warn: 3, open: 0.29, dur: 2 }),
@@ -91,8 +95,9 @@ for (const bar of [13, 14, 18, 19, 20, 21, 22, 23, 38, 39, 40, 41, 42, 43, 44]) 
       { width: phase ? 30 : 22, dur: 0.6, phase }));
   }
   if ([18, 19, 21, 22, 23, 38, 39, 41, 42, 43].includes(bar)) {
-    for (const angle of [30, 150, 270]) expert.push(orbit([bar, 12], 'snare', angle, 125 * dir, {
-      warn: 2, dur: 2.5, radius: 10, group: `spiral-${bar}`,
+    const short = hasNextAperture(bar);
+    for (const angle of [30, 150, 270]) expert.push(orbit([bar, 12], 'snare', angle, (short ? 58 : 125) * dir, {
+      warn: 2, dur: short ? 0.92 : 2.5, radius: 10, group: `spiral-${bar}`,
     }));
   }
 }
@@ -108,7 +113,7 @@ for (const [bar, steps, cue] of [[20, [12, 13, 14, 15], 'stutter'], [24, [8, 10,
   for (const [index, step] of steps.entries()) {
     const position = index / (steps.length - 1);
     expert.push(tile([bar, step], cue, 0.15 + position * 0.7, 0.15 + position * 0.7,
-      { size: 0.19, dur: 0.9 }));
+      { size: 0.19, dur: hasNextAperture(bar) ? Math.min(0.9, (16 - step) / 4 - 0.03) : 0.9 }));
   }
 }
 
@@ -123,8 +128,7 @@ for (const [bar, side, gap] of [[18, 0.22, 0.30], [19, 0.78, 0.70], [20, 0.22, 0
   hard.push(gate([bar, 6], 'kick', 0.5, gap, gap, { axis: 'y', x: side,
     depth: 0.53, dur: 0.60, warn: 3.5, open: 0.25, group }));
 }
-for (const [bar, side, gap] of [[13, 0.78, 0.26], [14, 0.22, 0.74], [18, 0.78, 0.74],
-  [20, 0.22, 0.26], [22, 0.78, 0.38], [23, 0.22, 0.62], [39, 0.22, 0.74], [41, 0.78, 0.26]]) {
+for (const [bar, side, gap] of expertApertures) {
   const cross = expert.find(e => e.at[0] === bar && e.at[1] === 0);
   const group = `expert-aperture-${bar}`;
   cross.warn = 3.5;

@@ -47,7 +47,7 @@ function maskOf(e, rect, g, t, beatSec, margin) {
   return m;
 }
 
-const isStatic = e => (e.type === 'laser' && !e.sweep) || (e.type === 'gate' && e.gapEnd == null) || (e.type === 'block' && !e.move);
+const isStatic = e => (e.type === 'laser' && !e.sweep) || (e.type === 'gate' && (e.gapEnd == null || e.gapEnd === e.gap)) || (e.type === 'block' && !e.move);
 
 /**
  * Reachable-set simulation without dashing. A cell is reachable at time t if the player could be
