@@ -12,7 +12,7 @@
 | 단계 | 상태 | 비고 |
 |---|---|---|
 | E1 METER MAP · E2 ZONE (엔진, PR #11) | 완료 | 기존 3곡 compiled chart·리듬 노트 지문과 기준 플레이어 결과 불변(`tests/meter-map.test.mjs`). `npm test` 228/229 통과·1 건너뜀, `validate:all` 198/198 OK |
-| P0 작곡·음원 | 진행 중 | `score.js` 작성(368박, DIVISION 7/8·5/8), DSP·렌더 다음 |
+| P0 작곡·음원 | 완료 (사람 청취 제외) | 디코드 MP3 −10.52 LUFS · −1.40 dBTP · 클리핑 0 · 재렌더 바이트 동일. **청취 승인 미수행** |
 | P1 곡 번들(템포맵) | 대기 | |
 | P2 아트 RECURSIVE FRACTURE | 대기 | |
 | P3 세 채보 · 리마스터 버전 관리 | 대기 | |
@@ -20,7 +20,25 @@
 
 ### TRACK 04 — ZERO DIVISION
 
-(단계별 인계 블록은 각 단계가 끝날 때 아래에 추가한다.)
+```
+TRACK 04 ZERO DIVISION — P0 인계
+- 상태: manifest status=production stage=P1 · 게이트: P0 ✓ P1 ✗(track.js 없음) · ·
+- 한 일: score.js(분할 S를 마디마다 변형, 88마디 세 성부 유니즌 재조립), tools/dsp/zero-division.mjs(음색 전부 +
+  곡 전용 트루 피크 리미터), tools/render-zero-division.mjs, tools/measure-audio.mjs(신규 측정 도구),
+  assets/audio/zero-division.mp3 + audio-meta.js, tests/zero-division-score.test.mjs, 명세 §6 제작 기록
+- 측정(디코드 MP3): −10.52 LUFS / 샘플 −1.56 dBFS · 트루 피크 −1.40 dBTP / 클리핑 0 / 3.03 MB /
+  섹션 INIT −15.9 · QUOTIENT −11.5 · REMAINDER −10.8 · DIVIDE −9.5 · DIVISION −10.4 · NULL −19.3 · ZERO −9.2 · OUTRO −20.4 LUFS /
+  킥 처음 25 ms 동안 서브 −20 dB / 길이·온셋 = audio-meta / 두 번 렌더 WAV·MP3 바이트 동일
+- 테스트: npm test 239개 중 238 통과 · 0 실패 · 1 건너뜀. 추가: tests/zero-division-score.test.mjs (10)
+- 사람 확인: 수행 안 함 — 직접 청취 승인, S·이음·7/8·5/8 그루브 청감, 재생 장치별 고역 피로(이 환경에서 소리를 들을 수 없음)
+- 명세와 달라진 점: ① 리드 훅이 S를 온전히 부르고, 재조립은 피아노의 분할 S가 85–88마디에 수렴해 88마디에서
+  피아노·리드·벨 유니즌(이유: 강한 메인 멜로디) ② 열린 질문 결정 — DIVISION은 진짜 7/8·5/8 유지. 명세 §2·§5 함께 고침
+- 공용 파일 변경: 곡 브랜치는 package.json 스크립트 2줄만. 공용 DSP(effects.mjs)는 고치지 않음(트루 피크 리미터는
+  곡 전용 파일). 엔진 PR #11에 공용 테스트 2개를 매니페스트 기반으로 바꿈(e9b742a) — "오늘은 01–03만"이라는
+  스냅샷 단언 때문에 어떤 곡도 concept를 벗어날 수 없었음
+- 다음 단계: P1 stage-source.js·track.js, P2 art.js·presentation.js, P3 세 채보
+- 열린 문제: 청취 승인. (관찰) 기존 LOST SIGNAL MP3의 디코드 트루 피크 +0.11 dBTP — 기존 음원은 바꾸지 않음
+```
 
 ## PHASE VI — 13 TRACK MASTER PLAN & PRODUCTION SYSTEM (완료 — Draft PR #10 검토 대기)
 
