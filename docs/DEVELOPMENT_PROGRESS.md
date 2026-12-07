@@ -54,7 +54,7 @@
 |---|---|
 | `npm test` | 208개 중 207 통과 · 0 실패 · 1 건너뜀(`build/afterlight.wav` 미생성 — 기준선과 같은 항목). 신규: `registry` 10 · `track-gate` 5 · `audio-cache` 4 · 라이브러리 3 · 테마 2(버밀리언 검사 1개 대체) |
 | `npm run tracks:status` | 01–03 P0–P4 모두 ✓ · 04–13 P0에서 정지(작곡 전) · 앨범 13곡 27:03 · 종료 코드 0 |
-| `npm run validate:all` | 실행 중 — 결과는 다음 커밋에 기록 |
+| `npm run validate:all` | 종료 코드 0 · 3곡 × 3난이도 × 아레나 11종 × 속도 2종 = 198개 모두 OK, 9개 채보의 큐–악보 동기·예고 문제 0 |
 | 실제 앱 완주 (최종 코드) | `index.html?autopilot` AFTERLIGHT EXPERT: 64/64마디, 스테이지 클리어 S, SYNC 99%, 기록 키 0개, 결과 후 재생 버퍼 0, 콘솔 오류 0 |
 | 브라우저 스모크 | 타이틀 곡 목록 "TR.04–13 · 10 TRACKS — IN PRODUCTION", 라이브러리 `03 PLAYABLE / 13`, 문 `+10 IN PRODUCTION`, 색인 13행(곡별 팔레트 견본, 스크롤), SYNAPTIC ERROR 스테이지 시작, 콘솔 오류·경고 0 |
 | 화면 매트릭스 | 390×844 · 844×390 · 1280×800 · 360×640 PASS |
