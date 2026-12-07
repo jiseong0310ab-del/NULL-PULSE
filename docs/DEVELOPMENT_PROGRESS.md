@@ -3,6 +3,23 @@
 > 이 문서는 작업이 중단되어도 다른 개발자/AI가 즉시 이어받을 수 있도록 유지되는 인계 문서다.
 > 작업 단위가 끝날 때마다 갱신·커밋·푸시한다.
 
+## PHASE VI — 13 TRACK MASTER PLAN & PRODUCTION SYSTEM (진행 중)
+
+- 기준: main `543394e` (PR #9 AFTERLIGHT 병합 + 활성화). 작업 브랜치 `claude/null-pulse-phase-3-rhythm-tracks-6rrigm`(PR #8 병합 후 main에서 다시 시작), Draft PR은 아래 표에 기록.
+- 목표: 5곡 로드맵 → 13곡 콘셉트 앨범. 이번 단계는 **계획·제작 표준·병렬 개발 체계·13곡 인프라·자동 테스트·AFTERLIGHT 최종 검수**까지다. TRACK 04–13의 음원·채보는 만들지 않는다(곡마다 별도 작업).
+- 기준선(main `543394e`): `npm test` 185개 중 184 통과 · 0 실패 · 1 건너뜀(`build/afterlight.wav` 미생성 시 렌더 다이내믹스 검사).
+
+| 단계 | 상태 | 비고 |
+|---|---|---|
+| VI-0 저장소 분석·Draft PR | 진행 중 | |
+| VI-1 AFTERLIGHT 최종 검수·수정 | 대기 | |
+| VI-2 13곡 인프라·자동 테스트 | 대기 | |
+| VI-3 앨범 마스터 플랜·TRACK 04–13 콘셉트 명세 | 대기 | |
+| VI-4 제작 표준·병렬 개발 체계 | 대기 | |
+| VI-5 종합 검증·인계 | 대기 | |
+
+---
+
 ## PHASE V — TRACK 03: AFTERLIGHT — RADIANT NOSTALGIA (진행 중)
 
 - 기준: main `7d7ba9b` (PR #8 병합). 작업 브랜치: `gemini/phase-5-afterlight`.
