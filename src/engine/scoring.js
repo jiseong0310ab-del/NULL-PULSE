@@ -145,6 +145,9 @@ export class ScoreKeeper {
 export const records = {
   key: (id, difficulty) => `nullpulse.stage.v3.best.${id}.${difficulty}`,
   get(id, difficulty) { try { return JSON.parse(localStorage.getItem(this.key(id, difficulty))) || null; } catch { return null; } },
+  /** v2 (graze-scored) best, kept read-only: never rewritten, never compared with v3 scores. */
+  legacyKey: (id, difficulty) => `nullpulse.stage.best.${id}.${difficulty}`,
+  legacy(id, difficulty) { try { return JSON.parse(localStorage.getItem(this.legacyKey(id, difficulty))) || null; } catch { return null; } },
   put(id, difficulty, result) {
     if (result.mode !== 'stage') return { record: this.get(id, difficulty), newBest: false };
     const prev = this.get(id, difficulty);

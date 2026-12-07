@@ -23,6 +23,7 @@ import { ArenaRenderer } from '../src/render/arena-renderer.js';
 import { StageRun } from '../src/engine/stage.js';
 import { Autopilot } from '../src/engine/autopilot.js';
 import { arenaRect } from '../src/chart/geometry.js';
+import { judgementFeedback } from '../src/app/judgement.js';
 
 await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search);
@@ -42,9 +43,7 @@ let feedback = null;
 const from = -3 * spb;
 const run = new StageRun({ track, mode: 'stage', rect, from, feedback: (e, t, p) => {
   events.push({ kind: e.kind, t, x: p.x, y: p.y, rating: e.rating });
-  if (e.kind === 'rhythm') feedback = { kind: e.kind, word: (e.action === 'phase' && e.rating !== 'MISS' ? 'BREAK ' : '') + e.rating, rating: e.rating, action: e.action, link: e.link,
-    detail: e.errorMs == null ? e.reason : Math.abs(e.errorMs) < 0.5 ? 'ON TIME' : (e.errorMs < 0 ? 'EARLY ' : 'LATE ') + Math.round(Math.abs(e.errorMs)) + 'ms', t, combo: e.combo };
-  else if (e.kind !== 'dash') feedback = { kind: e.kind, t, dash: Boolean(e.dash) };
+  if (e.kind !== 'dash') feedback = judgementFeedback(e, t);
 } });
 const pilot = new Autopilot(run, { lateMs: Number(q.get('late')) || 0 });
 for (const T of times) {

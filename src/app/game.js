@@ -1,3 +1,4 @@
+import { judgementFeedback, judgementTone } from './judgement.js';
 import { LESSONS, trainingChart, calibrationOffset, calibrationSpread, aimError, insideGoal, lessonPassed } from './training.js';
 import { TRACKS } from '../tracks/registry.js';
 import { ArenaRenderer } from '../render/arena-renderer.js';
@@ -141,8 +142,11 @@ function choose(chart) {
   const best = records.get(track.id, chart.id);
   if (best) {
     letter($('best-rank'), best.rank, { label: `${best.rank} 랭크` });
-    letter($('best-score'), String(best.score).padStart(6, '0'), { label: `${best.score.toLocaleString('ko-KR')}점` });
+    letter($('best-score'), String(best.score).padStart(7, '0'), { label: `${best.score.toLocaleString('ko-KR')}점` });
   } else { $('best-rank').textContent = '—'; $('best-score').textContent = '—'; }
+  const legacy = records.legacy(track.id, chart.id);
+  $('best-legacy').hidden = !legacy;
+  if (legacy) $('best-legacy').textContent = `v2 기록 보존 · ${legacy.rank} · ${Number(legacy.score).toLocaleString('ko-KR')}점 (이전 채점 방식)`;
 }
 
 function watchContext() {
@@ -419,7 +423,7 @@ function stall() {
 function effect(event, t, p) {
   const { kind, dash } = event;
   if (kind === 'denied') {
-    lastFeedback = { kind, word: 'CHARGING', detail: 'PHASE ' + Math.floor(event.charge * 100) + '%', t };
+    lastFeedback = judgementFeedback(event, t);
     $('feedback').textContent = '대시 충전 중';
     feedbackEnd = t + 0.3;
     audio.tone('denied', undefined, false, sfxRoot(t));
@@ -428,16 +432,12 @@ function effect(event, t, p) {
   if (kind === 'rhythm') {
     if (session?.mode === 'tutorial') checkLesson();
     const phase = event.action === 'phase' && event.rating !== 'MISS';
-    const perfect = event.rating === 'PERFECT';
-    const offset = event.errorMs;
-    const detail = offset === null ? event.reason : (Math.abs(offset) < 0.5 ? 'ON TIME' : (offset < 0 ? 'EARLY ' : 'LATE ') + Math.round(Math.abs(offset)) + 'ms');
-    const word = (phase ? 'BREAK ' : '') + event.rating;
-    lastFeedback = { kind, word, detail, t };
-    $('feedback').textContent = word + ' · ' + detail;
+    lastFeedback = judgementFeedback(event, t);
+    $('feedback').textContent = lastFeedback.word + ' · ' + lastFeedback.detail;
     feedbackEnd = t + 0.48;
-    audio.tone(phase ? 'phase' : event.link && event.rating !== 'MISS' ? 'link' : event.rating, undefined, false, sfxRoot(t));
-    if (!motion() && event.rating !== 'MISS') arena.burst(p.x,p.y,t,perfect || phase ? 'just' : 'good',settings.low);
-    if (settings.haptics && (phase || perfect)) navigator.vibrate?.(phase ? [9,18,9] : 8);
+    audio.tone(judgementTone(event), undefined, false, sfxRoot(t));
+    if (!motion() && event.rating !== 'MISS') arena.burst(p.x,p.y,t,event.rating === 'PERFECT' || phase ? 'just' : 'good',settings.low);
+    if (settings.haptics && (phase || event.rating === 'PERFECT')) navigator.vibrate?.(phase ? [9,18,9] : 8);
     return;
   }
   if (!motion()) arena.burst(p.x, p.y, t, kind, settings.low);
@@ -455,7 +455,7 @@ function effect(event, t, p) {
   }[kind];
   $('feedback').dataset.hot = String(kind === 'just' || kind === 'hit');
   feedbackEnd = t + 0.48;
-  lastFeedback = { kind, t, dash: Boolean(dash) };
+  lastFeedback = judgementFeedback(event, t);
 }
 
 // Judgement sounds are pitched in the song's key (a track may modulate).
