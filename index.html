@@ -25,33 +25,30 @@
     </section>
 
     <section id="library" class="library scene" aria-labelledby="library-name" hidden>
-      <div class="list-head">
-        <button id="title-back" class="quiet" type="button" aria-label="타이틀로 돌아가기">←</button>
-        <h1 id="library-name">곡 선택</h1>
-        <span id="track-number" class="eyebrow"></span>
+      <canvas id="library-backdrop" class="backdrop" aria-hidden="true"></canvas>
+      <header class="library-head">
+        <button id="title-back" class="quiet short" type="button" aria-label="타이틀로 돌아가기">←</button>
+        <h1 id="library-name"><small>MUSIC LIBRARY</small><span id="library-count" class="count-label"></span></h1>
+        <button id="index-open" class="quiet" type="button" aria-haspopup="dialog">INDEX</button>
+        <button id="library-settings" class="quiet short" type="button">설정</button>
+      </header>
+      <div id="shelf" class="shelf" role="group" aria-roledescription="앨범 선반" aria-label="플레이 가능한 앨범 · 좌우로 넘기거나 눌러서 선택">
+        <ol id="shelf-track" class="shelf-track"></ol>
       </div>
-      <article class="album">
-        <div class="cover album-cover">
-          <canvas id="album-art" class="poster" role="img" aria-label="앨범 아트"></canvas>
-          <button id="sample" class="sample" type="button" aria-pressed="false"><span aria-hidden="true">▶</span> 미리 듣기</button>
-        </div>
-        <div class="album-copy">
-          <nav id="track-nav" aria-label="곡 탐색" hidden>
-            <button id="previous" class="quiet" type="button" aria-label="이전 곡">←</button>
-            <button id="next" class="quiet" type="button" aria-label="다음 곡">→</button>
-          </nav>
-          <h2 id="song" class="lettered"></h2>
-          <div class="metadata"><strong id="bpm"></strong><span id="genre"></span></div>
-          <div id="difficulties" class="difficulties" role="group" aria-label="난이도"></div>
-          <p id="challenge"></p>
-          <div class="best"><div><small>BEST RANK / 최고 랭크</small><strong id="best-rank" class="lettered">—</strong></div><div><small>BEST SCORE / 최고 점수</small><strong id="best-score" class="lettered">—</strong></div><small id="best-legacy" class="legacy" hidden></small></div>
-          <div class="actions">
-            <button id="start" type="button" class="primary"><span class="label">스테이지 시작</span><span class="code" aria-hidden="true">PLAY →</span></button>
-            <button id="practice" type="button" class="secondary">구간 연습</button>
-          </div>
-          <p id="status" role="status" hidden></p>
-        </div>
+      <nav id="pager" class="pager" aria-label="곡 번호"></nav>
+      <article id="detail" class="detail" aria-live="polite">
+        <p class="detail-no"><span id="track-number"></span><span id="track-meta" class="track-meta"></span></p>
+        <h2 id="song" class="song"></h2>
+        <div id="difficulties" class="difficulties" role="radiogroup" aria-label="난이도"></div>
+        <div id="best" class="best"></div>
+        <p id="challenge" class="challenge"></p>
       </article>
+      <div class="library-actions">
+        <button id="sample" class="preview-toggle" type="button" aria-pressed="false" aria-label="미리 듣기"><span class="glyph" aria-hidden="true"></span><span class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+        <button id="practice" type="button" class="secondary">연습</button>
+        <button id="start" type="button" class="primary"><span class="label">플레이</span><span class="code" aria-hidden="true">PLAY →</span></button>
+        <p id="status" class="status" role="status" hidden></p>
+      </div>
     </section>
 
     <section id="game" class="game scene" aria-label="플레이" hidden>
@@ -108,6 +105,7 @@
       <label>효과음 볼륨 <output id="sfx-value"></output><input id="sfx" type="range" min="0" max="100"></label>
       <label>오디오 싱크 보정 <output id="offset-value"></output><input id="offset" type="range" min="-200" max="200" step="5" aria-describedby="offset-help"></label>
       <p id="offset-help">소리가 화면보다 늦게 들리면 값을 낮추세요.</p>
+      <label class="switch">곡 선택 시 미리 듣기 <input id="preview" type="checkbox"></label>
       <label class="switch">모션 감소 <input id="reduced" type="checkbox"></label>
       <label class="switch">저사양 그래픽 <input id="low" type="checkbox"></label>
       <label class="switch">클라이맥스 화면 반전 <input id="flash" type="checkbox"></label>
@@ -117,10 +115,24 @@
 
   <dialog id="practice-picker" aria-labelledby="practice-title">
     <div class="dialog-heading"><h2 id="practice-title">구간 연습</h2><button data-close class="quiet short" type="button" aria-label="닫기">×</button></div>
+    <p class="practice-note">연습은 기록과 랭크에 남지 않습니다.</p>
     <label class="switch">메트로놈 <input id="metronome" type="checkbox"></label>
     <button id="tutorial" class="secondary" type="button">조작 튜토리얼 다시 보기</button>
     <button id="calibrate" class="secondary" type="button">싱크 보정 연습</button>
     <div id="sections" class="sections"></div>
+  </dialog>
+
+  <dialog id="index" class="index-dialog" aria-labelledby="index-title">
+    <div class="dialog-heading"><h2 id="index-title">INDEX</h2><button data-close class="quiet short" type="button" aria-label="닫기">×</button></div>
+    <section aria-labelledby="index-playable-title">
+      <h3 id="index-playable-title" class="index-head">PLAYABLE <b id="index-playable-count"></b></h3>
+      <ol id="index-playable" class="index-list"></ol>
+    </section>
+    <section aria-labelledby="index-production-title">
+      <h3 id="index-production-title" class="index-head">IN PRODUCTION <b id="index-production-count"></b></h3>
+      <p class="index-note">제작 중인 곡입니다. 아직 플레이할 수 없습니다.</p>
+      <ol id="index-production" class="index-list"></ol>
+    </section>
   </dialog>
 
   <dialog id="paused" aria-labelledby="paused-title">

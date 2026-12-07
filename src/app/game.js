@@ -9,8 +9,11 @@ import { bindControls } from '../engine/controls.js';
 import { GameAudio } from './audio.js';
 import { PosterStage } from './poster-stage.js';
 import { letter } from './lettering-dom.js';
-import { albumArt, titlePoster, resultPoster, ALBUM_ART } from '../render/posters.js';
-import { themeOf, themeCss } from '../render/theme.js';
+import { titlePoster, resultPoster } from '../render/posters.js';
+import { themeOf, themeCss, uiOf } from '../render/theme.js';
+import { Library } from './library.js';
+import { PreviewPlayer } from './preview.js';
+import { libraryModel, recordSummary, levelCells, duration } from './library-model.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -23,7 +26,7 @@ const store = (key, value) => {
 };
 const settingKey = 'nullpulse.stage.settings';
 const defaults = { music: 90, sfx: 70, offset: clamp(Number(read('nullpulse.v2.offsetMs', 0)) || 0, -200, 200),
-  reduced: reducedMotion.matches, low: false, flash: false, haptics: false };
+  reduced: reducedMotion.matches, low: false, flash: false, haptics: false, preview: true };
 const settings = { ...defaults };
 const saved = read(settingKey, {});
 for (const key of Object.keys(defaults)) {
@@ -34,11 +37,18 @@ for (const key of Object.keys(defaults)) {
   }
 }
 const audio = new GameAudio(settings);
-const entries = TRACKS.filter(e => e.status === 'playable');
+const previewer = new PreviewPlayer(audio);
+const shelfModel = libraryModel(TRACKS);
+const entries = shelfModel.shelf;
 const canvas = $('arena'), arena = new ArenaRenderer(canvas);
 const health = [...$('health').children], beats = [...$('beats').children];
 let scene = 'title', selection = 0, track, difficulty, session, revision = 0;
-let samplePlaying = false, pendingSample = false, busy = false, listeningContext;
+let busy = false, listeningContext, previewRevision = 0, previewPending = false;
+const DIFFICULTY_IDS = ['normal', 'hard', 'expert'];
+const libraryKey = 'nullpulse.v4.library';
+const lastPick = read(libraryKey, {});
+let chosen = typeof lastPick?.difficulty === 'string' ? lastPick.difficulty : 'normal';
+selection = Math.max(0, entries.findIndex(e => e.id === lastPick?.track));
 let raf = 0, lastFrame = 0, feedbackEnd = -Infinity, paintTime = 0, lastTone = -Infinity, lastFeedback = null;
 const frameStats = { averageMs: 16.7, stalls: 0 };
 let hud = {}, lesson = 0, lessonRetry = false;
@@ -50,18 +60,19 @@ function motion() { return settings.reduced || reducedMotion.matches; }
 let resultState = {};
 const posters = {
   title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t, { playable: entries.map(e => e.no) }), { reduced: motion }),
-  library: new PosterStage($('album-art'), (p, W, H, t) => p.group({ clip: [0, 0, W, H], translate: [0, (H - W) / 2] },
-    q => (ALBUM_ART[entries[selection]?.id] ?? albumArt)(q, W, t, { bass: samplePlaying ? audio.bass() : 0 })), { reduced: motion }),
   result: new PosterStage($('result-poster'), (p, W, H, t) => resultPoster(p, W, H, t, resultState), { reduced: motion, settleAfter: 2.4 }),
 };
 
 function show(next) {
+  const previous = scene;
   scene = next;
   if (next === 'title') applyTheme(null); // the title is the brand poster: hot pink
+  if (previous === 'library' && next !== 'library') { stopPreview(); library.leave(); }
   for (const name of ['title', 'library', 'game', 'result']) $(name).hidden = name !== next;
   for (const [name, stage] of Object.entries(posters)) if (name !== next) stage.stop();
   if (posters[next] && !posters[next].running) posters[next].play();
-  $('navigation').hidden = next === 'game';
+  if (next === 'library' && previous !== 'library') library.enter(selection);
+  $('navigation').hidden = next === 'game' || next === 'library';
   document.body.classList.toggle('playing', next === 'game');
   window.scrollTo(0, 0);
   const heading = next === 'game' ? $('pause') : $(next).querySelector('h1');
@@ -69,93 +80,157 @@ function show(next) {
   heading.focus({ preventScroll: true });
 }
 
-function loading(message = '') {
-  $('status').textContent = message;
-  $('status').hidden = !message;
+let loadingTimer = 0;
+function loading(message = '', delay = 0) {
+  clearTimeout(loadingTimer);
+  const set = () => { $('status').textContent = message; $('status').hidden = !message; };
+  if (message && delay) loadingTimer = setTimeout(set, delay); else set();
 }
 
 function libraryButtons() {
-  $('sample').disabled = !track || busy;
   for (const id of ['start', 'practice']) $(id).disabled = !track || busy;
+  $('sample').disabled = busy;
 }
 
-function cancelSample() {
-  if (!samplePlaying && !pendingSample) return;
-  samplePlaying = pendingSample = false;
-  audio.stop();
-  $('sample').setAttribute('aria-pressed', 'false');
-  $('sample').innerHTML = '<span aria-hidden="true">▶</span> 미리 듣기';
-}
-
-/** Menus follow the selected track's TrackVisualTheme (accent + text on accent). */
+/** Menus follow the selected track's TrackVisualTheme (accent, text on accent, title cut). */
 function applyTheme(theme) {
   for (const [key, value] of Object.entries(themeCss(themeOf(theme?.id ?? 'lost-signal')))) document.documentElement.style.setProperty(key, value);
 }
 
-async function browse(index = selection) {
-  ++revision;
-  cancelSample();
-  if ($('paused').open) $('paused').close();
-  audio.stop();
-  session = null;
-  busy = false;
-  resetInput();
-  if (!entries.length) { show('title'); return; }
-  selection = (index + entries.length) % entries.length;
-  const request = revision, entry = entries[selection], previous = difficulty?.id;
-  track = null;
-  show('library');
-  libraryButtons();
-  $('track-nav').hidden = entries.length <= 1;
+// ------------------------------------------------------------------ MUSIC LIBRARY
+const library = new Library({
+  root: $('library'), shelf: entries, production: shelfModel.production,
+  clock: () => {
+    const b = previewer.beat();
+    return b ? { beat: b.beat, live: 1, bass: audio.bass() } : null;
+  },
+  reduced: motion, low: () => settings.low,
+  onFocus: showEntry, onCommit: commitEntry, onActivate: () => togglePreview(),
+  onFrame: previewMeter,
+});
+$('library-count').innerHTML = `<b>${shelfModel.countLabel}</b> PLAYABLE <span>/ ${String(shelfModel.total).padStart(2, '0')}</span>`;
+$('library-count').setAttribute('aria-label', `플레이 가능한 곡 ${shelfModel.playable}곡, 전체 ${shelfModel.total}곡`);
+
+/** NP GRID title cut into three slices; the middle one slips (the track's TrackUi). */
+function songTitle(entry) {
+  const ui = uiOf(entry.theme), el = $('song'), holder = document.createElement('span');
+  letter(holder, entry.title, { mode: ui.title, aspect: ui.aspect });
+  const svg = holder.querySelector('svg'), box = svg.getAttribute('viewBox').split(' ').map(Number);
+  svg.setAttribute('preserveAspectRatio', 'xMinYMid meet');
+  el.style.setProperty('--ratio', (box[2] / box[3]).toFixed(3));
+  const slices = [0, 1, 2].map(n => {
+    const slice = document.createElement('span');
+    slice.className = `slice s${n}`;
+    slice.append(n ? svg.cloneNode(true) : svg);
+    return slice;
+  });
+  const spoken = document.createElement('span');
+  spoken.className = 'sr-only';
+  spoken.textContent = entry.title;
+  el.replaceChildren(...slices, spoken);
+}
+
+/** The centred album changed: everything the registry knows is shown at once (no loading). */
+function showEntry(i) {
+  const entry = entries[i], root = $('library');
+  selection = i;
   applyTheme(entry.theme);
-  $('track-number').textContent = `TRACK ${entry.no}`;
-  letter($('song'), entry.title, { mode: 'fill' });
-  $('genre').textContent = entry.genre;
-  $('bpm').textContent = `${entry.bpm} BPM`;
-  $('album-art').setAttribute('aria-label', `${entry.title} 앨범 아트`);
-  posters.library.play(); // geometric re-entry on every track change
-  loading('곡 정보를 불러오는 중…');
-  const album = $('album-art').closest('.album');
-  album.classList.remove('changing');
-  requestAnimationFrame(() => { if (request === revision) album.classList.add('changing'); });
+  root.dataset.entrance = uiOf(entry.theme).entrance;
+  $('track-number').textContent = `TR.${entry.no}`;
+  $('track-meta').textContent = `${entry.bpm} BPM · ${duration(entry.lengthSec)} · ${entry.genre}`;
+  songTitle(entry);
+  if (track?.id !== entry.id) {
+    track = null;
+    renderDifficulties(entry, entry.levels.map((level, k) => ({ id: DIFFICULTY_IDS[k], label: DIFFICULTY_IDS[k].toUpperCase(), level })));
+  }
+  libraryButtons();
+  // the detail re-enters with the track's own motion
+  root.removeAttribute('data-enter');
+  void root.offsetWidth;
+  root.setAttribute('data-enter', '');
+}
+
+/** The shelf settled on album i: load its bundle, keep the difficulty, preview it. */
+async function commitEntry(i) {
+  const request = ++revision, entry = entries[i];
+  store(libraryKey, { track: entry.id, difficulty: chosen });
+  if (track?.id === entry.id) { autoPreview(); return; }
+  loading('곡 정보를 불러오는 중…', 250);
   try {
     const loaded = await entry.load();
     if (request !== revision) return;
     track = loaded;
-    difficulty = track.difficulties.find(chart => chart.id === previous) ?? track.difficulties[0];
-    choose(difficulty);
+    choose(track.difficulties.find(d => d.id === chosen) ?? track.difficulties[0]);
     loading();
+    autoPreview();
   } catch {
-    if (request === revision) loading('곡 정보를 불러오지 못했습니다. 곡 선택을 다시 열어 주세요.');
+    if (request === revision) loading('곡 정보를 불러오지 못했습니다. 다시 선택해 주세요.');
   } finally {
     if (request === revision) libraryButtons();
   }
 }
 
-function choose(chart) {
+function difficultyView(d) {
+  return { id: d.id, label: d.label, level: d.level, description: d.description,
+    notes: d.rhythm?.length, phases: d.rhythm?.filter(n => n.type === 'phase').length };
+}
+
+/** Difficulty cards: level, 14-cell meter, best rank on that chart (or unplayed). */
+function renderDifficulties(entry, list) {
   const hadFocus = $('difficulties').contains(document.activeElement);
-  difficulty = chart;
-  $('difficulties').replaceChildren(...track.difficulties.map(d => {
-    const button = document.createElement('button'), level = document.createElement('span');
-    button.textContent = d.label;
+  if (!list.some(d => d.id === chosen)) chosen = list[0].id;
+  $('difficulties').replaceChildren(...list.map(d => {
+    const r = recordSummary(records.get(entry.id, d.id));
+    const button = document.createElement('button');
     button.type = 'button';
-    level.textContent = d.level;
-    button.append(level);
-    button.setAttribute('aria-pressed', String(d === chart));
-    button.setAttribute('aria-label', d.label + ' ' + d.level);
-    button.onclick = () => choose(d);
+    button.setAttribute('role', 'radio');
+    button.setAttribute('aria-checked', String(d.id === chosen));
+    button.tabIndex = d.id === chosen ? 0 : -1;
+    button.dataset.id = d.id;
+    button.setAttribute('aria-label', `${d.label} 레벨 ${d.level}, ${r.played ? `최고 랭크 ${r.rank}` : '기록 없음'}`);
+    button.innerHTML = `<span class="d-label"></span><span class="d-rank${r.played ? '' : ' none'}"></span><b class="d-level"></b><span class="d-meter">${levelCells(d.level).map(on => `<i${on ? ' class="on"' : ''}></i>`).join('')}</span>`;
+    button.querySelector('.d-label').textContent = d.label;
+    button.querySelector('.d-rank').textContent = r.played ? r.rank : '—';
+    button.querySelector('.d-level').textContent = String(d.level).padStart(2, '0');
+    button.onclick = () => (track ? choose(track.difficulties.find(x => x.id === d.id)) : pick(entry, list, d.id));
     return button;
   }));
-  if (hadFocus) $('difficulties').querySelector('[aria-pressed="true"]').focus();
-  $('challenge').textContent = chart.description;
-  const best = records.get(track.id, chart.id);
-  if (best) {
-    letter($('best-rank'), best.rank, { label: `${best.rank} 랭크` });
-    letter($('best-score'), String(best.score).padStart(7, '0'), { label: `${best.score.toLocaleString('ko-KR')}점` });
-  } else { $('best-rank').textContent = '—'; $('best-score').textContent = '—'; }
-  const legacy = records.legacy(track.id, chart.id);
-  $('best-legacy').hidden = !legacy;
-  if (legacy) $('best-legacy').textContent = `v2 기록 보존 · ${legacy.rank} · ${Number(legacy.score).toLocaleString('ko-KR')}점 (이전 채점 방식)`;
+  if (hadFocus) $('difficulties').querySelector('[aria-checked="true"]')?.focus();
+  const current = list.find(d => d.id === chosen);
+  renderBest(entry, chosen);
+  const facts = current.notes ? `${current.notes} NOTES${current.phases ? ` · ${current.phases} PHASE` : ''} — ` : '';
+  $('challenge').textContent = current.description ? facts + current.description : '';
+}
+
+function pick(entry, list, id) {
+  chosen = id;
+  store(libraryKey, { track: entry.id, difficulty: chosen });
+  renderDifficulties(entry, list);
+}
+
+/** What the record store knows for this chart — unknown fields stay "—", never invented. */
+function renderBest(entry, id) {
+  const r = recordSummary(records.get(entry.id, id), records.legacy(entry.id, id));
+  const box = $('best');
+  // a v2 (graze-scored) best is kept read-only and shown apart: it is never compared with v3 scores
+  const legacy = r.legacy ? `<span class="legacy" title="이전 채점 방식(v2)의 기록 · 보존됨">v2 ${r.legacy.rank} · ${r.legacy.score.toLocaleString('ko-KR')}</span>` : '';
+  if (!r.played) {
+    box.innerHTML = `<p class="unplayed"><b>NOT PLAYED</b><span>이 난이도의 기록이 아직 없습니다</span></p>${legacy ? `<p class="flags">${legacy}</p>` : ''}`;
+    return;
+  }
+  const cell = (term, value, cls = '') => `<div class="${cls}"><dt>${term}</dt><dd>${value ?? '—'}</dd></div>`;
+  const flag = (label, value) => (value == null ? '' : `<span class="${value ? 'on' : 'off'}">${label}</span>`);
+  const unknown = r.accuracy == null || r.maxCombo == null || r.noHit == null;
+  box.innerHTML = `<dl>${cell('BEST', String(r.score).padStart(7, '0'), 'b-score')}${cell('RANK', r.rank, 'b-rank')}` +
+    `${cell('ACC', r.accuracy == null ? null : (r.accuracy * 100).toFixed(1) + '%')}${cell('COMBO', r.maxCombo)}</dl>` +
+    `<p class="flags">${flag('CLEAR', r.cleared)}${flag('NO HIT', r.noHit)}${legacy}${unknown ? '<small>— 이전 기록에 없는 항목</small>' : ''}</p>`;
+}
+
+function choose(chart) {
+  difficulty = chart;
+  chosen = chart.id;
+  if (track) store(libraryKey, { track: track.id, difficulty: chosen });
+  renderDifficulties(entries[selection], track.difficulties.map(difficultyView));
 }
 
 function watchContext() {
@@ -165,37 +240,81 @@ function watchContext() {
   listeningContext = ctx;
 }
 
-async function preview() {
-  if (samplePlaying || pendingSample) { ++revision; cancelSample(); loading(); return; }
-  if (!track || scene !== 'library' || busy) return;
-  const request = ++revision, song = track;
-  pendingSample = true;
-  loading('미리 듣기를 준비하는 중…');
+// ------------------------------------------------------------------ preview (highlight loop)
+function previewState() {
+  const on = previewer.playing || previewPending;
+  $('sample').setAttribute('aria-pressed', String(on));
+  $('sample').dataset.state = previewPending ? 'loading' : previewer.playing ? 'playing' : 'off';
+  $('sample').setAttribute('aria-label', on ? '미리 듣기 정지' : '미리 듣기 재생');
+}
+
+let meterBeat = -1;
+/** Beat cells on the preview button follow the preview (called every library frame). */
+function previewMeter() {
+  const b = previewer.beat(), cells = $('sample').querySelectorAll('.cells i');
+  const beat = b ? Math.floor(b.beat) : -1;
+  if (beat === meterBeat) return;
+  meterBeat = beat;
+  cells.forEach((cell, n) => cell.classList.toggle('on', b ? (motion() || n === ((beat % 4) + 4) % 4) : false));
+}
+
+function stopPreview() {
+  ++previewRevision;
+  previewPending = false;
+  previewer.stop();
+  previewState();
+  previewMeter();
+}
+
+/** Start the selected album's highlight if the player wants previews and audio is allowed. */
+async function autoPreview() {
+  if (!settings.preview || scene !== 'library' || !track || busy || document.hidden) return;
+  // iOS Safari: audio starts only after a gesture resumed the context; until then, wait for a tap
+  if (!audio.ctx || audio.ctx.state !== 'running') return;
+  if (previewer.trackId === track.id) return;
+  const request = ++previewRevision, song = track;
+  previewPending = true;
+  previewState();
   try {
-    await audio.unlock();
-    watchContext();
-    if (request !== revision || document.hidden) return;
     const decoded = await audio.load(song);
-    if (request !== revision || document.hidden) return;
-    const end = () => { cancelSample(); loading(); };
-    const c = audio.attach(song, decoded, { interrupt: end, end });
-    if (!await c.play(song.sample.at) || request !== revision) return;
-    const now = c.when0, gain = c.out.gain, volume = settings.music / 100;
-    gain.cancelScheduledValues(now);
-    gain.setValueAtTime(0, now);
-    gain.linearRampToValueAtTime(volume, now + 0.17);
-    gain.setValueAtTime(volume, now + song.sample.duration - 0.42);
-    gain.linearRampToValueAtTime(0, now + song.sample.duration);
-    c.source.stop(now + song.sample.duration + 0.02);
-    samplePlaying = true;
-    $('sample').setAttribute('aria-pressed', 'true');
-    $('sample').innerHTML = '<span aria-hidden="true">Ⅱ</span> 미리 듣기 정지';
-    loading();
-  } catch {
-    if (request === revision) { cancelSample(); loading('음악을 재생하지 못했습니다. 다시 눌러 주세요.'); }
+    if (request !== previewRevision || song !== track || scene !== 'library' || !settings.preview) return;
+    watchContext();
+    previewer.play(song, decoded);
+  } catch (error) {
+    if (request === previewRevision && error?.name !== 'AbortError') loading('미리 듣기를 불러오지 못했습니다.');
   } finally {
-    if (request === revision) pendingSample = false;
+    if (request === previewRevision) { previewPending = false; previewState(); }
   }
+}
+
+/** Tap on the selected album or the preview button: a user gesture, so audio may start here. */
+function togglePreview() {
+  if (previewer.playing || previewPending) {
+    settings.preview = false;
+    store(settingKey, settings);
+    stopPreview();
+  } else {
+    settings.preview = true;
+    store(settingKey, settings);
+    audio.unlock().then(() => { watchContext(); autoPreview(); }, () => loading('오디오를 시작하지 못했습니다. 다시 눌러 주세요.'));
+  }
+  settingsUI();
+}
+
+/** Open the MUSIC LIBRARY on album `index` (from the title, a result, or the pause menu). */
+function browse(index = selection) {
+  ++revision;
+  if ($('paused').open) $('paused').close();
+  audio.stop();
+  session = null;
+  busy = false;
+  resetInput();
+  if (!entries.length) { show('title'); return; }
+  const target = (index + entries.length) % entries.length;
+  if (scene === 'library') { library.select(target); return; }
+  selection = target;
+  show('library');
+  libraryButtons();
 }
 
 function measureArena() {
@@ -210,7 +329,7 @@ function measureArena() {
 async function start(mode = 'stage', section = null) {
   if (busy || !track || !difficulty) return;
   const request = ++revision;
-  cancelSample();
+  stopPreview();
   $('practice-picker').close();
   $('paused').close();
   audio.stop();
@@ -325,7 +444,7 @@ async function resume() {
 
 function routeChange() {
   if (scene === 'game') pause('오디오 출력이 변경되었습니다. 박자를 확인한 뒤 이어서 플레이하세요.');
-  else if (samplePlaying || pendingSample) { ++revision; cancelSample(); loading(); }
+  else if (previewer.playing || previewPending) stopPreview();
 }
 function interrupted() { pause('오디오 재생이 일시 중단되었습니다.'); }
 function audioEnded() {
@@ -334,9 +453,9 @@ function audioEnded() {
 
 function leave() {
   if (scene === 'game') pause('화면을 벗어나 재생을 일시정지했습니다.');
-  else if (samplePlaying || pendingSample || busy) {
+  else if (previewer.playing || previewPending || busy) {
     ++revision;
-    cancelSample();
+    stopPreview();
     audio.stop();
     busy = false;
     libraryButtons();
@@ -346,6 +465,7 @@ function leave() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) leave();
   else if (scene === 'game' && session?.state === 'paused' && !$('paused').open) $('paused').showModal();
+  else if (scene === 'library') { library.resume(); autoPreview(); }
 });
 window.addEventListener('pagehide', leave);
 window.addEventListener('pageshow', () => {
@@ -653,7 +773,7 @@ function settingsUI() {
     $(`${key}-value`).textContent = key === 'offset'
       ? `${settings[key] > 0 ? '+' : ''}${settings[key]} ms` : `${settings[key]}%`;
   }
-  for (const key of ['reduced', 'low', 'flash', 'haptics']) $(key).checked = settings[key];
+  for (const key of ['reduced', 'low', 'flash', 'haptics', 'preview']) $(key).checked = settings[key];
   $('haptics').closest('label').hidden = typeof navigator.vibrate !== 'function';
   document.documentElement.dataset.motion = motion() ? 'reduce' : 'full';
 }
@@ -663,6 +783,11 @@ for (const key of Object.keys(defaults)) {
     store(settingKey, settings);
     settingsUI();
     audio.volume();
+    if (key === 'preview' && scene === 'library') {
+      if (settings.preview) audio.unlock().then(() => { watchContext(); autoPreview(); }, () => {});
+      else stopPreview();
+    }
+    if ((key === 'reduced' || key === 'low') && scene === 'library') library.resume();
     if (scene === 'game' && session) {
       if (measureArena()) session.run.resize(arena.rect);
       scheduleFrame();
@@ -672,16 +797,19 @@ for (const key of Object.keys(defaults)) {
 settingsUI();
 posters.title.play();
 
-$('enter').onclick = () => browse();
+$('enter').onclick = () => {
+  // the PLAY tap is the gesture that allows audio (iOS Safari): the library preview may start
+  if (settings.preview) audio.unlock().then(watchContext, () => {});
+  browse();
+};
 $('title-back').onclick = () => {
   ++revision;
-  cancelSample();
   audio.stop();
   show('title');
 };
-$('sample').onclick = preview;
-$('previous').onclick = () => browse(selection - 1);
-$('next').onclick = () => browse(selection + 1);
+$('sample').onclick = () => togglePreview();
+$('index-open').onclick = () => library.openIndex();
+$('library-settings').onclick = () => $('settings').showModal();
 $('next-track').onclick = () => browse(selection + 1);
 $('start').onclick = () => {
   lesson = 0;
@@ -717,7 +845,6 @@ $('resume').onclick = resume;
 $('result-back').onclick = $('pause-exit').onclick = () => browse();
 $('retry').onclick = $('pause-retry').onclick = () => start(session.mode, session.section);
 $('settings-open').onclick = $('pause-settings').onclick = () => {
-  if (samplePlaying || pendingSample) { ++revision; cancelSample(); loading(); }
   $('settings').showModal();
 };
 for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();
@@ -729,4 +856,23 @@ window.addEventListener('keydown', e => {
     e.preventDefault();
     session.run.dash(0,0,inputTime(e.timeStamp));
   }
+});
+// MUSIC LIBRARY keys: ←/→ move along the shelf (unless a control that uses arrows has focus);
+// inside the difficulty radio group the arrows move the difficulty instead.
+window.addEventListener('keydown', e => {
+  if (scene !== 'library' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+  const arrows = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+  if (!(e.key in arrows)) return;
+  const inRadios = $('difficulties').contains(document.activeElement);
+  if (inRadios) {
+    const buttons = [...$('difficulties').children], at = buttons.findIndex(b => b.getAttribute('aria-checked') === 'true');
+    const next = buttons[(at + arrows[e.key] + buttons.length) % buttons.length];
+    e.preventDefault();
+    next.click();
+    $('difficulties').querySelector('[aria-checked="true"]')?.focus();
+    return;
+  }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.target.closest?.('input, #shelf-track')) return;
+  e.preventDefault();
+  library.select(library.focus + arrows[e.key]);
 });

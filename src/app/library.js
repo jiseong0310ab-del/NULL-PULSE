@@ -1,0 +1,218 @@
+// MUSIC LIBRARY — the album shelf (DOM + canvases). game.js owns tracks, audio and records; this
+// module owns how the shelf is browsed:
+//
+// * albums sit on a horizontal scroll-snap shelf: swipe, tap a neighbour, use ←/→, or pick from the
+//   index strip / INDEX dialog — every route ends in the same scroll position, so there is one
+//   source of truth for the selection (the album at the centre of the shelf)
+// * focus (the centred album) updates while the shelf moves; commit fires once it settles, so a
+//   fast swipe across ten albums loads and previews only the one it stops on
+// * only the selected album's art animates; neighbours show their settled frame, albums further
+//   than two places away release their canvas (memory stays flat at 20+ tracks)
+// * the screen behind the shelf is the selected track's backdrop, crossfaded on change
+import { PosterStage } from './poster-stage.js';
+import { ALBUM_ART, albumArt } from '../render/posters.js';
+import { LIBRARY_BACKDROP } from '../render/library-backdrop.js';
+import { nearest, duration } from './library-model.js';
+
+const CROSSFADE = 0.45, KEEP = 2;
+
+export class Library {
+  /**
+   * @param {object} o
+   * @param {HTMLElement} o.root  #library
+   * @param {object[]} o.shelf     playable registry entries
+   * @param {object[]} o.production  IN PRODUCTION registry entries
+   * @param {() => {beat:number, live:number, bass:number} | null} o.clock  preview position (null = idle)
+   * @param {() => boolean} o.reduced
+   * @param {() => boolean} o.low
+   * @param {(i:number) => void} o.onFocus   the centred album changed (cheap: text, theme)
+   * @param {(i:number) => void} o.onCommit  the shelf settled on an album (load, preview)
+   * @param {(i:number) => void} o.onActivate  the selected album was tapped (toggle preview)
+   */
+  constructor(o) {
+    Object.assign(this, o);
+    this.$ = id => document.getElementById(id);
+    this.track = this.$('shelf-track');
+    this.focus = 0; this.committed = -1; this.settle = 0;
+    this.cards = []; this.stages = [];
+    this.scene = { id: null, prev: null, changed: 0, idle: performance.now() };
+    this.backdrop = new PosterStage(this.$('library-backdrop'), (p, W, H) => this.paintBackdrop(p, W, H), {
+      reduced: this.reduced, maxDpr: () => (this.low() ? 1 : 1.5), interval: () => (this.low() ? 33 : 0),
+    });
+    this.track.addEventListener('scroll', () => this.scrolled(), { passive: true });
+    if ('onscrollend' in window) this.track.addEventListener('scrollend', () => { clearTimeout(this.settle); this.commit(); });
+    this.track.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      this.select(this.focus + (e.key === 'ArrowRight' ? 1 : -1), { focusCard: true });
+    });
+    new ResizeObserver(() => { if (this.visible) this.centre(this.focus, true); }).observe(this.$('shelf'));
+    this.render();
+  }
+
+  get visible() { return !this.root.hidden; }
+
+  render() {
+    this.cards = this.shelf.map((entry, i) => {
+      const li = document.createElement('li'), button = document.createElement('button'), canvas = document.createElement('canvas');
+      li.className = 'card'; li.dataset.track = entry.id;
+      button.type = 'button'; button.className = 'album-card';
+      canvas.className = 'poster'; canvas.setAttribute('aria-hidden', 'true');
+      const code = document.createElement('span'); code.className = 'card-code'; code.setAttribute('aria-hidden', 'true');
+      code.textContent = `TR.${entry.no}`;
+      button.append(canvas, code);
+      button.addEventListener('click', () => (i === this.focus ? this.onActivate(i) : this.select(i)));
+      li.append(button);
+      this.stages[i] = new PosterStage(canvas, (p, W, H, t) => (ALBUM_ART[entry.id] ?? albumArt)(p, W, t, i === this.focus ? this.art() : {}), { square: true, reduced: this.reduced, settleAfter: () => (this.low() ? 1.4 : null) });
+      return li;
+    });
+    this.track.replaceChildren(...this.cards);
+    // index strip: every playable album, then one door to the IN PRODUCTION list
+    const strip = this.$('pager');
+    this.ticks = this.shelf.map((entry, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tick'; b.textContent = entry.no;
+      b.setAttribute('aria-label', `TR.${entry.no} ${entry.title}`);
+      b.addEventListener('click', () => this.select(i));
+      return b;
+    });
+    const door = document.createElement('button');
+    door.type = 'button'; door.className = 'door';
+    door.setAttribute('aria-haspopup', 'dialog');
+    const nos = this.production.length > 3 ? `+${String(this.production.length).padStart(2, '0')}` : this.production.map(e => e.no).join(' ');
+    door.innerHTML = `<s aria-hidden="true">${nos}</s><span>IN PRODUCTION</span>`;
+    door.setAttribute('aria-label', `제작 중인 곡 ${this.production.length}개 보기`);
+    door.addEventListener('click', () => this.openIndex());
+    door.hidden = !this.production.length;
+    strip.replaceChildren(...this.ticks, door);
+    this.renderIndex();
+  }
+
+  renderIndex() {
+    const row = (entry, i, playable) => {
+      const li = document.createElement('li'), el = document.createElement(playable ? 'button' : 'div');
+      li.className = playable ? 'index-row' : 'index-row production';
+      li.dataset.track = entry.id;
+      if (playable) { el.type = 'button'; el.addEventListener('click', () => { this.$('index').close(); this.select(i); }); }
+      const t = entry.theme;
+      const swatch = `<i class="swatch" style="--a:${t.accent};--b:${t.second ?? t.paper};--g:${t.ground === 'paper' ? t.paper : t.ink}"></i>`;
+      const facts = playable
+        ? `${entry.bpm} BPM · ${duration(entry.lengthSec)} · ${entry.genre}`
+        : `${entry.bpm} BPM (계획) · ${entry.key}`;
+      el.innerHTML = `<b class="no">${entry.no}</b>${swatch}<span class="name"></span><small class="facts"></small>` +
+        (playable ? '<span class="state">PLAYABLE</span>' : '<span class="state">IN PRODUCTION</span>');
+      el.querySelector('.name').textContent = entry.title;
+      el.querySelector('.facts').textContent = facts;
+      li.append(el);
+      return li;
+    };
+    this.$('index-playable').replaceChildren(...this.shelf.map((e, i) => row(e, i, true)));
+    this.$('index-production').replaceChildren(...this.production.map((e, i) => row(e, i, false)));
+    this.$('index-playable-count').textContent = String(this.shelf.length).padStart(2, '0');
+    this.$('index-production-count').textContent = String(this.production.length).padStart(2, '0');
+  }
+
+  openIndex() {
+    for (const [i, li] of [...this.$('index-playable').children].entries()) li.firstChild.setAttribute('aria-current', String(i === this.focus));
+    this.$('index').showModal();
+  }
+
+  /** Enter the screen with album `i` selected (instantly centred, then committed). */
+  enter(i) {
+    this.focus = -1; this.committed = -1;
+    this.mark(i);
+    requestAnimationFrame(() => { this.centre(i, true); this.commit(); });
+    this.backdrop.play();
+  }
+
+  leave() {
+    clearTimeout(this.settle);
+    this.backdrop.stop();
+    for (const s of this.stages) s.stop();
+  }
+
+  resume() {
+    if (!this.visible) return;
+    this.backdrop.play();
+    this.stages[this.focus]?.play();
+  }
+
+  /** Move the shelf to album `i` (wraps); the scroll handler commits when it arrives. */
+  select(i, { instant = false, focusCard = false } = {}) {
+    if (!this.cards.length) return;
+    i = (i + this.cards.length) % this.cards.length;
+    this.mark(i);
+    const moved = this.centre(i, instant || this.reduced());
+    if (!moved) { clearTimeout(this.settle); this.commit(); }
+    if (focusCard) this.cards[i].firstChild.focus({ preventScroll: true });
+  }
+
+  /** Scroll so card i sits at the centre. Returns false when it already does. */
+  centre(i, instant) {
+    const card = this.cards[i];
+    if (!card) return false;
+    const left = card.offsetLeft + card.offsetWidth / 2 - this.track.clientWidth / 2;
+    if (Math.abs(this.track.scrollLeft - left) < 1) return false;
+    this.track.scrollTo({ left, behavior: instant ? 'instant' : 'smooth' });
+    return !instant;
+  }
+
+  scrolled() {
+    const mid = this.track.scrollLeft + this.track.clientWidth / 2;
+    const i = nearest(this.cards.map(c => c.offsetLeft + c.offsetWidth / 2), mid);
+    if (i !== this.focus) this.mark(i);
+    clearTimeout(this.settle);
+    this.settle = setTimeout(() => this.commit(), 160);
+  }
+
+  commit() {
+    if (this.focus < 0 || this.focus === this.committed) return;
+    this.committed = this.focus;
+    this.onCommit(this.focus);
+  }
+
+  /** Visual selection: card states, art stages, index strip, backdrop. */
+  mark(i) {
+    const changed = i !== this.focus;
+    this.focus = i;
+    this.cards.forEach((li, n) => {
+      const d = n - i, button = li.firstChild;
+      li.dataset.side = d < 0 ? 'before' : d > 0 ? 'after' : 'here';
+      button.setAttribute('aria-current', String(d === 0));
+      button.tabIndex = d === 0 ? 0 : -1;
+      const entry = this.shelf[n];
+      button.setAttribute('aria-label', d === 0 ? `TR.${entry.no} ${entry.title} — 선택됨, 눌러서 미리 듣기 켜기/끄기` : `TR.${entry.no} ${entry.title} 선택`);
+      const stage = this.stages[n];
+      if (d === 0) { if (changed || !stage.running) stage.play(); }
+      else if (Math.abs(d) <= KEEP) { if (stage.running || !stage.idle) stage.still(); }
+      else stage.release();
+      li.toggleAttribute('data-released', Math.abs(d) > KEEP);
+    });
+    this.ticks.forEach((b, n) => b.setAttribute('aria-current', String(n === i)));
+    if (changed) {
+      const id = this.shelf[i].id, s = this.scene;
+      if (s.id !== id) { s.prev = s.id; s.id = id; s.changed = performance.now(); s.idle = performance.now(); }
+      this.root.dataset.track = id;
+      if (this.visible) this.backdrop.play();
+      this.onFocus(i);
+    }
+  }
+
+  /** Album art state for the selected card: the preview's bass. */
+  art() { return { bass: this.clock()?.bass ?? 0 }; }
+
+  paintBackdrop(p, W, H) {
+    this.onFrame?.();
+    const s = this.scene, now = performance.now(), reduced = this.reduced();
+    const entry = this.shelf.find(e => e.id === s.id), clock = this.clock();
+    const idleBeat = entry ? (now - s.idle) / 1000 * entry.bpm / 60 : 0;
+    const state = reduced ? { beat: 0, live: 0, bass: 0, enter: 1e9 }
+      : clock ? { ...clock, enter: (now - s.changed) / 1000 } : { beat: idleBeat, live: 0.3, bass: 0, enter: (now - s.changed) / 1000 };
+    const paint = LIBRARY_BACKDROP[s.id], k = reduced ? 1 : Math.min(1, (now - s.changed) / 1000 / CROSSFADE);
+    if (k < 1 && LIBRARY_BACKDROP[s.prev]) {
+      LIBRARY_BACKDROP[s.prev](p, W, H, 1e9, { ...state, enter: 1e9 });
+      if (paint) p.group({ alpha: k }, q => paint(q, W, H, 1e9, state));
+    } else if (paint) paint(p, W, H, 1e9, state);
+    else p.rect(0, 0, W, H, { fill: '#09090B' });
+  }
+}

@@ -29,7 +29,20 @@ import { INK, PAPER, SIGNAL } from './motifs.js';
  * @property {string} [second]    optional secondary tint (e.g. AFTERLIGHT pale blue)
  * @property {'dark'|'paper'} ground   default scheme of the track
  * @property {string[]} motifs    the track's visual motifs (docs / album art brief)
+ * @property {TrackUi} [ui]       how the track carries itself in the menus (MUSIC LIBRARY)
  */
+
+/**
+ * @typedef {object} TrackUi
+ * @property {'fill'|'stencil'|'wire'} title   NP GRID mode of the song title
+ * @property {number} aspect                  NP GRID cell aspect of the title (0.66 = condensed)
+ * @property {[number, number]} cut           the title is cut into three slices at these heights (0–1)
+ * @property {number} slip                    px the middle slice slips sideways (− = left)
+ * @property {'fall'|'snap'|'drift'} entrance  library entrance: fall = stepped drop (collapsing
+ *                                            coordinates), snap = overshooting slam (overload),
+ *                                            drift = slow fade-rise (afterimage)
+ */
+const DEFAULT_UI = { title: 'fill', aspect: 0.72, cut: [0.55, 0.73], slip: -7, entrance: 'fall' };
 
 export const HAZARD = SIGNAL;
 
@@ -38,14 +51,17 @@ export const THEMES = {
   'lost-signal': {
     id: 'lost-signal', name: 'B/W + HOT PINK', ink: INK, paper: PAPER, accent: SIGNAL, accentInk: INK, hazard: HAZARD, ground: 'dark',
     motifs: ['signal arc', 'collapsing coordinate grid', 'halftone disc', 'NP GRID wordmarks'],
+    ui: { title: 'fill', aspect: 0.72, cut: [0.55, 0.73], slip: -7, entrance: 'fall' },
   },
   'synaptic-error': {
     id: 'synaptic-error', name: 'B/W + ACID GREEN', ink: INK, paper: PAPER, accent: '#B6FF2E', accentInk: INK, hazard: HAZARD, ground: 'dark',
     motifs: ['neural mesh', 'firing nodes', 'Vectorheart outlines', 'overload bars', 'breakbeat slices'],
+    ui: { title: 'stencil', aspect: 0.66, cut: [0.27, 0.43], slip: 12, entrance: 'snap' },
   },
   afterlight: {
     id: 'afterlight', name: 'WHITE / PALE BLUE / FADED GOLD', ink: '#101418', paper: '#F7F8F6', accent: '#C2A15E', second: '#BCD3E6', accentInk: '#101418', hazard: HAZARD, ground: 'paper',
     motifs: ['afterimage bands', 'light leaks', 'thin gold rules', 'long horizon'],
+    ui: { title: 'wire', aspect: 0.72, cut: [0.6, 0.62], slip: 0, entrance: 'drift' },
   },
   'zero-division': {
     id: 'zero-division', name: 'B/W + ELECTRIC BLUE', ink: INK, paper: PAPER, accent: '#2F5BFF', accentInk: PAPER, hazard: HAZARD, ground: 'dark',
@@ -93,5 +109,12 @@ export function validateTheme(theme) {
   return problems;
 }
 
+/** Menu presentation of a theme (defaults for tracks that do not define one). */
+export const uiOf = theme => ({ ...DEFAULT_UI, ...theme?.ui });
+
 /** CSS custom properties for the menus. */
-export const themeCss = theme => ({ '--accent': theme.accent, '--accent-ink': theme.accentInk });
+export const themeCss = theme => {
+  const ui = uiOf(theme);
+  return { '--accent': theme.accent, '--accent-ink': theme.accentInk,
+    '--cut-a': `${ui.cut[0] * 100}%`, '--cut-b': `${ui.cut[1] * 100}%`, '--slip': `${ui.slip}px` };
+};
