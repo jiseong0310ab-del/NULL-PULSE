@@ -7,6 +7,7 @@
 | `/` | LOST SIGNAL의 NORMAL, HARD, EXPERT 스테이지와 섹션 연습 |
 | `/preview.html` | 감상, 파형 탐색, 채보 큐, 메트로놈, 싱크 진단이 있는 개발 프리뷰 |
 | `/preview.html?difficulty=hard` | HARD 채보 검증. `difficulty=expert`로 EXPERT 검증 |
+| `/tools/frames.html` | 고정 시각 포스터 프레임 시트. 자동 조종이 채보를 플레이한 상태로 렌더러를 검수한다 |
 
 드래그로 이동한다. 빠른 직선 플릭 또는 짧은 두 번 탭으로 대시한다. 공격이 격발되는 순간 대시로 관통하면 저스트 대시가 된다. 곡별·난이도별 최고 점수와 랭크는 같은 브라우저에 저장한다.
 
@@ -26,4 +27,5 @@ node tools/render-track.mjs lost-signal --no-mp3
 
 - [기술 명세](docs/TECH_SPEC.md)
 - [LOST SIGNAL 작곡 및 원본 NORMAL 채보 설계](docs/LOST_SIGNAL_COMPOSITION.md)
+- [비주얼 시스템](docs/VISUAL_SYSTEM.md)
 - [곡 로드맵](docs/TRACK_ROADMAP.md)

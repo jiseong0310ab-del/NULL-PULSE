@@ -99,7 +99,7 @@ button.wide b { color:var(--acc); }
 <script type="module">
 import { TRACK as BUNDLE } from './src/tracks/lost-signal/track.js';
 import { GameAudio } from './src/app/audio.js';
-import { StageRun, MAX_CLOCK_GAP } from './src/engine/stage.js';
+import { StageRun, MAX_CLOCK_GAP, DASH_COOLDOWN } from './src/engine/stage.js';
 import { bindControls } from './src/engine/controls.js';
 import { ArenaRenderer, PALETTE } from './src/render/arena-renderer.js';
 import { SCORING } from './src/engine/scoring.js';
@@ -120,6 +120,7 @@ let conductor = null, audio = null, busy = false, revision = 0;
 let mode = 'watch', flash = read('nullpulse.flash', '0') === '1';
 let metro = false, offsetMs = Number(read('nullpulse.v2.offsetMs', 0)) || 0;
 let run = null; // practice run state
+let feedback = null; // last judgement, shown by the poster HUD
 const arena = new ArenaRenderer($('arena'));
 const transport = new GameAudio({ music: 100, sfx: 70, offset: offsetMs });
 let previousFrame = 0, clockReady = false;
@@ -219,8 +220,12 @@ async function play(from) {
       run = null;
       resize();
       arena.resetEffects();
+      feedback = null;
       run = new StageRun({ track: TRACK, rect: arena.rect, from: position, mode: 'practice',
-        feedback: (event, t, player) => arena.burst(player.x, player.y, t, event.kind, false) });
+        feedback: (event, t, player) => {
+          arena.burst(player.x, player.y, t, event.kind, false);
+          if (event.kind !== 'dash') feedback = { kind: event.kind, t, dash: Boolean(event.dash) };
+        } });
     }
     transport.metronome(TRACK, metro);
     gate(false);
@@ -342,7 +347,8 @@ function frame(ts) {
   const inversion = TRACK.tempo.posToSec(...TRACK.presentation.invertAt);
   if (flash && !s.reduced && t >= inversion) s.invertUntil = inversion + 0.055;
   if (run) Object.assign(s, { player: run.player, mercyUntil: run.keeper.mercyUntil,
-    hud: { score: run.keeper.score, combo: run.keeper.combo, integrity: run.keeper.integrityLeft, integrityMax: SCORING.integrity } });
+    hud: { score: run.keeper.score, combo: run.keeper.combo, integrity: run.keeper.integrityLeft, integrityMax: SCORING.integrity,
+      dash: clamp(1 - (run.player.coolUntil - t) / DASH_COOLDOWN, 0, 1), difficulty: `PREVIEW ${variant.label}`, feedback } });
   arena.draw(t, s);
   drawLane(t);
   if (ts - lastWave > 120) { drawWave(); lastWave = ts; }

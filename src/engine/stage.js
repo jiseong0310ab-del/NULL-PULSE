@@ -58,6 +58,8 @@ export class StageRun {
     if (this.result || t < this.startAt || t >= this.clearTime || t < p.coolUntil) return false;
     const m = Math.hypot(dx, dy);
     if (m > 0) { p.dx = dx / m; p.dy = dy / m; }
+    p.fromX = p.x; // dash origin, used by the renderer's vector tear
+    p.fromY = p.y;
     p.dashAt = t;
     p.dashUntil = t + DASH_LENGTH;
     p.coolUntil = t + DASH_COOLDOWN;
