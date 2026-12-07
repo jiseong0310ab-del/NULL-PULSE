@@ -96,7 +96,7 @@ export class PulseSync {
       if (this.events.has(n.id)) continue;
       let error;
       if (n.type === 'phase') {
-        const offset = p.dashAt - n.at;
+        const offset = p.inputAt - n.at;
         const validDash = Math.abs(offset) <= WINDOW + 1e-9 && p.dashAt !== this.usedDash && t >= p.dashAt && t < p.dashUntil;
         const attack = validDash && this.attacks.get(n.attackId);
         // The beam may be crossed slightly before it fires (an EARLY dash inside the window)

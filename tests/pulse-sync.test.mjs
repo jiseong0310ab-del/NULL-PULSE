@@ -200,3 +200,29 @@ test('calibration recommends minus the measured latency, independent of the curr
   assert.equal(calibrationOffset([10, 12, 14], 0), null, 'needs four taps');
   assert.ok(calibrationSpread([0, 100, -100, 0]) > 45, 'a scattered set is flagged');
 });
+
+test('lift-only flick preserves its angle and cannot become the first tap of a double', () => {
+  const {canvas,log} = controls();
+  pointer(canvas,'pointerdown',{clientX:40,clientY:80,timeStamp:0});
+  pointer(canvas,'pointerup',{clientX:76,clientY:53,timeStamp:28});
+  pointer(canvas,'pointerdown',{clientX:76,clientY:53,timeStamp:110});
+  assert.deepEqual(log.filter(e=>['flick','tap'].includes(e[0])),[['flick',36,-27,28]]);
+});
+
+test('a delayed event keeps its musical judgement and its full physical dash', () => {
+  const {run} = phaseStage();
+  until(run,1.04);
+  const start = run.t;
+  run.dash(0,-1,1);
+  assert.equal(run.player.dashAt,start);
+  assert.ok(Math.abs(run.player.dashUntil - start - .16) < 1e-9);
+  until(run,1.3);
+  assert.equal(run.rhythm.events.get('p').errorMs,0);
+});
+
+test('reversing a drag discards the old pending movement on that axis', () => {
+  const run=stage([]);
+  run.drag(50,0); run.step();
+  run.drag(-5,0);
+  assert.ok(run.player.tx < run.player.x);
+});

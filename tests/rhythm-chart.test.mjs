@@ -79,3 +79,16 @@ test('difficulty ladder: more actions, shorter warnings and at least as many PHA
   assert.ok(phases(n) <= phases(h) && phases(h) <= phases(x));
   for (const d of TRACK.difficulties) assert.ok(d.chart.filter(e => e.hazard).length >= 80, `${d.id} keeps a real attack chart`);
 });
+
+test('NORMAL leaves a reaction and thumb-travel budget on a portrait phone for both songs', async () => {
+  const { TRACK: second } = await import('../src/tracks/synaptic-error/track.js');
+  const field = arenaRect(390,844);
+  for (const track of [TRACK,second]) {
+    const notes = track.difficulties[0].rhythm;
+    for (let i=1; i<notes.length; i++) {
+      const n=notes[i], p=notes[i-1];
+      const travel=Math.hypot((n.x-p.x)*field.w,(n.y-p.y)*field.h);
+      assert.ok(n.at-p.at >= .18+travel/360, track.id+' '+n.id);
+    }
+  }
+});

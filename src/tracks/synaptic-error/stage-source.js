@@ -24,6 +24,6 @@ export function sources() {
     const notes = selectNotes(id, chart, tempo);
     const phase = new Set(notes.filter(n => n.type === 'phase').map(n => n.attackId));
     const shaped = chart.map(e => phase.has(e.id) ? { ...e, angles: [e.angles[0]], sweep: 0 } : e);
-    return { id, chart: shaped, notes };
+    return { id, chart: shaped, notes, voicing: id === 'normal' ? { reactionSec: 0.18, travelSpeed: 360 } : {} };
   });
 }

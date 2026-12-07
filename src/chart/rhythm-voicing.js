@@ -40,7 +40,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * @returns {{ notes: object[], chart: object[], rested: object[] }}
  */
 export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, minSep = 44,
-  fields = REFERENCE_FIELDS, keep = () => false, bounds = { x: [0.1, 0.9], y: [0.13, 0.87] } }) {
+  reactionSec = 0, travelSpeed = WALK_SPEED * 0.72, fields = REFERENCE_FIELDS, keep = () => false, bounds = { x: [0.1, 0.9], y: [0.13, 0.87] } }) {
   const rects = fields.map(([w, h]) => arenaRect(w, h));
   const reachRects = TEST_FIELDS.map(([w, h]) => arenaRect(w, h));
   const timeline = chartTimeline(chart);
@@ -115,7 +115,7 @@ export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, m
     }
     const t0 = Math.max(free, (out.at(-1)?.at ?? -1) + 0.02), next = sorted[sorted.indexOf(n) + 1];
     // Reach-limited ring around the cursor, so a leap the field cannot afford still has options.
-    const reachPx = WALK_SPEED * 0.72 * Math.max(0.05, n.at - t0) + NODE_RADIUS;
+    const reachPx = travelSpeed * Math.max(0.05, n.at - t0 - reactionSec) + (reactionSec ? 0 : NODE_RADIUS);
     const tight = reachRects.reduce((r, q) => Math.max(q.w, q.h) > Math.max(r.w, r.h) ? q : r);
     for (let k = 0; k < 16; k++) {
       const a = k * Math.PI / 8;
@@ -137,8 +137,13 @@ export function voiceRhythm({ notes, chart, tempo, center, pitchScale = 0.022, m
       if (want && Math.sign(c.y - cursor.y) !== want) cost += 45 + Math.abs(interval) * 3;
       for (const rect of reachRects) {
         const [ax, ay] = toPx(rect, cursor.x, cursor.y), [bx, by] = toPx(rect, c.x, c.y);
-        const d = Math.hypot(bx - ax, by - ay), reach = WALK_SPEED * 0.72 * Math.max(0.05, n.at - t0) + NODE_RADIUS;
-        if (d > reach) cost += 1e5 + (d - reach) * 10;
+        const d = Math.hypot(bx - ax, by - ay), reach = reachPx;
+        if (reactionSec && next?.type === 'phase') {
+          const prep = (next.at - n.at - reactionSec) * travelSpeed;
+          const remaining = Math.hypot((next.x-c.x)*rect.w, (next.y-c.y)*rect.h);
+          cost += 10 * Math.max(0, remaining-prep);
+        }
+        if (d > reach) cost += reactionSec ? (d-reach)*18 : 1e5 + (d-reach)*10;
         if (out.length && d < minSep) cost += 2e4 + (minSep - d) * 100;
       }
       if (cost < 1e4) {
