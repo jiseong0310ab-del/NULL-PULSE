@@ -12,14 +12,14 @@ const settings = {
 
 export function lostSignalRhythm(id, chart, tempo) {
   const config = settings[id], score = buildScore(), notes = [];
-  for (let bar = 1; bar <= 47; bar++) {
+  for (let bar = 1; bar <= 48; bar++) {
     const section = sectionAtBar(bar).id, start = (bar-1)*16;
     const path = bar % 2 ? call : answer;
     const arp = [9,10,25,26,27].includes(bar);
     const source = arp ? score.arp : score.melody;
     const steps = [...new Set(source.filter(n => n.pos >= start && n.pos < start+16).map(n => n.pos-start))].sort((a,b) => a-b);
     const phaseBar = config.phaseBars.includes(bar);
-    const beam = phaseBar && chart.find(e => e.at[0] === bar && e.type === 'laser' && !e.sweep && ['kick','snare'].includes(e.cue));
+    const beam = bar === 22 ? chart.find(e => e.id === 'backbeat-22') : phaseBar && chart.find(e => e.at[0] === bar && e.type === 'laser' && !e.sweep && ['kick','snare'].includes(e.cue));
     let priorStep = -16, previous;
     for (const step of [...new Set([...steps, ...(beam ? [beam.at[1]] : [])])].sort((a,b)=>a-b)) {
       const phase = beam && step === beam.at[1];

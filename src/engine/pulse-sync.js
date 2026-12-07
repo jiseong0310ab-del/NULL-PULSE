@@ -26,6 +26,7 @@ export class PulseSync {
     this.combo = this.maxCombo = this.earned = this.phaseBreaks = this.early = this.late = 0;
     this.first = 0;
     this.usedDash = -Infinity;
+    this.crossings = new Map();
   }
 
   get accuracy() { return this.earned / Math.max(1, this.notes.length); }
@@ -65,13 +66,17 @@ export class PulseSync {
         const offset = p.dashAt - n.at;
         const validDash = Math.abs(offset) <= WINDOW + 1e-9 && p.dashAt !== this.usedDash && t >= p.dashAt && t < p.dashUntil;
         const attack = validDash && active.find(a => a.id === n.attackId && t >= a.tHit && t < a.tEnd);
-        if (attack && p.x !== undefined) {
+        if (attack) {
           const line = laserLines(attack, rect, t)[0];
           const side = (px, py) => (px-line.x)*line.uy - (py-line.y)*line.ux;
           const start = side(p.fromX, p.fromY), sign = Math.sign(start), edge = attack.width / 2;
           // Confirm the far edge crossing this tick, with the dash starting on the near side.
-          if (Math.abs(start) > edge && sign * side(x,y) > -edge && sign * side(p.x,p.y) <= -edge &&
-              t - dt * Math.min(1, (Math.abs(side(p.x,p.y)) + edge) / Math.max(1e-8, Math.abs(side(x,y)-side(p.x,p.y)))) >= attack.tHit - 1e-8) error = offset;
+          const before = sign * side(x,y), after = sign * side(p.x,p.y);
+          if (Math.abs(start) > edge && before > 0 && after <= 0) {
+            const crossedAt = t - dt + dt * before / (before - after);
+            if (crossedAt >= attack.tHit) this.crossings.set(n.id, p.dashAt);
+          }
+          if (this.crossings.get(n.id) === p.dashAt && after <= -edge) error = offset;
         }
         if (error === undefined && (validDash || t <= n.at + WINDOW)) continue;
       } else {

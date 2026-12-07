@@ -18,14 +18,14 @@ export class StageRun {
     this.t = from;
     this.timeline = chartTimeline(track.chart);
     const attacks = new Set(track.chart.filter(e => e.hazard).map(e => e.group ?? e.id));
-    this.rhythm = track.rhythm && new PulseSync(track.rhythm.filter(n => n.at >= startAt && n.at < (endAt ?? track.clearAt)));
+    this.rhythm = track.rhythm && new PulseSync(track.rhythm.filter(n => n.at >= startAt && n.at < (endAt ?? track.endAt)));
     this.keeper = new ScoreKeeper({ rhythm: this.rhythm, hazardCount: attacks.size, beatSec: track.tempo.spb(0) });
     const x = rect.l + rect.w / 2, y = rect.t + rect.h / 2;
     this.player = { x, y, tx: x, ty: y, dx: 0, dy: -1, dashAt: -Infinity, dashUntil: -Infinity, coolUntil: -Infinity };
     this.lastHitT = -Infinity;
     this.startAt = startAt;
     this.outroAt = endAt ?? (mode === 'stage' ? track.endAt : track.clearAt);
-    this.clearTime = Math.min(track.clearAt, this.outroAt);
+    this.clearTime = Math.min(Math.max(track.clearAt, (this.rhythm?.notes.at(-1)?.at ?? -Infinity) + 0.14), this.outroAt);
     this.result = null;
     this.dashJudged = false;
   }

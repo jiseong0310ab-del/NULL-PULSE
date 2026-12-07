@@ -7,6 +7,7 @@ import { SECTIONS, BPM, BARS } from './score.js';
 import { HARD, EXPERT } from './challenges.js';
 import { presentation } from './presentation.js';
 
+import { rests } from './rhythm-rests.js';
 import { lostSignalRhythm } from './rhythm.js';
 
 export const tempo = new TempoMap({ bpm: BPM, beatsPerBar: 4 });
@@ -40,4 +41,14 @@ export const TRACK = {
   endAt: tempo.posToSec(BARS + 1, 0),
 };
 
-for (const difficulty of TRACK.difficulties) difficulty.rhythm = lostSignalRhythm(difficulty.id, difficulty.chart, tempo);
+for (const difficulty of TRACK.difficulties) {
+  const [snare] = compileChart([{ type: 'laser', at: [22,4], x:.49, y:.46, angles:[0],
+    cue:'snare', warn:2.5, dur:.36, width:10 }], tempo);
+  snare.id = 'backbeat-22';
+  difficulty.chart = [...difficulty.chart,snare].sort((a,b)=>a.tHit-b.tHit);
+  difficulty.rhythm = lostSignalRhythm(difficulty.id, difficulty.chart, tempo);
+  const phase = new Set(difficulty.rhythm.filter(n => n.type === 'phase').map(n => n.attackId));
+  difficulty.chart = difficulty.chart.filter(e => phase.has(e.id) || !rests[difficulty.id].has(e.at.join('.') + '.' + e.type))
+    .map(e => phase.has(e.id) ? { ...e, angles: [e.angles[0]] } : e);
+}
+TRACK.chart = TRACK.difficulties[0].chart;
