@@ -7,6 +7,8 @@ import { SECTIONS, BPM, BARS } from './score.js';
 import { HARD, EXPERT } from './challenges.js';
 import { presentation } from './presentation.js';
 
+import { lostSignalRhythm } from './rhythm.js';
+
 export const tempo = new TempoMap({ bpm: BPM, beatsPerBar: 4 });
 
 const normal = compileChart(LOST_SIGNAL_CHART, tempo);
@@ -37,3 +39,5 @@ export const TRACK = {
   clearAt: tempo.posToSec(48, 0),
   endAt: tempo.posToSec(BARS + 1, 0),
 };
+
+for (const difficulty of TRACK.difficulties) difficulty.rhythm = lostSignalRhythm(difficulty.id, difficulty.chart, tempo);

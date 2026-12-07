@@ -75,6 +75,11 @@ export class GameAudio {
   tone(kind, when = this.ctx.currentTime, downbeat = false) {
     if (this.settings.sfx === 0 || this.tones.size >= 14) return;
     const [pitch, target, duration, level] = {
+      PERFECT: [698.46, 1046.50, 0.085, 0.052],
+      GREAT: [523.25, 698.46, 0.065, 0.04],
+      GOOD: [415.30, 523.25, 0.055, 0.035],
+      MISS: [174.61, 130.81, 0.045, 0.022],
+      phase: [349.23, 1046.50, 0.105, 0.06],
       just: [735, 1190, 0.11, 0.075],
       good: [620, 820, 0.07, 0.042],
       graze: [1530, 1020, 0.055, 0.025],

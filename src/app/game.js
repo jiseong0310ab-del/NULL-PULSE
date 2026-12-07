@@ -199,7 +199,7 @@ async function start(mode = 'stage', section = null) {
   $('practice-picker').close();
   $('paused').close();
   audio.stop();
-  const song = { ...track, chart: difficulty.chart };
+  const song = { ...track, chart: difficulty.chart, rhythm: difficulty.rhythm };
   const beatsBefore = 3;
   const begin = section ? song.tempo.secToBeat(section.start) : 0;
   const from = mode === 'practice' && section?.start > 0
@@ -352,6 +352,20 @@ function stall() {
 
 function effect(event, t, p) {
   const { kind, dash } = event;
+  if (kind === 'rhythm') {
+    const phase = event.action === 'phase' && event.rating !== 'MISS';
+    const perfect = event.rating === 'PERFECT';
+    const offset = event.errorMs;
+    const detail = offset === null ? event.reason : (Math.abs(offset) < 0.5 ? 'ON TIME' : (offset < 0 ? 'EARLY ' : 'LATE ') + Math.round(Math.abs(offset)) + 'ms');
+    const word = (phase ? 'BREAK ' : '') + event.rating;
+    lastFeedback = { kind, word, detail, t };
+    $('feedback').textContent = word + ' · ' + detail;
+    feedbackEnd = t + 0.48;
+    audio.tone(phase ? 'phase' : event.rating);
+    if (!motion() && event.rating !== 'MISS') arena.burst(p.x,p.y,t,perfect || phase ? 'just' : 'good',settings.low);
+    if (settings.haptics && (phase || perfect)) navigator.vibrate?.(phase ? [9,18,9] : 8);
+    return;
+  }
   if (!motion()) arena.burst(p.x, p.y, t, kind, settings.low);
   if (kind !== 'dash' && (kind !== 'graze' || t - lastTone > 0.075)) {
     audio.tone(kind);
@@ -400,7 +414,7 @@ function frame(now) {
   arena.draw(t, {
     game: true, track: song, low: choice, reduced: motion(), flash: settings.flash && !motion(),
     bass: moving && !choice ? audio.bass() : 0, hud,
-    player: run.player, lastHitT: run.lastHitT, clearT: song.clearAt, mercyUntil: run.keeper.mercyUntil,
+    notes: run.rhythm.visible(t), player: run.player, lastHitT: run.lastHitT, clearT: song.clearAt, mercyUntil: run.keeper.mercyUntil,
     invertUntil: t >= accent ? accent + 0.055 : -Infinity,
   });
   paintHUD(run, t, hud);
@@ -414,7 +428,8 @@ function readHUD(run, t) {
   const count = song.tempo.secToBeat(t);
   const counting = count < countUntil && count >= countUntil - 3.1;
   return {
-    score: keeper.score, combo: keeper.combo, integrity: keeper.integrityLeft, integrityMax: health.length,
+    score: Math.round(1e6 * (keeper.syncRate() - 0.3 * keeper.integrityLeft / 4 * (1-run.progress))),
+    combo: run.rhythm.combo, accuracy: run.rhythm.accuracy, integrity: keeper.integrityLeft, integrityMax: health.length,
     dash: run.charge(t),
     count: counting ? Math.min(3, Math.ceil(countUntil - count)) : '',
     mode: run.mode, difficulty: difficulty?.label, feedback: lastFeedback,
@@ -423,8 +438,8 @@ function readHUD(run, t) {
 
 function paintHUD(run, t, state) {
   const { keeper, track: song } = run;
-  if (hud.score !== keeper.score) $('score').textContent = String(hud.score = keeper.score).padStart(6, '0');
-  if (hud.combo !== keeper.combo) $('combo').textContent = hud.combo = keeper.combo;
+  if (hud.score !== state.score) $('score').textContent = String(hud.score = state.score).padStart(6, '0');
+  if (hud.combo !== state.combo) $('combo').textContent = hud.combo = state.combo;
   if (hud.hp !== keeper.integrityLeft) {
     hud.hp = keeper.integrityLeft;
     $('health').setAttribute('aria-valuenow', hud.hp);
@@ -441,7 +456,7 @@ function paintHUD(run, t, state) {
     hud.beat = beat;
   }
   if (state.count !== hud.count) $('count').textContent = hud.count = state.count;
-  $('guide').hidden = session.mode !== 'stage' || t > 5 || hud.score > 0;
+  $('guide').hidden = session.mode !== 'stage' || t > 5 || run.rhythm.combo > 0;
   if (t >= feedbackEnd && $('feedback').textContent) $('feedback').textContent = '';
 }
 
@@ -463,14 +478,15 @@ function complete() {
   $('result-score').replaceChildren(zeroSpan, digits.slice(zeros));
   $('result-score').setAttribute('aria-label', `${result.score.toLocaleString('ko-KR')}점`);
   const bar = Math.max(1, Math.min(song.bars, Math.ceil(result.progress * song.bars)));
-  $('result-meta').textContent = `RESULT // TR.${song.no} ${song.title} // ${difficulty.label} // BAR ${String(bar).padStart(2, '0')}/${song.bars} // SYNC ${Math.floor(result.progress * 100)}%`;
+  $('result-meta').textContent = `RESULT // TR.${song.no} ${song.title} // ${difficulty.label} // BAR ${String(bar).padStart(2, '0')}/${song.bars} // SYNC ${Math.floor(result.syncRate * 100)}%`;
   $('record').hidden = !newBest && !result.noHit;
   $('record').textContent = [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : ''].filter(Boolean).join(' · ');
   const rows = [
-    ['최대 콤보', result.maxCombo], ['저스트 대시', result.just],
-    ['그레이즈', result.grazed], ['피격', result.hits],
-    ['대시 타이밍', result.accuracy === null ? '—' : `${Math.round(result.accuracy * 100)}%`],
-    ['진행률', `${Math.floor(result.progress * 100)}%`],
+    ['RHYTHM COMBO', result.combo], ['MAX COMBO', result.maxCombo],
+    ['ACCURACY', (100*result.accuracy).toFixed(1)+'%'], ...Object.entries(result.counts),
+    ['EARLY / LATE', result.early+' / '+result.late], ['GRAZE', result.grazed],
+    ['PHASE BREAK', result.phaseBreaks], ['INTEGRITY', run.keeper.integrityLeft+'/4'],
+    ['진행률', Math.floor(result.progress*100)+'%'],
   ];
   $('stats').replaceChildren(...rows.map(([label, value]) => {
     const row = document.createElement('div'), term = document.createElement('dt'), definition = document.createElement('dd');
