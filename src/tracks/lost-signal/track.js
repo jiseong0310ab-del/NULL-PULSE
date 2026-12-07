@@ -5,6 +5,7 @@ import { presentation } from './presentation.js';
 import { tempo, clearAt, endAt, sources } from './stage-source.js';
 import { RHYTHM_DATA } from './rhythm-data.js';
 import { applyRhythmData } from '../../chart/rhythm-data.js';
+import { THEMES } from '../../render/theme.js';
 
 export { tempo };
 
@@ -33,6 +34,7 @@ export const TRACK = {
   audio: { ...AUDIO_META, url: new URL(`../../../${AUDIO_META.file}`, import.meta.url).href },
   tempo,
   presentation,
+  theme: THEMES['lost-signal'],
   sfxRoot: () => 65, // F
   sections: SECTIONS.map(s => ({ ...s, start: tempo.posToSec(s.from, 0), end: tempo.posToSec(s.to + 1, 0) })),
   chart: difficulties[0].chart,

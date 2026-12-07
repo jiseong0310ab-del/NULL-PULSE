@@ -58,16 +58,16 @@ export function hybrid(ctx, x, y, s, corner, color, alpha = 1, k = 0.5) {
 
 // ------------------------------------------------------------------ fields
 /**
- * A hot-pink colour field, cut by the arena: full strength in the margins/HUD bands,
- * a deep tint inside the playfield. `path` is called to build the shape.
+ * An accent colour field (hot pink unless a track theme says otherwise), cut by the arena: full
+ * strength in the margins/HUD bands, a deep tint inside the playfield. `path` builds the shape.
  */
-export function signalField(ctx, rect, W, H, path, { alpha = 1, inner = DEEP } = {}) {
+export function signalField(ctx, rect, W, H, path, { alpha = 1, inner = DEEP, color = SIGNAL } = {}) {
   if (alpha <= 0.004) return;
-  ctx.save(); ctx.fillStyle = SIGNAL;
+  ctx.save(); ctx.fillStyle = color;
   ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(rect.l, rect.t, rect.w, rect.h); ctx.clip('evenodd');
   ctx.globalAlpha = alpha; ctx.beginPath(); path(ctx); ctx.fill();
   ctx.restore();
-  ctx.save(); ctx.fillStyle = SIGNAL;
+  ctx.save(); ctx.fillStyle = color;
   ctx.beginPath(); ctx.rect(rect.l, rect.t, rect.w, rect.h); ctx.clip();
   ctx.globalAlpha = alpha * inner; ctx.beginPath(); path(ctx); ctx.fill();
   ctx.restore();

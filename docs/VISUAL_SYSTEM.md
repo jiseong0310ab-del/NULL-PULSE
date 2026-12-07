@@ -148,6 +148,21 @@ III은 재디자인이 아니라 정밀화다. II의 3색·위험 패턴·NP GRI
 /tools/type-specimen.html               NP GRID 견본
 ```
 
+## 9-1. TRACK IDENTITY SYSTEM (TrackVisualTheme)
+
+`src/render/theme.js`. 곡이 바꿀 수 있는 것은 테마와 프레젠테이션뿐이다. 렌더러는 하나다.
+
+| 필드 | 쓰는 곳 |
+|---|---|
+| `ink`, `paper`, `ground` | 두 바탕과 곡의 기본 바탕 |
+| `accent` | HUD 밴드·진행 커서·콤보·체력 파편, 아레나 밖 색면, 마스크 전환 테두리, 노트 디테일, 플레이어 `//`, 콤보 스탬프, 파티클, 메뉴(`--accent`), 앨범 아트, 결과 포스터 |
+| `accentInk` | 액센트 면 위의 글자색(대비 4.5:1 이상) |
+| `hazard` | 위험면. 모든 곡 공통 핫핑크 `#FF1E56` — 렌더러의 `lethal()`, 예고 핍, 블록 진행 막대, 링 |
+| `second` | 보조 틴트(AFTERLIGHT의 옅은 파랑) |
+| `motifs` | 곡의 시각 모티프 목록(문서·앨범 아트 브리프) |
+
+`validateTheme`: 액센트 글자 대비 ≥ 4.5, 바탕 대비 ≥ 12, 위험면과 액센트의 색상 차 ≥ 40°(LOST SIGNAL은 액센트가 곧 핫핑크인 브랜드 곡이라 예외), 위험면과 두 바탕의 대비 ≥ 3. `playable` 곡은 이 검사를 통과해야 한다(`tests/theme.test.mjs`). 곡 선택에 들어가면 메뉴의 `--accent`가 곡의 액센트로 바뀌고, 타이틀과 로고의 `//`는 브랜드 핫핑크로 남는다. `tools/frames.html?theme=<id>`로 다른 곡의 테마를 입혀 공유 렌더러를 검수할 수 있다.
+
 ## 10. 새 곡에 적용하기
 
 트랙의 `presentation`이 다음을 제공한다.

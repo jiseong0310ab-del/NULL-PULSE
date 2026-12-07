@@ -73,6 +73,9 @@ export function albumArt(p, S, t = 1e9, o = {}) {
   p.micro('EMOTIONAL ELECTRONIC / PIANO GLITCH', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7 });
 }
 
+/** Album art per track id (square, drawn with a pen; animated by t). */
+export const ALBUM_ART = { 'lost-signal': albumArt };
+
 // ------------------------------------------------------------------ title poster
 export function titlePoster(p, W, H, t = 1e9, o = {}) {
   const beat = 60 / 130, b = t / beat, enter = clamp(t / 1.2, 0, 1);
@@ -102,10 +105,11 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
   const y = H * 0.07 + size * 2.4;
   p.rect(W * 0.05, y, W * 0.5, 4, { fill: PAPER });
   p.micro('RHYTHM ACTION / EXPERIMENTAL SIGNAL', W * 0.05, y + 18, { size: 9, fill: PAPER });
-  p.micro('TR.01 LOST SIGNAL  130 BPM  PLAYABLE', W * 0.05, y + 31, { size: 9, fill: PAPER, alpha: 0.7 });
-  p.micro('TR.02 SYNAPTIC ERROR  /  TR.03 ZERO DIVISION  /  TR.04 AFTER THE END', W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
+  const playable = o.playable ?? ['01'];
+  p.micro(`TR.01 LOST SIGNAL  130 BPM  PLAYABLE${playable.includes('02') ? '  /  TR.02 SYNAPTIC ERROR  155 BPM' : ''}`, W * 0.05, y + 31, { size: 9, fill: PAPER, alpha: 0.7 });
+  p.micro(`${playable.includes('02') ? '' : 'TR.02 SYNAPTIC ERROR  /  '}TR.03 AFTERLIGHT  /  TR.04 ZERO DIVISION  /  TR.05 AFTER THE END — IN PRODUCTION`, W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
   cropMarks(p, 10, 10, W - 20, H - 20, 16, { fill: PAPER, width: 1.5 });
-  p.micro('NULL//PULSE  V3  ART DIRECTION II', W - 6, H * 0.4, { size: 7, fill: PAPER, rotate: PI / 2, alpha: 0.6 });
+  p.micro('NULL//PULSE  V3  ART DIRECTION III', W - 6, H * 0.4, { size: 7, fill: PAPER, rotate: PI / 2, alpha: 0.6 });
 }
 
 // ------------------------------------------------------------------ result poster

@@ -10,7 +10,7 @@
 import * as M from './motifs.js';
 import * as T from './lettering.js';
 
-const { INK, PAPER, SIGNAL, clamp, ease, hash } = M;
+const { INK, PAPER, clamp, ease, hash } = M;
 const JUDGE = { just: 'JUST', good: 'SYNC', hit: 'HIT', graze: 'GRAZE' };
 const PAUSE_ZONE = 58;
 
@@ -31,7 +31,8 @@ export function drawHUD(r, t, s, st) {
   const { ctx, W, H, rect } = r, hud = s.hud, tr = s.track, memo = r.memo, motion = st.motion;
   const top = rect.t, foot = H - rect.b, d = st.d, sec = st.section, sch = st.scheme;
   const topBand = st.band?.top, botBand = st.band?.bottom;
-  const tf = topBand ? INK : sch.fg, bf = botBand ? INK : sch.fg; // text colour per band
+  const ACC = st.accent ?? M.SIGNAL, onAcc = s.track.theme?.accentInk ?? INK;
+  const tf = topBand ? onAcc : sch.fg, bf = botBand ? onAcc : sch.fg; // text colour per band
   ctx.save();
 
   // ---------------------------------------------------------------- band grounds
@@ -44,7 +45,7 @@ export function drawHUD(r, t, s, st) {
   ctx.globalAlpha = 0.25; ctx.fillRect(0, 2, W, 1);
   ctx.globalAlpha = 1; ctx.fillRect(0, 1, Math.round(W * pos), 3);
   for (const x of tr.sections) { ctx.globalAlpha = 0.75; ctx.fillRect(Math.round(x.start / end * W), 0, 1, 8); }
-  ctx.globalAlpha = 1; ctx.fillStyle = topBand ? INK : SIGNAL; ctx.fillRect(Math.round(W * pos) - 1, 0, 3, 10);
+  ctx.globalAlpha = 1; ctx.fillStyle = topBand ? onAcc : ACC; ctx.fillRect(Math.round(W * pos) - 1, 0, 3, 10);
 
   // ---------------------------------------------------------------- system line
   const mode = hud?.mode === 'practice' ? `PRACTICE / ${sec?.name ?? '-'}` : hud?.difficulty ?? 'PREVIEW';
@@ -67,7 +68,7 @@ export function drawHUD(r, t, s, st) {
     // ---------------------------------------------------------------- CHAIN
     if (hud.combo !== memo.combo) { memo.comboPrev = memo.combo ?? 0; memo.combo = hud.combo; memo.comboT = memo.comboPrev === 0 && hud.combo === 0 ? -Infinity : t; }
     const cAge = t - memo.comboT, hot = hud.combo > 1, broke = hud.combo === 0 && memo.comboPrev > 1 && cAge < 0.45;
-    const cx = W - PAUSE_ZONE, chainColor = topBand ? INK : SIGNAL;
+    const cx = W - PAUSE_ZONE, chainColor = topBand ? onAcc : ACC;
     const pop = motion && cAge < 0.16 && !broke ? 1 - cAge / 0.16 : 0;
     T.draw(ctx, `×${hud.combo}`, cx, y0, {
       size, align: 'right', color: hot || broke ? chainColor : tf, alpha: hot ? 1 : broke ? 1 - cAge / 0.45 : 0.4,
@@ -102,7 +103,7 @@ export function drawHUD(r, t, s, st) {
       if (i < alive) { ctx.fillStyle = bf; ctx.fillRect(x, y, b, b); }
       else {
         ctx.strokeStyle = bf; ctx.globalAlpha = 0.45; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, b - 1, b - 1);
-        ctx.globalAlpha = 1; ctx.strokeStyle = botBand ? INK : SIGNAL; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, y + b - 2); ctx.lineTo(x + b - 2, y + 2); ctx.stroke();
+        ctx.globalAlpha = 1; ctx.strokeStyle = botBand ? onAcc : ACC; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, y + b - 2); ctx.lineTo(x + b - 2, y + 2); ctx.stroke();
       }
     }
     const hAge = t - (memo.hpT ?? -Infinity);
@@ -110,7 +111,7 @@ export function drawHUD(r, t, s, st) {
       const x = 12 + memo.lost * (b + 5) + b / 2, y = fy + 6 + b / 2;
       for (let i = 0; i < 9; i++) {
         const a = hash(i, 3) * M.TAU, v = 30 + hash(i, 5) * 70;
-        ctx.globalAlpha = 1 - hAge / 0.4; ctx.fillStyle = i % 3 ? bf : SIGNAL;
+        ctx.globalAlpha = 1 - hAge / 0.4; ctx.fillStyle = i % 3 ? bf : ACC;
         ctx.fillRect(Math.round(x + Math.cos(a) * v * hAge), Math.round(y + Math.sin(a) * v * hAge - 30 * hAge), 3, 3);
       }
     }
@@ -121,7 +122,7 @@ export function drawHUD(r, t, s, st) {
     M.micro(ctx, ready ? 'PHASE  READY' : `PHASE  ${String(Math.floor(ratio * 100)).padStart(2, '0')}%`, W - 12, fy, { size: 7, align: 'right', alpha: ready ? 0.95 : 0.7, color: bf, weight: 700 });
     M.slashBar(ctx, px, py, w, h, { fill: null, stroke: bf, alpha: 0.5 });
     M.slashBar(ctx, px, py, w * ratio, h, { fill: ready ? bf : M.texture(ctx, '/', bf, 4, 1), alpha: ready ? 1 : 0.9 });
-    if (ready) { ctx.globalAlpha = 1; ctx.fillStyle = botBand ? INK : SIGNAL; ctx.fillRect(px + w + h + 3, py, 3, h); }
+    if (ready) { ctx.globalAlpha = 1; ctx.fillStyle = botBand ? onAcc : ACC; ctx.fillRect(px + w + h + 3, py, 3, h); }
   }
 
   // bar / beat cells (centre)
@@ -130,7 +131,7 @@ export function drawHUD(r, t, s, st) {
   M.micro(ctx, sec ? `${sec.name}  ${String(Math.max(1, d.bar)).padStart(2, '0')}` : t < 0 ? 'COUNT' : 'END', W / 2, fy, { size: 7, align: 'center', alpha: 0.75, color: bf, weight: 700 });
   for (let i = 0; i < 4; i++) {
     const on = t >= 0 && i === d.beat - 1, x = x0 + i * (cw + gap);
-    ctx.globalAlpha = on ? 1 : 0.45; ctx.fillStyle = on && i === 0 && !botBand ? SIGNAL : bf; ctx.strokeStyle = bf; ctx.lineWidth = 1;
+    ctx.globalAlpha = on ? 1 : 0.45; ctx.fillStyle = on && i === 0 && !botBand ? ACC : bf; ctx.strokeStyle = bf; ctx.lineWidth = 1;
     if (on) ctx.fillRect(x, cy, cw, 7); else ctx.strokeRect(x + 0.5, cy + 0.5, cw - 1, 6);
   }
   ctx.fillStyle = bf;
@@ -145,7 +146,7 @@ export function drawHUD(r, t, s, st) {
     const n = String(hud.count), big = rect.h * 0.46, bfb = tr.tempo.secToBeat(t), ph = bfb - Math.floor(bfb);
     const cx = W / 2, yy = st.cy - big / 2, k = motion ? 1 - ease(ph / 0.25) : 0;
     M.micro(ctx, `SYNC IN ${n} / ${tr.bpm} BPM`, cx, yy - 12, { align: 'center', size: 8, alpha: 0.85, color: sch.fg });
-    T.draw(ctx, n, cx + 12, yy + 10, { size: big, align: 'center', color: SIGNAL, alpha: 0.55 });
+    T.draw(ctx, n, cx + 12, yy + 10, { size: big, align: 'center', color: ACC, alpha: 0.55 });
     T.draw(ctx, n, cx, yy, { size: big, align: 'center', color: sch.fg,
       part: k ? (gi, pi, p) => ({ dx: (p.col - 1) * 16 * k, dy: (p.row - 2) * 12 * k }) : null });
     T.draw(ctx, n, cx, yy, { size: big, align: 'center', color: sch.bg, mode: 'wire', lineWidth: 2, alpha: k ? 0 : 0.9 });
@@ -161,10 +162,10 @@ export function drawHUD(r, t, s, st) {
     const tw = M.measure(ctx, word) + 10, th = 15;
     const x = clamp(p.x + 20, 4, W - tw - 4), y = clamp(p.y - 34 - (motion ? age * 18 : 0), rect.t + 2, H - th - 4);
     ctx.globalAlpha = 1 - ease(Math.max(0, age - 0.3) / 0.2);
-    ctx.strokeStyle = hot ? SIGNAL : sch.fg; ctx.lineWidth = 1;
+    ctx.strokeStyle = hot ? ACC : sch.fg; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(p.x + 9, p.y - 9); ctx.lineTo(x, y + th); ctx.stroke();
-    ctx.fillStyle = hot ? SIGNAL : sch.fg; ctx.fillRect(x, y, tw, th);
-    ctx.fillStyle = hot ? INK : sch.bg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.fillStyle = hot ? ACC : sch.fg; ctx.fillRect(x, y, tw, th);
+    ctx.fillStyle = hot ? onAcc : sch.bg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     ctx.fillText(word, x + 5, y + th / 2 + 1);
   }
   ctx.restore();

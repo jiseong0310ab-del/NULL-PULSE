@@ -1,7 +1,17 @@
-# NULL//PULSE — 스테이지 로드맵 (TRACK 01–04)
+# NULL//PULSE — 스테이지 로드맵 (TRACK 01–05)
 
-> TRACK 01만 이번 PR에서 작곡·렌더·채보까지 완성했다. 02–04는 **구조와 콘셉트만** 정의한다(저품질 임시 음원을 만들지 않음).
-> 데이터상 위치: `src/tracks/registry.js` (`status: 'playable' | 'concept'`).
+> 데이터상 위치: `src/tracks/registry.js` (`status: 'playable' | 'concept'`). `concept`인 곡은 곡 선택에 나오지 않고, 타이틀에는 "IN PRODUCTION"으로만 표기한다.
+> ID(`lost-signal`, `synaptic-error`, `afterlight`, `zero-division`, `after-the-end`)는 기록 키에 쓰이므로 바꾸지 않는다.
+
+| No | 곡 | BPM | 장르 | 팔레트 (TrackVisualTheme) | 상태 |
+|---|---|---|---|---|---|
+| 01 | LOST SIGNAL | 130 | Emotional Electronic / Piano Glitch | B/W + HOT PINK `#FF1E56` | playable |
+| 02 | SYNAPTIC ERROR | 155 | Melodic D&B / Emotional Artcore | B/W + ACID GREEN `#B6FF2E` | Phase III-D에서 제작 |
+| 03 | AFTERLIGHT | 146 (제안) | Emotional Artcore / Ambient Breaks | WHITE `#F7F8F6` / PALE BLUE `#BCD3E6` / FADED GOLD `#C2A15E` | 기획 — [AFTERLIGHT_CONCEPT](AFTERLIGHT_CONCEPT.md) |
+| 04 | ZERO DIVISION | 180 | Artcore / Glitch Hardcore | B/W + ELECTRIC BLUE `#2F5BFF` | 콘셉트 |
+| 05 | AFTER THE END | 145 | Cinematic Electronic / Emotional Artcore | B/W + VERMILION `#FF4B1F` ⚠ | 콘셉트 |
+
+⚠ 버밀리언은 위험면 핫핑크와 색상 차가 약 27°로 `validateTheme`의 최소 40°에 못 미친다. 이 곡을 만들 때 액센트를 조정하거나, 위험 패턴의 대안을 같은 수준으로 검증해야 한다(테스트가 현재 이 상태를 실패로 표시한다).
 
 ## 공통 세계관: 하나의 모티프
 
@@ -11,10 +21,11 @@
 |---|---|
 | 01 LOST SIGNAL | 제시 → 발전 → 한 음씩 소멸 (응답 없음) |
 | 02 SYNAPTIC ERROR | 16분음표로 압축(축소) — 신호가 과부하되어 폭주 |
-| 03 ZERO DIVISION | 음이 옥타브·박자로 쪼개져 흩어짐(분할) |
-| 04 AFTER THE END | 처음으로 B♭ → A♭으로 해결, F단조 → A♭장조. 응답이 온다 |
+| 03 AFTERLIGHT | 느려진 확대(augmentation)와 장조의 빛 — 응답의 예감 |
+| 04 ZERO DIVISION | 음이 옥타브·박자로 쪼개져 흩어짐(분할) |
+| 05 AFTER THE END | 처음으로 B♭ → A♭으로 해결, F단조 → A♭장조. 응답이 온다 |
 
-곡마다 **색은 바꾸지 않는다**(#09090B / #FFFFFF / #FF1E56 고정). 차별화는 공간 구조·움직임·리듬·타이포그래피로 한다.
+**색 규칙 (Phase III):** 곡마다 **액센트**만 바뀐다(`src/render/theme.js` TrackVisualTheme). 잉크/종이 바탕, NP GRID, 레이어, 노트 그래픽, HUD 배치는 공유한다. **위험면은 모든 곡에서 핫핑크 + 잉크 45° 사선 + 이중 외곽선**으로 유지해 어떤 곡에서도 "핑크 사선 = 죽음"이 같은 뜻이다. 액센트는 아레나 밖에서만 100%이고 안에서는 DEEP 틴트(0.3)나 3–5 px 디테일이다. 차별화의 중심은 여전히 공간 구조·움직임·리듬·타이포그래피다.
 
 ---
 
@@ -24,7 +35,7 @@
 
 ---
 
-## TRACK 02 — SYNAPTIC ERROR (concept)
+## TRACK 02 — SYNAPTIC ERROR (Phase III-D)
 
 | 항목 | 설계 |
 |---|---|
@@ -32,7 +43,7 @@
 | 장르 | Melodic Drum & Bass |
 | 조성 | C# minor → 49마디에서 D minor로 전조(+반음, 가속감) |
 | 감성 | 과부하, 가속, 신경망 폭주 |
-| 난이도 | HARD (Lv.7) — 최소 예고 1.5박(0.58 s), 4초 창 최대 10개/초 |
+| 난이도 | NORMAL Lv5 / HARD Lv8 / EXPERT Lv11 — 각각 독립 리듬·공격 채보 |
 
 **구조**
 
@@ -54,7 +65,13 @@
 
 ---
 
-## TRACK 03 — ZERO DIVISION (concept)
+## TRACK 03 — AFTERLIGHT (기획)
+
+146 BPM 제안 · 폭주(02) 뒤의 잔광 · 흰색/옅은 파랑/바랜 금색 · 상세 기획: [AFTERLIGHT_CONCEPT.md](AFTERLIGHT_CONCEPT.md). 이번 단계에서는 음악과 스테이지를 만들지 않는다.
+
+---
+
+## TRACK 04 — ZERO DIVISION (concept)
 
 | 항목 | 설계 |
 |---|---|
@@ -85,7 +102,7 @@
 
 ---
 
-## TRACK 04 — AFTER THE END (concept)
+## TRACK 05 — AFTER THE END (concept)
 
 | 항목 | 설계 |
 |---|---|
@@ -101,8 +118,8 @@
 |---|---|---|
 | PROLOGUE | 1–8 | 드럼 없음. S가 처음으로 끝까지 연주되고 B♭ → A♭으로 해결 |
 | RISE | 9–24 | 현악 패드·합창 신스, 템포감 상승(하프타임 → 원래 박) |
-| DROP I | 25–40 | 01–03의 리듬 언어를 모두 사용 |
-| MEMORY | 41–48 | 01·02·03의 훅을 인용 — 각 곡의 공간 구조가 잠깐씩 돌아옴 |
+| DROP I | 25–40 | 01–04의 리듬 언어를 모두 사용 |
+| MEMORY | 41–48 | 01–04의 훅을 인용 — 각 곡의 공간 구조가 잠깐씩 돌아옴 |
 | BOSS | 49–72 | 전용 보스: **모티프 S 자체가 움직이는 개체**. 음높이 = y좌표, 음이 울릴 때마다 레이저 발사 |
 | AFTER | 73–90 | A♭장조로 전조, 감정적 폭발 후 피아노 한 대만 남음 |
 
@@ -117,6 +134,7 @@
 ## 제작 순서와 품질 게이트
 
 1. **음악 먼저:** 악보(`score.js`) → 렌더 → 측정(섹션 음량 곡선, 리미터 작업량) → **사람의 청취 승인**.
-2. **채보:** cue 매핑 → `npm run validate` 5개 화면 통과 → 프리뷰에서 감상 모드로 "음악에 맞는 인상" 확인 → 연습 모드 플레이테스트.
-3. **곡별 테스트 추가:** 형식, 모티프 변형 지점, 밀도 곡선, 마지막 음 클리어.
-4. 난이도 곡선: NORMAL(01) → HARD(02) → EXPERT(03) → MASTER(04). 잠금은 이전 곡 C/B/A 랭크 클리어(registry의 `unlock`).
+2. **채보:** 공격 채보(`stage-source.js`) + 리듬 선택(`rhythm.js`) → `node tools/build-rhythm.mjs <id>` → 7개 시험 필드에서 기준 플레이어 전 PERFECT·노히트 → 프리뷰 감상 모드로 "음악에 맞는 인상" 확인 → 연습 모드 플레이테스트.
+3. **곡별 테스트 추가:** 형식, 모티프 변형 지점, 밀도 곡선, 마지막 음 클리어, 리듬 채보의 악보 일치·도달성.
+4. **테마:** `THEMES[id]`가 `validateTheme`을 통과해야 `playable`로 바꿀 수 있다.
+5. 난이도 곡선: 곡마다 NORMAL/HARD/EXPERT 세 채보. 01 Lv4/7/10 → 02 Lv5/8/11 → 03 Lv5/8/11 → 04 Lv7/10/13 → 05 Lv8/11/14.

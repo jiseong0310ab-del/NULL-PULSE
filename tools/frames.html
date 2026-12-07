@@ -18,12 +18,14 @@
 // so every frame shows the exact poster, attacks, PULSE SYNC notes, player and HUD of that moment.
 //
 //   tools/frames.html?track=lost-signal&t=0.2,31,52&w=390&h=700&difficulty=hard&reduced&low&flash
+//   &theme=synaptic-error   (QA only: render with another track's TrackVisualTheme)
 import { TRACKS } from '../src/tracks/registry.js';
 import { ArenaRenderer } from '../src/render/arena-renderer.js';
 import { StageRun } from '../src/engine/stage.js';
 import { Autopilot } from '../src/engine/autopilot.js';
 import { arenaRect } from '../src/chart/geometry.js';
 import { judgementFeedback } from '../src/app/judgement.js';
+import { THEMES } from '../src/render/theme.js';
 
 await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search);
@@ -31,7 +33,7 @@ const entry = TRACKS.find(t => t.id === (q.get('track') ?? 'lost-signal'));
 const TRACK = await entry.load();
 const W = Number(q.get('w')) || 390, H = Number(q.get('h')) || 700, dpr = Number(q.get('dpr')) || 1;
 const variant = TRACK.difficulties.find(d => d.id === q.get('difficulty')) ?? TRACK.difficulties[0];
-const track = { ...TRACK, chart: variant.chart, rhythm: variant.rhythm };
+const track = { ...TRACK, chart: variant.chart, rhythm: variant.rhythm, theme: THEMES[q.get('theme')] ?? TRACK.theme };
 const spb = track.tempo.spb(0);
 const times = (q.get('t') ?? TRACK.presentation?.reviewTimes?.join(',') ?? '-0.8,12.2,22.4,29.6,40.5,52.2,56.5,66.7,78.35,84.6,88.2')
   .split(',').map(Number).sort((a, b) => a - b);

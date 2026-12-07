@@ -26,8 +26,9 @@ import { expoOut } from './motion.js';
 export const PALETTE = { bg: M.INK, fg: M.PAPER, acc: M.SIGNAL };
 const { INK, PAPER, SIGNAL, TAU, clamp, ease, hash } = M;
 
-/** The track's accent (detail colour). Hazards keep SIGNAL; see docs/VISUAL_SYSTEM.md §2. */
+/** The track's accent (detail colour) and hazard fill — see src/render/theme.js. */
 export const accentOf = track => track?.theme?.accent ?? SIGNAL;
+export const hazardOf = track => track?.theme?.hazard ?? SIGNAL;
 
 export const sectionAt = (track, t) => track.sections.find(x => t >= x.start && t < x.end) ?? null;
 
@@ -79,7 +80,7 @@ export class ArenaRenderer {
       const age = t - p.start, k = 1 - age / (p.until - p.start);
       const x = Math.round((p.x + p.dx * age) / 2) * 2, y = Math.round((p.y + p.dy * age) / 2) * 2;
       ctx.globalAlpha = k;
-      ctx.fillStyle = ctx.strokeStyle = p.hot ? SIGNAL : sch.fg;
+      ctx.fillStyle = ctx.strokeStyle = p.hot ? this.accent ?? SIGNAL : sch.fg;
       if (p.ring) ctx.strokeRect(x + 0.5, y + 0.5, p.size + 2, p.size + 2); else ctx.fillRect(x, y, p.size, p.size);
     }
     ctx.restore();
@@ -114,6 +115,8 @@ export class ArenaRenderer {
       scheme: S.SCHEMES[pres?.scheme?.(section, t) ?? 'dark'],
     };
     const scheme = st.scheme;
+    st.accent = this.accent = accentOf(tr);
+    this.hazard = hazardOf(tr);
 
     // ---- BG + MID, with a mask transition at section starts
     const ctx = layered ? this.layerCtx : main;
@@ -212,13 +215,13 @@ export class ArenaRenderer {
       // the next scene is seen through its own word, which grows until it covers the field
       const size = H * (0.16 + 9 * u ** 3), word = spec.word ?? sec.name;
       const path = T.wordPath(word, cx, cy - size / 2, size, { aspect: 0.72, align: 'center' });
-      return { from, to: sec, u, clip: path, edge: c => { c.save(); c.strokeStyle = SIGNAL; c.lineWidth = 3; c.stroke(path); c.restore(); } };
+      return { from, to: sec, u, clip: path, edge: c => { c.save(); c.strokeStyle = st.accent; c.lineWidth = 3; c.stroke(path); c.restore(); } };
     }
     return null;
   }
 
   maskEdge(c, build) {
-    c.save(); c.strokeStyle = SIGNAL; c.lineWidth = 4; c.beginPath(); build(); c.stroke(); c.restore();
+    c.save(); c.strokeStyle = this.accent ?? SIGNAL; c.lineWidth = 4; c.beginPath(); build(); c.stroke(); c.restore();
   }
 
   /** One complete BG+MID painting of a section in its own scheme. */
@@ -382,7 +385,7 @@ export class ArenaRenderer {
     ctx.save();
     ctx.fillStyle = PAPER; shape(3); ctx.fill();
     ctx.fillStyle = INK; shape(2); ctx.fill();
-    ctx.fillStyle = SIGNAL; shape(0); ctx.fill();
+    ctx.fillStyle = this.hazard ?? SIGNAL; shape(0); ctx.fill();
     ctx.globalAlpha = 0.34; ctx.fillStyle = M.texture(ctx, '/', INK, 7, 2); shape(0); ctx.fill();
     ctx.restore();
   }
@@ -449,11 +452,11 @@ export class ArenaRenderer {
       const { x, y } = lines[0], r = e.width > 8 ? 10 : 7;
       ctx.fillStyle = sch.bg; dia(ctx, x, y, r + 2.5, true);
       ctx.strokeStyle = sch.fg; ctx.lineWidth = 1.25; dia(ctx, x, y, r, false);
-      const q = r * 0.7 * u; ctx.fillStyle = SIGNAL; ctx.fillRect(x - q / 2, y - q / 2, q, q);
+      const q = r * 0.7 * u; ctx.fillStyle = this.hazard; ctx.fillRect(x - q / 2, y - q / 2, q, q);
       if (e.width >= 12 && u > 0.3) M.micro(ctx, `Ø${e.width} ${e.angles.map(a => String(a).padStart(3, '0')).join('/')}°`, x + r + 5, y - r - 2, { size: 7, alpha: 0.85, color: sch.fg });
       if (e.phase && near) {
         const { ux, uy } = lines[0];
-        ctx.strokeStyle = SIGNAL; ctx.lineWidth = 2;
+        ctx.strokeStyle = this.hazard; ctx.lineWidth = 2;
         for (const sign of [-1, 1]) {
           const ox = x - uy * sign * (e.width / 2 + 12), oy = y + ux * sign * (e.width / 2 + 12);
           ctx.beginPath();
@@ -490,7 +493,7 @@ export class ArenaRenderer {
         ctx.moveTo(bx, by - sy * c); ctx.lineTo(bx, by); ctx.lineTo(bx - sx * c, by);
       }
       ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = SIGNAL; ctx.fillRect(x, cy + half + 4, size * u, 3);
+      ctx.fillStyle = this.hazard; ctx.fillRect(x, cy + half + 4, size * u, 3);
       if (size >= 36) M.micro(ctx, `ERR.${String(e.id).padStart(3, '0')}`, x + 3, y + 9, { size: 7, alpha: 0.85 * u, color: sch.fg });
     }
     ctx.restore();
@@ -503,7 +506,7 @@ export class ArenaRenderer {
     if (t >= e.tHit) {
       const r = Math.max(0, ringRadius(e, rect, t));
       ctx.lineCap = 'round';
-      for (const [col, w] of [[PAPER, e.width + 6], [INK, e.width + 4], [SIGNAL, e.width]]) {
+      for (const [col, w] of [[PAPER, e.width + 6], [INK, e.width + 4], [this.hazard, e.width]]) {
         ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y, r, gap + half, gap + TAU - half); ctx.stroke();
       }
     } else {
@@ -597,7 +600,7 @@ export class ArenaRenderer {
       const q = (i + 0.5) / 9, sx = x0 + dx * q, sy = y0 + dy * q;
       const w = 10 + hash(seed, i) * 22, off = (hash(seed, i, 4) * 2 - 1) * 10;
       ctx.globalAlpha = (0.25 + 0.5 * q) * k;
-      ctx.fillStyle = i % 4 === 0 ? SIGNAL : fg;
+      ctx.fillStyle = i % 4 === 0 ? st.accent : fg;
       ctx.fillRect(sx - w / 2 + off, sy + (hash(seed, i, 9) * 2 - 1) * 8, w, i % 3 ? 1 : 3);
     }
     for (const q of [0.3, 0.6]) M.brackets(ctx, x0 + dx * q - 12, y0 + dy * q - 12, 24, 24, 5, { alpha: 0.4 * k * q, color: fg });

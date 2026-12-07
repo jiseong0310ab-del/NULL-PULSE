@@ -13,16 +13,16 @@
 |---|---|---|
 | 00 브랜치/문서/Draft PR | 완료 | PR #6 (Draft) |
 | A RHYTHM ACTION CORE 완성 | 완료 | 명세: [TECH_SPEC](TECH_SPEC.md) 입력·PULSE SYNC·채보 생성·기록·튜토리얼 절 |
-| B ART DIRECTION III | 진행 중 | 다음 작업 |
-| C TRACK IDENTITY SYSTEM | 대기 | |
-| D SYNAPTIC ERROR | 대기 | |
+| B ART DIRECTION III | 완료 | [VISUAL_SYSTEM §8-1](VISUAL_SYSTEM.md) |
+| C TRACK IDENTITY SYSTEM | 완료 | `src/render/theme.js`, [VISUAL_SYSTEM §9-1](VISUAL_SYSTEM.md), [TRACK_ROADMAP](TRACK_ROADMAP.md) |
+| D SYNAPTIC ERROR | 진행 중 | 다음 작업 |
 | E AFTERLIGHT 기획 | 대기 | |
 | F 종합 검수 | 대기 | |
 
 ## 테스트 상태
 
 - 기준 커밋 `npm test`: 55개 중 54 통과, 1 건너뜀(`build/lost-signal.wav` 미렌더 — 다이내믹스 테스트는 WAV 렌더 후에만 실행).
-- 현재 `npm test`: **82개 중 81 통과, 0 실패, 1 건너뜀**(같은 WAV 조건부 테스트).
+- 현재 `npm test`: **91개 중 90 통과, 0 실패, 1 건너뜀**(같은 WAV 조건부 테스트).
   - `tests/pulse-sync.test.mjs` 12개: 판정 창 경계, 진입 PERFECT vs HELD GOOD, CHAIN 독립 판정·LINK, −80 ms 이른 PHASE 대시 = GREAT, 반대 방향 대시 = CROSS BEAM MISS, 충전 중 대시 `denied` 1회, 더블탭 좌표·타임스탬프, 느리거나 먼 두 탭 거부, 드래그 중 두 번째 손가락 더블탭, 플릭 vs 느린 드래그, 튜토리얼 통과 조건, 보정 부호·편차.
   - `tests/rhythm-chart.test.mjs`: 생성 데이터 최신성, 모든 액션 = 악보의 실제 음(MIDI 일치), 7개 필드 간격·도달성, 음높이 윤곽 ≥ 75 %, **7개 필드 전부에서 노히트 전 PERFECT 경로**(점수 1,000,000·S), +70 ms 늦은 플레이어 MISS 0·LATE 집계, 난이도 사다리.
   - `tests/stage.test.mjs`: v2 기록 읽기 전용 보존 테스트 추가.
@@ -50,20 +50,36 @@
 
 난이도별 LOST SIGNAL 결과: NORMAL Lv4 99노트(정박, 2.5박 예고), HARD Lv7 135노트(3+3+2 당김음, 2박), EXPERT Lv10 170노트(2스텝 간격·6링크 체인, 1.75박). 공격 유지 193/204 · 105/113 · 152/171.
 
+### B. ART DIRECTION III
+
+- PULSE NOTE 재디자인: SYNC NODE 분절 수축 프레임(박마다 회전 홀드, 음이름·남은 박), PHASE BREAK 빔 균열 + 플레이어 쪽에서 그려지는 절단 벡터·셰브론·대기 위치, SIGNAL CHAIN 모듈 조립 경로(끝이 박에 링크 도달)·링크 번호.
+- 판정 해소 그래픽(잠금·링·흩어짐·절단)과 NP GRID 키네틱 판정 타이포(PERFECT 조립+오정합, GREAT 스텐실, GOOD 와이어, MISS 낙하, BREAK 슬릿) + EARLY/LATE 눈금.
+- 플레이어 = 브랜드 마크(`//` 코어, 8칸 충전 링, 방향 노치, 대시 늘어남, 성공 스냅, 거부 흔들림). 콤보 마일스톤 스탬프.
+- 튜토리얼 목표 영역 렌더링, 노트 설명 문구 갱신.
+- 결과 포스터: 판정 분포 막대, EARLY/LATE 저울, 콤보·BREAK·HIT, 곡 액센트. `포스터 저장`(PNG 1080×1350, 헤드리스 Chromium 다운로드 확인), `공유`(파일 공유 지원 브라우저).
+
+### C. TRACK IDENTITY SYSTEM
+
+- `TrackVisualTheme`(`src/render/theme.js`): accent / accentInk / hazard 분리, `validateTheme` 대비·색상 차 검사, 5곡 팔레트.
+- 렌더러·HUD·메뉴 CSS(`--accent`)가 테마를 따른다. 위험면은 모든 곡 핫핑크 공통. LOST SIGNAL은 화면 변화 없음(액센트 = 핫핑크).
+- 로드맵 01–05로 갱신(AFTERLIGHT 03 신설, ZERO DIVISION 04, AFTER THE END 05). ID 유지, `concept`은 곡 선택 비노출.
+- AFTER THE END 버밀리언은 위험면과 색상 차 27° → 테스트가 "출시 불가"로 표시(제작 시 해결 필요).
+
 ## 진행 중인 작업
 
-- B-1: PULSE NOTE 재디자인(분절 수축 프레임 / 절단 벡터 / 순차 조립 경로), 튜토리얼 목표·판정 해소 그래픽.
+- D: SYNAPTIC ERROR 작곡·렌더·채보·프레젠테이션.
 
 ## 발견한 오류 (미해결)
 
-- HUD 콤보 숫자(우상단)가 크게 커지면 BAR 라벨과 겹친다 → B에서 처리.
-- 렌더러가 `goal`(튜토리얼 목표)과 `resolved`(판정된 노트)를 아직 그리지 않는다 → B-1에서 처리.
+- (해결) 우상단 판정 상세가 BAR 라벨과 겹침 → 판정 상세는 노트 옆 키네틱 타이포로 이동.
+- (해결) 튜토리얼 목표·판정 해소 미표시.
 
 ## 다음 작업
 
-1. B-1 PULSE NOTE 재디자인 + 판정 키네틱 타이포 + 플레이어 심볼.
-2. B-2 결과 포스터(정확도·판정 분포) 이미지 저장/공유.
-3. C TrackVisualTheme.
+1. D-1 SYNAPTIC ERROR 악보(`src/tracks/synaptic-error/score.js`) + 악기(리스 베이스, 브레이크비트).
+2. D-2 렌더 파이프라인 일반화(`tools/render-track.mjs <id>`), MP3 + audio-meta.
+3. D-3 공격 채보 3종 + 리듬 채보(build-rhythm) + NEURAL OVERLOAD 프레젠테이션 + 앨범 아트.
+4. E AFTERLIGHT 기획서, F 종합 검수.
 
 ## 실기기 미검증 항목
 

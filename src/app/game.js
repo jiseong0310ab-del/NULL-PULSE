@@ -9,7 +9,8 @@ import { bindControls } from '../engine/controls.js';
 import { GameAudio } from './audio.js';
 import { PosterStage } from './poster-stage.js';
 import { letter } from './lettering-dom.js';
-import { albumArt, titlePoster, resultPoster } from '../render/posters.js';
+import { albumArt, titlePoster, resultPoster, ALBUM_ART } from '../render/posters.js';
+import { themeOf, themeCss } from '../render/theme.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -48,14 +49,15 @@ function motion() { return settings.reduced || reducedMotion.matches; }
 // Brand posters: the title, the album art (reacts to the preview) and the result card.
 let resultState = {};
 const posters = {
-  title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t), { reduced: motion }),
+  title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t, { playable: entries.map(e => e.no) }), { reduced: motion }),
   library: new PosterStage($('album-art'), (p, W, H, t) => p.group({ clip: [0, 0, W, H], translate: [0, (H - W) / 2] },
-    q => albumArt(q, W, t, { bass: samplePlaying ? audio.bass() : 0 })), { reduced: motion }),
+    q => (ALBUM_ART[entries[selection]?.id] ?? albumArt)(q, W, t, { bass: samplePlaying ? audio.bass() : 0 })), { reduced: motion }),
   result: new PosterStage($('result-poster'), (p, W, H, t) => resultPoster(p, W, H, t, resultState), { reduced: motion, settleAfter: 2.4 }),
 };
 
 function show(next) {
   scene = next;
+  if (next === 'title') applyTheme(null); // the title is the brand poster: hot pink
   for (const name of ['title', 'library', 'game', 'result']) $(name).hidden = name !== next;
   for (const [name, stage] of Object.entries(posters)) if (name !== next) stage.stop();
   if (posters[next] && !posters[next].running) posters[next].play();
@@ -85,6 +87,11 @@ function cancelSample() {
   $('sample').innerHTML = '<span aria-hidden="true">▶</span> 미리 듣기';
 }
 
+/** Menus follow the selected track's TrackVisualTheme (accent + text on accent). */
+function applyTheme(theme) {
+  for (const [key, value] of Object.entries(themeCss(themeOf(theme?.id ?? 'lost-signal')))) document.documentElement.style.setProperty(key, value);
+}
+
 async function browse(index = selection) {
   ++revision;
   cancelSample();
@@ -100,6 +107,7 @@ async function browse(index = selection) {
   show('library');
   libraryButtons();
   $('track-nav').hidden = entries.length <= 1;
+  applyTheme(entry.theme);
   $('track-number').textContent = `TRACK ${entry.no}`;
   letter($('song'), entry.title, { mode: 'fill' });
   $('genre').textContent = entry.genre;
