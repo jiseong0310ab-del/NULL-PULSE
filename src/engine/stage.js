@@ -53,6 +53,8 @@ export class StageRun {
     if (this.result || this.t < p.dashUntil || this.t >= this.clearTime) return;
     const m = Math.hypot(dx, dy);
     if (m >= 1) { p.dx = dx / m; p.dy = dy / m; }
+    if ((p.tx - p.x) * dx < 0) p.tx = p.x;
+    if ((p.ty - p.y) * dy < 0) p.ty = p.y;
     // Keep the virtual target near the core so a fast swipe doesn't queue movement.
     p.tx = clamp(p.tx + dx * 1.25, Math.max(r.l, p.x - 72), Math.min(r.r, p.x + 72));
     p.ty = clamp(p.ty + dy * 1.25, Math.max(r.t, p.y - 72), Math.min(r.b, p.y + 72));
@@ -87,11 +89,14 @@ export class StageRun {
     if (m > 0) { p.dx = dx / m; p.dy = dy / m; }
     p.fromX = p.x; // dash origin, used by the renderer's vector tear
     p.fromY = p.y;
-    p.dashAt = t;
+    // Input time scores the accent. Motion starts at the committed simulation
+    // position, even when the browser delivered the gesture one frame late.
+    p.inputAt = t;
+    p.dashAt = Math.max(t, this.t);
     const tempo = this.track.tempo;
     p.dashBeat = tempo.secToBeat(t);
     p.coolUntil = tempo.beatToSec(p.dashBeat + COOLDOWN_BEATS);
-    p.dashUntil = t + dashDuration(tempo, t);
+    p.dashUntil = p.dashAt + dashDuration(tempo, p.dashAt);
     this.dashJudged = false;
     this.keeper.dashes++;
     this.release();

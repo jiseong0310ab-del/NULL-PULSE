@@ -50,7 +50,7 @@ export function bindControls(canvas, { ready, drag, dash, dashTo, release }) {
     const consumed = second(x, y, t);
     pointer = { id: e.pointerId, x, y, t, moved: 0, consumed, sx: x, sy: y, st: t, path: 0 };
   });
-  canvas.addEventListener('pointermove', e => {
+  function move(e) {
     const side = extra.get(e.pointerId);
     if (side) { side.moved += Math.hypot(e.clientX - side.x, e.clientY - side.y); side.x = e.clientX; side.y = e.clientY; return; }
     if (e.pointerId !== pointer?.id) return;
@@ -69,8 +69,12 @@ export function bindControls(canvas, { ready, drag, dash, dashTo, release }) {
       dash(fx, fy, t);
     }
     drag(dx, dy);
-  });
+  }
+  canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', e => {
+    // Safari can deliver the last displacement only on lift, including a complete flick.
+    const last = extra.get(e.pointerId) ?? (e.pointerId === pointer?.id ? pointer : null);
+    if (last && (e.clientX !== last.x || e.clientY !== last.y)) move(e);
     const side = extra.get(e.pointerId);
     if (side) {
       extra.delete(e.pointerId);
