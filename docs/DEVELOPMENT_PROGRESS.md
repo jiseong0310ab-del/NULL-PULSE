@@ -3,6 +3,25 @@
 > 이 문서는 작업이 중단되어도 다른 개발자/AI가 즉시 이어받을 수 있도록 유지되는 인계 문서다.
 > 작업 단위가 끝날 때마다 갱신·커밋·푸시한다.
 
+## PHASE VII — TRACK 04: ZERO DIVISION (진행 중)
+
+- 기준: main `b906ca6` (PR #10 Phase VI 병합). main에 직접 병합하지 않는다.
+- 엔진 확장 E1·E2는 별도 브랜치 `claude/engine-e1-e2-6rrigm`, Draft PR [#11](https://github.com/jiseong0310ab-del/NULL-PULSE/pull/11). 곡 작업 브랜치 `claude/null-pulse-phase-3-rhythm-tracks-6rrigm`은 그 위에 쌓았다(PR #11이 먼저 병합되어야 함).
+- 기준선(main `b906ca6`): `npm test` 208개 중 207 통과 · 1 건너뜀, `npm run validate:all` 198/198 OK.
+
+| 단계 | 상태 | 비고 |
+|---|---|---|
+| E1 METER MAP · E2 ZONE (엔진, PR #11) | 완료 | 기존 3곡 compiled chart·리듬 노트 지문과 기준 플레이어 결과 불변(`tests/meter-map.test.mjs`). `npm test` 228/229 통과·1 건너뜀, `validate:all` 198/198 OK |
+| P0 작곡·음원 | 진행 중 | `score.js` 작성(368박, DIVISION 7/8·5/8), DSP·렌더 다음 |
+| P1 곡 번들(템포맵) | 대기 | |
+| P2 아트 RECURSIVE FRACTURE | 대기 | |
+| P3 세 채보 · 리마스터 버전 관리 | 대기 | |
+| P4 검수·테스트 활성화 | 대기 | |
+
+### TRACK 04 — ZERO DIVISION
+
+(단계별 인계 블록은 각 단계가 끝날 때 아래에 추가한다.)
+
 ## PHASE VI — 13 TRACK MASTER PLAN & PRODUCTION SYSTEM (완료 — Draft PR #10 검토 대기)
 
 - 기준: main `543394e` (PR #9 AFTERLIGHT 병합 + 활성화). 작업 브랜치 `claude/null-pulse-phase-3-rhythm-tracks-6rrigm`(PR #8 병합 후 main에서 다시 시작), Draft PR [#10](https://github.com/jiseong0310ab-del/NULL-PULSE/pull/10). main에 직접 병합하지 않았다.
