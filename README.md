@@ -8,6 +8,8 @@
 | `/preview.html` | 감상, 파형 탐색, 채보 큐, 메트로놈, 싱크 진단이 있는 개발 프리뷰 |
 | `/preview.html?difficulty=hard` | HARD 채보 검증. `difficulty=expert`로 EXPERT 검증 |
 | `/tools/frames.html` | 고정 시각 포스터 프레임 시트. 자동 조종이 채보를 플레이한 상태로 렌더러를 검수한다 |
+| `/tools/posters.html` | 타이틀, 앨범 아트, 랭크별 결과 포스터 |
+| `/tools/type-specimen.html` | NP GRID 디스플레이 서체 견본 |
 
 드래그로 이동한다. 빠른 직선 플릭 또는 짧은 두 번 탭으로 대시한다. 공격이 격발되는 순간 대시로 관통하면 저스트 대시가 된다. 곡별·난이도별 최고 점수와 랭크는 같은 브라우저에 저장한다.
 
@@ -15,6 +17,7 @@
 
 ```bash
 npm run serve
+npm run art        # assets/art/*.svg를 렌더 코드에서 다시 생성
 npm test
 npm run validate
 node tools/validate-chart.mjs expert

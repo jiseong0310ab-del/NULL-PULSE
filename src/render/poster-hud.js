@@ -85,6 +85,7 @@ export function drawHUD(r, t, s, st) {
   }
 
   // ---------------------------------------------------------------- bottom band
+  ctx.globalAlpha = 1;
   if (sec) {
     const big = foot * 1.25, age = t - sec.start, dx = motion ? -40 * (1 - ease(age / 0.35)) : 0;
     T.draw(ctx, sec.name, 8 + dx, H - big * 0.62, { size: big, aspect: 0.62, color: bf, alpha: botBand ? 0.22 : 0.13 });
@@ -114,6 +115,7 @@ export function drawHUD(r, t, s, st) {
       }
     }
     // PHASE — diagonal cut bar
+    ctx.globalAlpha = 1;
     const ratio = clamp(hud.dash ?? 1, 0, 1), ready = ratio >= 1, w = clamp(W * 0.22, 64, 96), h = 9;
     const px = W - 12 - w - h, py = fy + 8;
     M.micro(ctx, ready ? 'PHASE  READY' : `PHASE  ${String(Math.floor(ratio * 100)).padStart(2, '0')}%`, W - 12, fy, { size: 7, align: 'right', alpha: ready ? 0.95 : 0.7, color: bf, weight: 700 });
@@ -123,6 +125,7 @@ export function drawHUD(r, t, s, st) {
   }
 
   // bar / beat cells (centre)
+  ctx.globalAlpha = 1;
   const cw = 14, gap = 4, x0 = W / 2 - (cw * 4 + gap * 3) / 2, cy = fy + 8;
   M.micro(ctx, sec ? `${sec.name}  ${String(Math.max(1, d.bar)).padStart(2, '0')}` : t < 0 ? 'COUNT' : 'END', W / 2, fy, { size: 7, align: 'center', alpha: 0.75, color: bf, weight: 700 });
   for (let i = 0; i < 4; i++) {
@@ -137,6 +140,7 @@ export function drawHUD(r, t, s, st) {
   }
 
   // ---------------------------------------------------------------- count-in numeral
+  ctx.globalAlpha = 1;
   if (hud?.count) {
     const n = String(hud.count), big = rect.h * 0.46, bfb = tr.tempo.secToBeat(t), ph = bfb - Math.floor(bfb);
     const cx = W / 2, yy = st.cy - big / 2, k = motion ? 1 - ease(ph / 0.25) : 0;

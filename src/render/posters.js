@@ -10,12 +10,12 @@ const PI = Math.PI;
  * The signal arc as a standalone figure: tapering band segments, one segment missing
  * (the lost signal), the thin end dissolving into pixels.
  */
-export function signalFigure(p, { ox, oy, R, a0 = -PI / 2, a1 = 0, wMax, segs = 30, grow = 1, broken = 19, pixels = 5, fill = PAPER, seed = 3 }) {
+export function signalFigure(p, { ox, oy, R, a0 = -PI / 2, a1 = 0, wMax, segs = 18, grow = 1, broken = 11, pixels = 3, fill = PAPER, seed = 3 }) {
   const n = Math.max(0, Math.min(segs, Math.ceil(segs * grow)));
   const span = (a1 - a0) / segs, seam = 1.6 / R;
   let tip = null;
   for (let i = 0; i < n; i++) {
-    const u = i / segs, w = lerp(2, wMax, ease(u)), r = R + (hash(seed, i) - 0.5) * wMax * 0.12;
+    const u = i / segs, w = lerp(2, wMax, ease(u)), r = R + (hash(seed, i) - 0.5) * wMax * 0.05;
     const s0 = a0 + i * span + seam, s1 = a0 + (i + 1) * span - seam;
     if (i < pixels) { // the faint start dissolves into squares
       for (let c = 0; c < 3; c++) {
@@ -54,7 +54,7 @@ export function albumArt(p, S, t = 1e9, o = {}) {
   p.wedge(S, 0, pr, PI / 2, PI, { fill: SIGNAL });
   p.group({ clip: [S - pr, 0, pr, pr] }, q => q.dots(S - pr, 0, pr, pr, { cell: S * 0.02, fill: INK, from: 1, alpha: 0.45 }));
   // the signal arc
-  const tip = signalFigure(p, { ox: S * 0.04, oy: S * 0.98, R: S * 0.66, wMax: S * 0.13, grow: k, seed: 11 });
+  const tip = signalFigure(p, { ox: S * 0.02, oy: S * 1.02, R: S * 0.56, wMax: S * 0.13, grow: k, seed: 11 });
   if (tip) {
     const sq = S * 0.035 * (1 + bass * 0.3);
     p.line(tip.x, tip.y, S * 0.86, S * 0.14, { stroke: PAPER, width: 1, dash: [3, 5], alpha: 0.8 });
@@ -66,7 +66,7 @@ export function albumArt(p, S, t = 1e9, o = {}) {
   const size = S * 0.25;
   p.word('LOST', S * 0.06, S * 0.07, size, { fill: PAPER });
   p.word('SIGNAL', S * 0.06, S * 0.07 + size + S * 0.028, size * 0.46, { fill: PAPER, mode: 'stencil', gap: S * 0.005 });
-  p.word('01', S * 0.95, S * 0.6, S * 0.27, { align: 'right', fill: PAPER, mode: 'wire', width: Math.max(1, S / 420) });
+  p.word('01', S * 0.95, S * 0.66, S * 0.24, { align: 'right', fill: PAPER, mode: 'wire', width: Math.max(1, S / 420) });
   // furniture
   cropMarks(p, S * 0.035, S * 0.035, S * 0.93, S * 0.93, S * 0.035, { fill: PAPER, width: Math.max(1, S / 320) });
   p.micro('NULL//PULSE  TR.01  130 BPM  F MINOR  01:28.6', S * 0.06, S * 0.955, { size: S * 0.018, fill: PAPER, alpha: 0.85 });
@@ -84,7 +84,7 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
   p.group({ clip: [W * 0.3, H * 0.5, W * 0.7, H * 0.5] }, q => q.dots(W * 0.3, H * 0.5, W * 0.7, H * 0.5, { cell: 9, fill: INK, from: 2, alpha: 0.4 }));
   // the arc grows in, then advances one segment every two beats (rhythmic hold)
   const grow = t > 1e8 ? 1 : clamp(0.25 + enter * 0.6 + (Math.floor(b / 2) % 8) / 40, 0, 1);
-  signalFigure(p, { ox: -W * 0.05, oy: H * 0.93, R: Math.min(W * 0.98, H * 0.6), wMax: W * 0.17, grow, seed: 5, broken: 21 });
+  signalFigure(p, { ox: -W * 0.04, oy: H * 0.99, R: Math.min(W * 0.86, H * 0.36), wMax: W * 0.16, grow, seed: 5, broken: 12 });
   // wordmark: NULL / PULSE, with the // as two giant pink cuts
   const size = T.fit('PULSE', H * 0.2, W * 0.94);
   const asm = t > 1e8 ? null : (gi, pi) => {
@@ -150,7 +150,7 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
   else p.word(word, W * 0.06, H * 0.08, size, { fill: fg, mode: rank === 'B' ? 'stencil' : 'fill', gap: 5, part: asm ?? broken });
   if (rank !== 'P' && rank !== 'C') p.word(word, W * 0.06 + 10, H * 0.08 + 10, size, { fill: rank === 'S' ? PAPER : acc, mode: 'wire', width: 1.5, alpha: 0.9 });
   // stamps
-  const stampY = H * 0.71;
+  const stampY = H * 0.655;
   if (o.newBest || o.noHit) {
     const label = [o.newBest ? 'NEW BEST' : '', o.noHit ? 'NO HIT' : ''].filter(Boolean).join(' / ');
     const sk = settle ? 1 : V.backOut(clamp((t - 0.5) / 0.35, 0, 1), 2);

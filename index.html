@@ -11,17 +11,16 @@
 <body>
   <main id="shell">
     <header id="navigation" class="navigation">
-      <a class="brand" href="./" aria-label="NULL//PULSE 타이틀">NULL<span>//</span>PULSE</a>
+      <a class="brand" href="./" aria-label="NULL//PULSE 타이틀"><img src="./assets/art/logo.svg" alt="" width="132" height="20"></a>
       <button id="settings-open" class="quiet short" type="button">설정 <span aria-hidden="true">↗</span></button>
     </header>
 
     <section id="title" class="title scene" aria-labelledby="title-name">
-      <div class="cover title-cover" aria-hidden="true"><img src="./assets/art/lost-signal.svg" alt=""></div>
+      <canvas id="title-poster" class="poster" aria-hidden="true"></canvas>
       <div class="title-copy">
-        <p class="eyebrow">RHYTHM ACTION</p>
-        <h1 id="title-name">NULL<span>//</span><br>PULSE</h1>
+        <h1 id="title-name" class="sr-only">NULL//PULSE</h1>
         <p class="lede">박자를 읽고, 위험을 가로지르세요.</p>
-        <button id="enter" class="primary" type="button">플레이 <span aria-hidden="true">→</span></button>
+        <button id="enter" class="primary" type="button"><span class="label">플레이</span><span class="code" aria-hidden="true">TR.01 →</span></button>
       </div>
     </section>
 
@@ -33,7 +32,7 @@
       </div>
       <article class="album">
         <div class="cover album-cover">
-          <img id="album-art" width="640" height="640" alt="">
+          <canvas id="album-art" class="poster" role="img" aria-label="앨범 아트"></canvas>
           <button id="sample" class="sample" type="button" aria-pressed="false"><span aria-hidden="true">▶</span> 미리 듣기</button>
         </div>
         <div class="album-copy">
@@ -41,13 +40,13 @@
             <button id="previous" class="quiet" type="button" aria-label="이전 곡">←</button>
             <button id="next" class="quiet" type="button" aria-label="다음 곡">→</button>
           </nav>
-          <h2 id="song"></h2>
+          <h2 id="song" class="lettered"></h2>
           <div class="metadata"><strong id="bpm"></strong><span id="genre"></span></div>
           <div id="difficulties" class="difficulties" role="group" aria-label="난이도"></div>
           <p id="challenge"></p>
-          <div class="best"><div><small>최고 랭크</small><strong id="best-rank">—</strong></div><div><small>최고 점수</small><strong id="best-score">—</strong></div></div>
+          <div class="best"><div><small>BEST RANK / 최고 랭크</small><strong id="best-rank" class="lettered">—</strong></div><div><small>BEST SCORE / 최고 점수</small><strong id="best-score" class="lettered">—</strong></div></div>
           <div class="actions">
-            <button id="start" type="button" class="primary">스테이지 시작 <span aria-hidden="true">→</span></button>
+            <button id="start" type="button" class="primary"><span class="label">스테이지 시작</span><span class="code" aria-hidden="true">PLAY →</span></button>
             <button id="practice" type="button" class="secondary">구간 연습</button>
           </div>
           <p id="status" role="status" hidden></p>
@@ -78,11 +77,11 @@
     </section>
 
     <section id="result" class="result scene" aria-labelledby="result-title" hidden>
-      <div class="rank-plate"><div id="rank" class="rank" aria-label="랭크"></div><span class="plate-mark" aria-hidden="true"></span></div>
+      <div class="result-card"><canvas id="result-poster" class="poster" aria-hidden="true"></canvas><div id="rank" class="sr-only" aria-label="랭크"></div></div>
       <div class="result-copy">
         <p id="result-track" class="eyebrow"></p>
         <h1 id="result-title"></h1>
-        <div id="result-score" class="result-score"></div>
+        <div id="result-score" class="sr-only"></div>
         <p id="result-meta" class="system-line" aria-hidden="true"></p>
         <p id="record" role="status" hidden></p>
         <dl id="stats" class="stats"></dl>

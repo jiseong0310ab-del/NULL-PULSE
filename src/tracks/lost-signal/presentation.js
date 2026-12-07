@@ -374,7 +374,7 @@ const SCENES = {
   // ============================================================ OUTRO — TRANSMISSION END
   outro(k) {
     const { ctx, rect, span, calm, p, W, fg } = k;
-    const decay = ease(p);
+    const decay = p ** 1.5; // the poster holds, then lets go
     // the intro arc returns, heavy, and breaks into squares
     const R = Math.min(W * 0.78, rect.h * 0.66), ox = rect.l - 6, oy = rect.b - rect.h * 0.04;
     signalArc(k, { from: k.m.at(1), to: k.m.at(9), ox, oy, R, a0: -Math.PI * 0.5, a1: 0, maxW: span * 0.15, alpha: calm, pix: decay, tip: false });
