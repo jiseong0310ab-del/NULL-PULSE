@@ -1,6 +1,6 @@
 import { TRACKS } from '../tracks/registry.js';
 import { ArenaRenderer } from '../render/arena-renderer.js';
-import { StageRun, DASH_COOLDOWN, MAX_CLOCK_GAP } from '../engine/stage.js';
+import { StageRun, MAX_CLOCK_GAP } from '../engine/stage.js';
 import { records } from '../engine/scoring.js';
 import { bindControls } from '../engine/controls.js';
 import { GameAudio } from './audio.js';
@@ -330,6 +330,7 @@ new ResizeObserver(() => {
 const resetInput = bindControls(canvas, {
   ready: () => advanceInput(),
   drag: (x, y) => session.run.drag(x, y),
+  dashTo: (x, y) => session.run.dashTo(x, y, audio.conductor.audibleTime()),
   dash: (x, y) => session.run.dash(x, y, audio.conductor.audibleTime()),
   release: () => session?.run.release(),
 });
@@ -414,7 +415,7 @@ function readHUD(run, t) {
   const counting = count < countUntil && count >= countUntil - 3.1;
   return {
     score: keeper.score, combo: keeper.combo, integrity: keeper.integrityLeft, integrityMax: health.length,
-    dash: clamp(1 - (run.player.coolUntil - t) / DASH_COOLDOWN, 0, 1),
+    dash: run.charge(t),
     count: counting ? Math.min(3, Math.ceil(countUntil - count)) : '',
     mode: run.mode, difficulty: difficulty?.label, feedback: lastFeedback,
   };

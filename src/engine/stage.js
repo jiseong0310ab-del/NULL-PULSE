@@ -3,7 +3,7 @@ import { ScoreKeeper } from './scoring.js';
 
 export const SIM_STEP = 1 / 240;
 export const MAX_CLOCK_GAP = 0.12;
-export const DASH_COOLDOWN = 0.46;
+
 export const WALK_SPEED = 580;
 const DASH_LENGTH = 0.16;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -53,6 +53,17 @@ export class StageRun {
     p.ty = p.y;
   }
 
+  dashTo(x, y, t) {
+    const dx = x - this.player.x, dy = y - this.player.y;
+    return Math.hypot(dx, dy) < 10 ? this.dash(0, 0, t) : this.dash(dx, dy, t);
+  }
+
+  charge(t) {
+    const p = this.player, tempo = this.track.tempo;
+    if (t >= p.coolUntil) return 1;
+    return clamp((tempo.secToBeat(t) - p.dashBeat) / (tempo.secToBeat(p.coolUntil) - p.dashBeat), 0, 1);
+  }
+
   dash(dx = 0, dy = 0, t = this.t) {
     const p = this.player;
     if (this.result || t < this.startAt || t >= this.clearTime || t < p.coolUntil) return false;
@@ -61,8 +72,10 @@ export class StageRun {
     p.fromX = p.x; // dash origin, used by the renderer's vector tear
     p.fromY = p.y;
     p.dashAt = t;
-    p.dashUntil = t + DASH_LENGTH;
-    p.coolUntil = t + DASH_COOLDOWN;
+    const tempo = this.track.tempo;
+    p.dashBeat = tempo.secToBeat(t);
+    p.coolUntil = tempo.beatToSec(p.dashBeat + 1);
+    p.dashUntil = Math.min(t + DASH_LENGTH, tempo.beatToSec(p.dashBeat + 0.38));
     this.dashJudged = false;
     this.keeper.dashes++;
     this.release();
