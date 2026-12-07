@@ -147,6 +147,7 @@ canvas.poster { touch-action: auto; }
 .d-label { grid-area: label; font: 800 .6rem var(--mono); letter-spacing: .1em; }
 .d-rank { grid-area: rank; font: 900 .78rem var(--mono); }
 .d-rank.none { opacity: .45; }
+.difficulties [data-fresh] .d-rank::before { content: "NEW "; font-size: .56rem; letter-spacing: .1em; }
 .d-level { grid-area: level; font: 900 1.55rem/1 var(--mono); letter-spacing: -.02em; }
 .d-meter { grid-area: meter; display: grid; grid-template-columns: repeat(14, 1fr); gap: 1px; height: 4px; }
 .d-meter i { background: currentColor; opacity: .18; }
@@ -170,7 +171,7 @@ canvas.poster { touch-action: auto; }
 .best .unplayed span { color: var(--muted); font-size: .76rem; }
 .best .legacy { border-style: dashed; font-weight: 400; letter-spacing: .04em; }
 .challenge { height: 2.9em; margin-top: 8px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  font-size: .78rem; color: var(--muted); line-height: 1.45; word-break: keep-all; }
+  font-size: .78rem; color: var(--muted); line-height: 1.45; word-break: keep-all; background: rgb(9 9 11 / .72); box-shadow: 0 0 0 4px rgb(9 9 11 / .72); }
 
 /* action bar: preview / practice / PLAY — always on screen, above the home indicator */
 .library-actions { grid-area: actions; position: sticky; bottom: 0; display: grid; grid-template-columns: 54px minmax(76px, auto) 1fr; gap: 6px;

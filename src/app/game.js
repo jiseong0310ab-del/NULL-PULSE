@@ -43,6 +43,7 @@ const entries = shelfModel.shelf;
 const canvas = $('arena'), arena = new ArenaRenderer(canvas);
 const health = [...$('health').children], beats = [...$('beats').children];
 let scene = 'title', selection = 0, track, difficulty, session, revision = 0;
+let freshBest = null; // { track, difficulty } of the best the last stage set — marked NEW until the next stage
 let busy = false, listeningContext, previewRevision = 0, previewPending = false;
 const DIFFICULTY_IDS = ['normal', 'hard', 'expert'];
 const libraryKey = 'nullpulse.v4.library';
@@ -139,7 +140,9 @@ function showEntry(i) {
   $('track-number').textContent = `TR.${entry.no}`;
   $('track-meta').textContent = `${entry.bpm} BPM · ${duration(entry.lengthSec)} · ${entry.genre}`;
   songTitle(entry);
-  if (track?.id !== entry.id) {
+  // records can have changed since the last visit (a stage just ended): always re-read them
+  if (track?.id === entry.id) renderDifficulties(entry, track.difficulties.map(difficultyView));
+  else {
     track = null;
     renderDifficulties(entry, entry.levels.map((level, k) => ({ id: DIFFICULTY_IDS[k], label: DIFFICULTY_IDS[k].toUpperCase(), level })));
   }
@@ -192,6 +195,7 @@ function renderDifficulties(entry, list) {
     button.querySelector('.d-label').textContent = d.label;
     button.querySelector('.d-rank').textContent = r.played ? r.rank : '—';
     button.querySelector('.d-level').textContent = String(d.level).padStart(2, '0');
+    if (freshBest?.track === entry.id && freshBest.difficulty === d.id) button.dataset.fresh = '';
     button.onclick = () => (track ? choose(track.difficulties.find(x => x.id === d.id)) : pick(entry, list, d.id));
     return button;
   }));
@@ -679,6 +683,7 @@ function complete() {
   audio.stop();
   resetInput();
   const { newBest } = records.put(track.id, difficulty.id, result);
+  freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: difficulty.id } : null;
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');
   $('result-track').textContent = `${song.title} / ${difficulty.label}`;
