@@ -5,6 +5,12 @@
 
 ## PHASE VII — TRACK 04: ZERO DIVISION (진행 중)
 
+### Owner playtest activation (2026-12-08)
+
+- PR #11 (E1/E2) and PR #12 (TRACK 04 through P3) merged into main. Owner requested activation: manifest `status: 'playable'`, `stage: 'done'` so the track is selectable.
+- This is a test activation, not formal P4 approval. P0–P3 files exist; the manifest before activation reported chart gates passing. Full test suite, full reachability matrix, browser autopilot, flash/performance QA, listening and real-device tests were not rerun during activation. GitHub checkout was unavailable in the activation environment.
+- Next: finish P3/P4 validation; fix any issues without changing track ID or losing existing records; update the stale stage tables below with measured results.
+
 - 기준: main `b906ca6` (PR #10 Phase VI 병합). main에 직접 병합하지 않는다.
 - 엔진 확장 E1·E2는 별도 브랜치 `claude/engine-e1-e2-6rrigm`, Draft PR [#11](https://github.com/jiseong0310ab-del/NULL-PULSE/pull/11). 곡 작업 브랜치 `claude/null-pulse-phase-3-rhythm-tracks-6rrigm`은 그 위에 쌓았다(PR #11이 먼저 병합되어야 함).
 - 기준선(main `b906ca6`): `npm test` 208개 중 207 통과 · 1 건너뜀, `npm run validate:all` 198/198 OK.
