@@ -1,18 +1,25 @@
 #!/usr/bin/env node
-import { TRACK } from '../src/tracks/lost-signal/track.js';
-import { buildScore } from '../src/tracks/lost-signal/score.js';
+// usage: node tools/validate-chart.mjs [track-id] [NORMAL|HARD|EXPERT]   (default track: lost-signal)
+import { existsSync } from 'node:fs';
 import { checkSync, checkTelegraphs, simulateReachability, checkEscape, densityProfile } from '../src/chart/validate.js';
 
 const arenas = [
-  [320, 418], [375, 517], [390, 613], [430, 689], [480, 550], [667, 300], [430, 760],
+  // landscape phones: the arena is capped at 0.78 × height (game.css), so 667×300 plays as 234×300
+  [320, 418], [375, 517], [390, 613], [430, 689], [480, 550], [234, 300], [430, 760],
   // full-bleed play field (HUD drawn in the canvas): SE, iPhone Safari / standalone, Android
   [375, 553], [390, 664], [390, 800], [412, 780],
 ];
+const args = process.argv.slice(2);
+const trackId = args[0] && existsSync(new URL(`../src/tracks/${args[0]}/track.js`, import.meta.url)) ? args.shift() : 'lost-signal';
+const only = args[0]?.toUpperCase();
+const { TRACK } = await import(`../src/tracks/${trackId}/track.js`);
+const { buildScore } = await import(`../src/tracks/${trackId}/score.js`);
 const score = buildScore(), beatSec = TRACK.tempo.spb(0);
+console.log(`${TRACK.no} ${TRACK.title}`);
 let failed = false;
 for (const difficulty of TRACK.difficulties) {
   const { chart, label, minWarnSec } = difficulty;
-  if (process.argv[2] && process.argv[2].toUpperCase() !== label) continue;
+  if (only && only !== label) continue;
   const issues = [...checkSync(chart, score), ...checkTelegraphs(chart, { minWarnSec })];
   if (chart.some(e => e.hazard && e.tEnd > TRACK.clearAt)) issues.push('Hazard exceeds clear boundary');
   console.log(label, densityProfile(chart), issues);

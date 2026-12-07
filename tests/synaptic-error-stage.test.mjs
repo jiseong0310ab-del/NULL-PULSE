@@ -65,6 +65,14 @@ for (const [W, H] of ARENAS) {
   });
 }
 
+// the npm run validate fields, incl. a landscape phone (arena capped at 0.78 × height)
+const VALIDATE_FIELDS = [[320, 418], [375, 517], [390, 613], [430, 689], [480, 550], [234, 300], [430, 760], [375, 553], [390, 664], [390, 800], [412, 780]];
+test('HARD / EXPERT: after every telegraph, the worst-case spot can still walk out (no dash) on 11 fields', () => {
+  for (const d of [HARD, EXPERT]) for (const [W, H] of VALIDATE_FIELDS) {
+    assert.deepEqual(checkEscape(d.chart, { W, H, beatSec }).errors, [], `${d.label} ${W}×${H}`);
+  }
+});
+
 test('the last note clears the stage; drops carry space and type events', () => {
   for (const d of TRACK.difficulties) {
     const clear = d.chart.find(e => e.type === 'clear');

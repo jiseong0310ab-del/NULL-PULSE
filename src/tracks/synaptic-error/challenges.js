@@ -96,11 +96,12 @@ const expert = [
   gate([7, 0], 'piano', 0.5, 0.7, 0.32, { warn: 3, open: 0.29, dur: 2 }),
   beam([6, 0], 'piano', 0.5, 0.5, [0], { warn: 3, sweep: 30, dur: 1.2 }),
   beam([8, 0], 'piano', 0.46, 0.5, [45, -45], { warn: 2.5, sweep: 30, dur: 1.3 }),
-  beam([17, 0], 'impact', 0.5, 0.5, [0, 90], { sweep: -34, width: 20, dur: 1.2 }),
-  gate([17, 0], 'impact', 0.72, 0.7, 0.38, { dur: 1.2 }),
+  // impacts end before the snare ring on 2 lands, so the two never have to be escaped together
+  beam([17, 0], 'impact', 0.5, 0.5, [0, 90], { sweep: -34, width: 20, dur: 0.95, warn: 2.5 }),
+  gate([17, 0], 'impact', 0.72, 0.7, 0.38, { dur: 0.95, warn: 2.5 }),
   attack([33, 0], 'impact', 'ring', { x: 0.5, y: 0.5, r0: 0.43, gap: 90, half: 48, warn: 3, dur: 3, width: 8 }),
   attack([41, 0], 'impact', 'ring', { x: 0.5, y: 0.5, r0: 0.4, gap: 270, half: 55, warn: 3, dur: 2.5, width: 7 }),
-  beam([49, 0], 'impact', 0.5, 0.5, [45, -45], { width: 18, sweep: 28, warn: 3, dur: 1.3 }),
+  beam([49, 0], 'impact', 0.5, 0.5, [45, -45], { width: 18, sweep: 20, warn: 3, dur: 0.95 }),
   attack([49, 0], 'impact', 'ring', { x: 0.5, y: 0.5, r0: 0.3, gap: 0, half: 55, warn: 3, dur: 1.5, width: 7 }),
   beam([57, 0], 'impact', 0.5, 0.5, [0, 90, 45, -45], { width: 14, dur: 0.75 }),
   beam([65, 0], 'impact', 0.5, 0.5, [45, -45], { width: 14, sweep: -20, dur: 1, warn: 3 }),
@@ -118,7 +119,7 @@ for (const bar of [9, 10, 13, 14, 27, 31, 51, 55, 59, 63]) {
 // BUILD 11–12: kick sweeps; snare rings at the corners, gap toward the centre
 for (const bar of [11, 12]) {
   const dir = bar % 2 ? 1 : -1;
-  expert.push(beam([bar, 0], 'kick', 0.5, 0.5, [dir * 25], { sweep: dir * 40, dur: 1.5 }));
+  expert.push(beam([bar, 0], 'kick', 0.5, 0.5, [dir * 25], { sweep: dir * 32, dur: 0.95 }));
   expert.push(ring([bar, 4], 'snare', dir > 0 ? 0.25 : 0.75, 0.3, dir > 0 ? 45 : 135, { r0: 0.18, half: 36 }));
   expert.push(ring([bar, 12], 'snare', dir > 0 ? 0.75 : 0.25, 0.7, dir > 0 ? 225 : 315, { r0: 0.18, half: 36 }));
   expert.push(beam([bar, 10], 'kick', 0.5, 0.5, [90 - dir * 25], { dur: 0.5 }));
@@ -161,7 +162,7 @@ for (const bar of range([34, 40])) {
   const left = bar % 2 === 1;
   expert.push(tile([bar, 0], 'kick', left ? 0.2 : 0.8, left ? 0.25 : 0.75, { size: 0.28, dur: 1.5, warn: 2, move: { dx: left ? 0.06 : -0.06, dy: 0 } }));
   expert.push(ring([bar, 8], 'snare', 0.5, 0.5, left ? 0 : 180, { r0: 0.38, half: 40, dur: 1.75, width: 8, warn: 2 }));
-  expert.push(beam([bar, 11], 'kick', 0.5, 0.5, [left ? -30 : 30], { sweep: left ? 35 : -35, dur: 1, width: 12 }));
+  expert.push(beam([bar, 11], 'kick', 0.5, 0.5, [left ? -30 : 30], { sweep: left ? 24 : -24, dur: 1, width: 12 }));
   if (bar % 2 === 0) expert.push(beam([bar, 14], 'kick', left ? 0.15 : 0.85, 0.5, [90], { width: 14, dur: 0.4 }));
 }
 // BREAK: sliding gates on the long notes, a rotating beam on the climb (bar 48)
