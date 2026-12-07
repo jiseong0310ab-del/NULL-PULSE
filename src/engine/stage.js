@@ -1,4 +1,5 @@
 import { chartTimeline } from '../chart/timeline.js';
+import { PulseSync } from './pulse-sync.js';
 import { ScoreKeeper } from './scoring.js';
 
 export const SIM_STEP = 1 / 240;
@@ -17,7 +18,8 @@ export class StageRun {
     this.t = from;
     this.timeline = chartTimeline(track.chart);
     const attacks = new Set(track.chart.filter(e => e.hazard).map(e => e.group ?? e.id));
-    this.keeper = new ScoreKeeper({ hazardCount: attacks.size, beatSec: track.tempo.spb(0) });
+    this.rhythm = track.rhythm && new PulseSync(track.rhythm.filter(n => n.at >= startAt && n.at < (endAt ?? track.clearAt)));
+    this.keeper = new ScoreKeeper({ rhythm: this.rhythm, hazardCount: attacks.size, beatSec: track.tempo.spb(0) });
     const x = rect.l + rect.w / 2, y = rect.t + rect.h / 2;
     this.player = { x, y, tx: x, ty: y, dx: 0, dy: -1, dashAt: -Infinity, dashUntil: -Infinity, coolUntil: -Infinity };
     this.lastHitT = -Infinity;
@@ -98,6 +100,7 @@ export class StageRun {
     if (t >= this.outroAt) { this.finish(true); return; }
     if (t >= this.clearTime) return;
     const dashing = t >= p.dashAt && t < p.dashUntil;
+    const x = p.x, y = p.y;
     if (dashing) {
       const speed = clamp(r.w * 2.05, 570, 880);
       p.x = clamp(p.x + p.dx * speed * SIM_STEP, r.l, r.r);
@@ -116,7 +119,14 @@ export class StageRun {
       this.feedback(event, t, p);
     }
     if (this.keeper.failed) { this.finish(false); return; }
-    if (dashing && !this.dashJudged) {
+    if (this.rhythm) {
+      for (const event of this.rhythm.step(t, SIM_STEP, x, y, p, r, active)) {
+        if (event.action === 'phase' && event.rating === 'PERFECT') {
+          p.coolUntil = this.track.tempo.beatToSec(p.dashBeat + 0.5);
+        }
+        this.feedback(event, t, p);
+      }
+    } else if (dashing && !this.dashJudged) {
       const timing = this.keeper.dash(active, r, p.x, p.y, p.dashAt, t);
       if (timing) {
         this.dashJudged = true;

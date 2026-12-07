@@ -33,7 +33,8 @@ export function rankFor(syncRate, hits, cleared) {
 
 export class ScoreKeeper {
   /** @param {{hazardCount:number, beatSec:number}} o */
-  constructor({ hazardCount, beatSec }) {
+  constructor({ hazardCount, beatSec, rhythm }) {
+    this.rhythm = rhythm;
     this.hazardCount = hazardCount; this.beatSec = beatSec;
     this.score = 0; this.combo = 0; this.maxCombo = 0; this.hits = 0;
     this.grazed = new Set(); this.just = 0; this.good = 0; this.lastGrazeT = -1e9; this.mercyUntil = -1;
@@ -105,6 +106,11 @@ export class ScoreKeeper {
 
   syncRate() {
     const survival = 1 - this.hits / SCORING.integrity;
+    if (this.rhythm) {
+      const phases = this.phaseTotal ??= this.rhythm.notes.filter(n => n.type === 'phase').length;
+      const advanced = Math.min(1, (this.rhythm.phaseBreaks + 0.25 * this.grazed.size) / Math.max(1, phases));
+      return 0.60 * this.rhythm.accuracy + 0.30 * survival + 0.10 * advanced;
+    }
     const graze = Math.min(1, this.grazed.size / Math.max(1, 0.35 * this.hazardCount));
     const timing = Math.min(1, (this.just + this.good * 0.5) / Math.max(1, 0.08 * this.hazardCount));
     return 0.72 * survival + 0.17 * graze + 0.11 * timing;
@@ -113,6 +119,15 @@ export class ScoreKeeper {
   finish(cleared) {
     if (this.final) return this.final;
     cleared &&= !this.failed;
+    if (this.rhythm) {
+      const r = this.rhythm;
+      r.finish();
+      const syncRate = this.syncRate();
+      this.score = Math.round(syncRate * 1e6);
+      return this.final = { version: 3, score: this.score, syncRate, cleared, rank: rankFor(syncRate, this.hits, cleared),
+        hits: this.hits, noHit: cleared && !this.hits, combo: r.combo, maxCombo: r.maxCombo, accuracy: r.accuracy,
+        counts: { ...r.counts }, early: r.early, late: r.late, phaseBreaks: r.phaseBreaks, grazed: this.grazed.size };
+    }
     if (cleared) { this.score += SCORING.clearBonus; if (this.hits === 0) this.score += SCORING.noHitBonus; }
     const sync = this.syncRate();
     return this.final = { score: this.score, rank: rankFor(sync, this.hits, cleared), syncRate: sync, hits: this.hits, maxCombo: this.maxCombo, just: this.just, good: this.good, grazed: this.grazed.size, noHit: cleared && this.hits === 0,
@@ -122,7 +137,7 @@ export class ScoreKeeper {
 
 // Per-track best records (localStorage, namespaced so v1 'nullpulse.best' stays untouched)
 export const records = {
-  key: (id, difficulty) => `nullpulse.stage.best.${id}.${difficulty}`,
+  key: (id, difficulty) => `nullpulse.stage.v3.best.${id}.${difficulty}`,
   get(id, difficulty) { try { return JSON.parse(localStorage.getItem(this.key(id, difficulty))) || null; } catch { return null; } },
   put(id, difficulty, result) {
     if (result.mode !== 'stage') return { record: this.get(id, difficulty), newBest: false };
