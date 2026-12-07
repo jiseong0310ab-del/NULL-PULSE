@@ -432,7 +432,7 @@ function afterlightResult(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
 }
 
 /** Result composition per track id; tracks without one use the shared rank figures. */
-const RESULT_ART = { 'lost-signal': lostSignalResult, 'synaptic-error': synapticResult, afterlight: afterlightResult };
+export const RESULT_ART = { 'lost-signal': lostSignalResult, 'synaptic-error': synapticResult, afterlight: afterlightResult };
 
 // ------------------------------------------------------------------ title poster
 /**
@@ -477,20 +477,10 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
   p.group({ alpha: 1 - ex }, q => {
     q.rect(W * 0.05, y, W * 0.5, 4, { fill: PAPER });
     q.micro('RHYTHM ACTION / EXPERIMENTAL SIGNAL', W * 0.05, y + 18, { size: 9, fill: PAPER });
-    const playable = o.playable ?? ['01'];
-    const live = [
-      'TR.01 LOST SIGNAL 130',
-      playable.includes('02') ? 'TR.02 SYNAPTIC ERROR 155' : '',
-      playable.includes('03') ? 'TR.03 AFTERLIGHT 146' : '',
-    ].filter(Boolean);
-    const prod = [
-      playable.includes('02') ? '' : 'TR.02 SYNAPTIC ERROR',
-      playable.includes('03') ? '' : 'TR.03 AFTERLIGHT',
-      'TR.04 ZERO DIVISION',
-      'TR.05 AFTER THE END',
-    ].filter(Boolean);
-    q.micro(`${live.join('  /  ')}  ·  PLAYABLE`, W * 0.05, y + 31, { size: 8.5, fill: PAPER, alpha: 0.72 });
-    q.micro(`${prod.join('  /  ')} — IN PRODUCTION`, W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
+    // roster lines come from the registry (src/app/library-model.js rosterLines), never hard-coded names
+    const roster = o.roster ?? { playable: 'TR.01 LOST SIGNAL 130  ·  PLAYABLE', production: '' };
+    if (roster.playable) q.micro(roster.playable, W * 0.05, y + 31, { size: 8.5, fill: PAPER, alpha: 0.72 });
+    if (roster.production) q.micro(roster.production, W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
   });
   // crop marks close in on exit (the frame becomes the album's frame)
   const inset = 10 + ex * Math.min(W, H) * 0.12;

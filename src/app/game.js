@@ -13,8 +13,9 @@ import { titlePoster, resultPoster } from '../render/posters.js';
 import { entryArt, drawEntry } from '../render/stage-entry.js';
 import { themeOf, themeCss, uiOf } from '../render/theme.js';
 import { Library } from './library.js';
+import { loadTrackArt } from '../render/track-art.js';
 import { PreviewPlayer } from './preview.js';
-import { libraryModel, recordSummary, levelCells, duration } from './library-model.js';
+import { libraryModel, recordSummary, levelCells, duration, rosterLines } from './library-model.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -41,6 +42,8 @@ const audio = new GameAudio(settings);
 const previewer = new PreviewPlayer(audio);
 const shelfModel = libraryModel(TRACKS);
 const entries = shelfModel.shelf;
+// tracks that ship their own art (manifest art: 'module') install it before any menu paints
+await loadTrackArt(entries);
 const canvas = $('arena'), arena = new ArenaRenderer(canvas);
 const health = [...$('health').children], beats = [...$('beats').children];
 let scene = 'title', selection = 0, track, difficulty, session, revision = 0;
@@ -73,7 +76,7 @@ const firstVisit = !read(visitedKey, false);
 let resultState = {}, titleExit = null;
 const posters = {
   title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t, {
-    playable: entries.map(e => e.no), intensity: firstVisit ? 1 : 0.4, speed: firstVisit ? 1 : 1.8,
+    roster: rosterLines(TRACKS), intensity: firstVisit ? 1 : 0.4, speed: firstVisit ? 1 : 1.8,
     exit: titleExit == null ? null : (performance.now() - titleExit) / 1000,
   }), { reduced: motion }),
   result: new PosterStage($('result-poster'), (p, W, H, t) => resultPoster(p, W, H, t, resultState), { reduced: motion, settleAfter: 2.4 }),
@@ -129,7 +132,7 @@ function libraryButtons() {
 
 /** Menus follow the selected track's TrackVisualTheme (accent, text on accent, ground, title cut). */
 function applyTheme(theme) {
-  const resolved = themeOf(theme?.id ?? 'lost-signal');
+  const resolved = themeOf(theme ?? 'lost-signal');
   document.documentElement.dataset.ground = theme ? (resolved.ground ?? 'dark') : 'dark';
   for (const [key, value] of Object.entries(themeCss(resolved))) document.documentElement.style.setProperty(key, value);
 }

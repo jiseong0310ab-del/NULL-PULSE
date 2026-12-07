@@ -52,9 +52,79 @@ export function levelCells(level, ceiling = LEVEL_CEILING) {
  */
 export function previewWindow(track) {
   const at = track.sample?.at ?? 0, want = track.sample?.duration ?? 12;
-  const barSec = track.tempo.spb(at) * (track.tempo.beatsPerBar ?? 4);
+  // spb() takes a beat, not seconds: with tempo changes the bar length is the one at the sample point
+  const barSec = track.tempo.spb(track.tempo.secToBeat(at)) * (track.tempo.beatsPerBar ?? 4);
   const bars = Math.max(4, Math.round(want / barSec));
   return { at, bars, barSec, duration: bars * barSec };
+}
+
+// ------------------------------------------------------------------ 13+ albums: sort, filter, roster
+const ACT_ORDER = ['I', 'II', 'III', 'IV', 'CODA'];
+const DIFFICULTY_INDEX = { normal: 0, hard: 1, expert: 2 };
+
+/**
+ * Registry entries in a display order. `by`: 'album' (default, album number), 'bpm', 'length',
+ * 'title', 'level' (the chosen difficulty's level). Ties fall back to album order; never mutates.
+ */
+export function sortTracks(tracks, { by = 'album', difficulty = 'normal', descending = false } = {}) {
+  const level = t => t.levels?.[DIFFICULTY_INDEX[difficulty] ?? 0] ?? 0;
+  const key = {
+    album: t => Number(t.no), bpm: t => t.bpm, length: t => t.lengthSec, level, title: t => t.title,
+  }[by];
+  if (!key) throw new Error(`sortTracks: unknown key ${by}`);
+  const sign = descending ? -1 : 1;
+  return [...tracks].sort((a, b) => {
+    const x = key(a), y = key(b);
+    const c = typeof x === 'string' ? x.localeCompare(y) : x - y;
+    return sign * c || Number(a.no) - Number(b.no);
+  });
+}
+
+/**
+ * Registry entries matching every given criterion: status ('playable' | 'production' — the latter
+ * means anything not playable), act, bpm [min, max], level [min, max] on a difficulty, ground
+ * ('dark' | 'paper'), text (title / genre / key, case-insensitive).
+ */
+export function filterTracks(tracks, { status, act, bpm, level, difficulty = 'normal', ground, text } = {}) {
+  const q = text?.trim().toLowerCase();
+  return tracks.filter(t =>
+    (!status || (status === 'playable' ? t.status === 'playable' : t.status !== 'playable')) &&
+    (!act || t.act === act) &&
+    (!bpm || (t.bpm >= bpm[0] && t.bpm <= bpm[1])) &&
+    (!level || ((l => l >= level[0] && l <= level[1])(t.levels?.[DIFFICULTY_INDEX[difficulty] ?? 0] ?? 0))) &&
+    (!ground || (t.theme?.ground ?? 'dark') === ground) &&
+    (!q || [t.title, t.genre, t.key].some(s => s?.toLowerCase().includes(q))));
+}
+
+/** Album acts in order, each with its tracks (for a grouped index). */
+export function byAct(tracks) {
+  return ACT_ORDER.map(act => ({ act, tracks: tracks.filter(t => t.act === act) })).filter(g => g.tracks.length);
+}
+
+/** "TR.04–13" for a contiguous run of album numbers, else "TR.04 06 09". */
+export function numberSpan(entries) {
+  const nos = entries.map(e => Number(e.no)).sort((a, b) => a - b);
+  if (!nos.length) return '';
+  const pad = n => String(n).padStart(2, '0');
+  const contiguous = nos.every((n, i) => i === 0 || n === nos[i - 1] + 1);
+  return contiguous && nos.length > 1 ? `TR.${pad(nos[0])}–${pad(nos.at(-1))}` : `TR.${nos.map(pad).join(' ')}`;
+}
+
+/**
+ * The title poster's two roster lines, from the registry (never hard-coded track names). Up to
+ * `list` playable tracks are named with their BPM; more collapse to a span and a count. The
+ * production line is always a span and a count, so 10 announced tracks stay one short line.
+ */
+export function rosterLines(tracks, { list = 3 } = {}) {
+  const { shelf, production } = libraryModel(tracks);
+  const count = n => `${String(n).padStart(2, '0')} TRACK${n === 1 ? '' : 'S'}`;
+  const live = shelf.length <= list
+    ? shelf.map(t => `TR.${t.no} ${t.title} ${t.bpm}`).join('  /  ')
+    : `${numberSpan(shelf)} · ${count(shelf.length)}`;
+  return {
+    playable: shelf.length ? `${live}  ·  PLAYABLE` : '',
+    production: production.length ? `${numberSpan(production)} · ${count(production.length)} — IN PRODUCTION` : '',
+  };
 }
 
 /** Index of the item whose centre is closest to `centre` (carousel snapping). */

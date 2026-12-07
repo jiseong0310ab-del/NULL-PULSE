@@ -11,6 +11,9 @@
     "art": "node tools/build-art.mjs",
     "test": "node --test tests/*.test.mjs",
     "validate": "node tools/validate-chart.mjs",
-    "serve": "python3 -m http.server 3000"
+    "serve": "python3 -m http.server 3000",
+    "validate:all": "for t in $(node tools/track-gate.mjs --playable); do node tools/validate-chart.mjs $t || exit 1; done",
+    "tracks:status": "node tools/track-gate.mjs",
+    "track:gate": "node tools/track-gate.mjs"
   }
 }
