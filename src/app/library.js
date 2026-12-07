@@ -34,12 +34,15 @@ export class Library {
     this.$ = id => document.getElementById(id);
     this.track = this.$('shelf-track');
     this.focus = 0; this.committed = -1; this.settle = 0;
+    this.steering = null; // album a programmatic scroll is heading to (keys, taps, index)
     this.cards = []; this.stages = [];
     this.scene = { id: null, prev: null, changed: 0, idle: performance.now() };
     this.backdrop = new PosterStage(this.$('library-backdrop'), (p, W, H) => this.paintBackdrop(p, W, H), {
       reduced: this.reduced, maxDpr: () => (this.low() ? 1 : 1.5), interval: () => (this.low() ? 33 : 0),
     });
     this.track.addEventListener('scroll', () => this.scrolled(), { passive: true });
+    // a finger or wheel on the shelf takes over from any programmatic scroll
+    for (const type of ['pointerdown', 'wheel', 'touchstart']) this.track.addEventListener(type, () => { this.steering = null; }, { passive: true });
     if ('onscrollend' in window) this.track.addEventListener('scrollend', () => { clearTimeout(this.settle); this.commit(); });
     this.track.addEventListener('keydown', e => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -143,6 +146,7 @@ export class Library {
     i = (i + this.cards.length) % this.cards.length;
     this.mark(i);
     const moved = this.centre(i, instant || this.reduced());
+    this.steering = moved ? i : null;
     if (!moved) { clearTimeout(this.settle); this.commit(); }
     if (focusCard) this.cards[i].firstChild.focus({ preventScroll: true });
   }
@@ -158,14 +162,24 @@ export class Library {
   }
 
   scrolled() {
-    const mid = this.track.scrollLeft + this.track.clientWidth / 2;
-    const i = nearest(this.cards.map(c => c.offsetLeft + c.offsetWidth / 2), mid);
-    if (i !== this.focus) this.mark(i);
     clearTimeout(this.settle);
     this.settle = setTimeout(() => this.commit(), 160);
+    if (this.steering != null) return; // heading somewhere on purpose: the passing albums are not selections
+    const i = this.centred();
+    if (i !== this.focus) this.mark(i);
+  }
+
+  centred() {
+    const mid = this.track.scrollLeft + this.track.clientWidth / 2;
+    return nearest(this.cards.map(c => c.offsetLeft + c.offsetWidth / 2), mid);
   }
 
   commit() {
+    if (this.steering != null) {
+      this.steering = null;
+      const i = this.centred();
+      if (i !== this.focus) this.mark(i); // the user interrupted the scroll somewhere else
+    }
     if (this.focus < 0 || this.focus === this.committed) return;
     this.committed = this.focus;
     this.onCommit(this.focus);

@@ -59,24 +59,25 @@ export function lostSignalBackdrop(p, W, H, t, o = {}) {
   }
   strokeLines(p, lines, { alpha: 0.075 });
   strokeLines(p, fallen, { alpha: 0.05 });
-  // the signal arc: one huge band from the bottom-left corner; segment 11 is the lost piece
-  const ox = -W * 0.08, oy = H * 1.04, R = Math.max(W, H) * 0.74, segs = 18, a0 = -PI / 2, a1 = 0;
-  const span = (a1 - a0) / segs, wMax = Math.min(W, H) * 0.16 * (1 + bass * 0.12), grown = Math.ceil(segs * k);
+  // the signal arc: one huge thin band from the bottom-left corner; segment 19 is the lost piece
+  const ox = -W * 0.08, oy = H * 1.04, R = Math.max(W, H) * 0.74, segs = 30, a0 = -PI / 2, a1 = 0, LOST = 19;
+  const span = (a1 - a0) / segs, wMax = Math.min(W, H) * 0.075 * (1 + bass * 0.15), grown = Math.ceil(segs * k);
   let lost = null;
-  for (let i = 3; i < grown; i++) {
-    const w = lerp(3, wMax, V.smooth(i / segs)), s0 = a0 + i * span + 0.006, s1 = a0 + (i + 1) * span - 0.006;
-    if (i === 11) { lost = { s0, s1, w }; continue; }
-    p.band(ox, oy, R, w, s0, s1, { fill: PAPER, alpha: 0.055 });
+  for (let i = 4; i < grown; i++) {
+    const w = lerp(2, wMax, V.smooth(i / segs)), s0 = a0 + i * span + 0.004, s1 = a0 + (i + 1) * span - 0.004;
+    if (i === LOST) { lost = { s0, s1, w }; continue; }
+    p.band(ox, oy, R, w, s0, s1, { fill: PAPER, alpha: 0.07 });
   }
   if (lost) {
     // it drifts one notch further out every bar of the preview, then returns at the loop seam
-    const away = R + wMax * (0.7 + 0.12 * ((bar % 8) * live)) + bass * 6;
-    p.band(ox, oy, away, lost.w, lost.s0 + span * 0.2, lost.s1 + span * 0.2, { fill: SIGNAL, alpha: 0.5 });
-    const mid = (lost.s0 + lost.s1) / 2 + span * 0.2, mx = ox + Math.cos(mid) * (away + lost.w), my = oy + Math.sin(mid) * (away + lost.w);
+    const away = R + wMax * (1.2 + 0.35 * ((bar % 8) * live)) + bass * 6;
+    p.band(ox, oy, away, lost.w, lost.s0 + span * 0.3, lost.s1 + span * 0.3, { fill: SIGNAL, alpha: 0.6 });
+    const mid = (lost.s0 + lost.s1) / 2 + span * 0.3, mx = ox + Math.cos(mid) * (away + lost.w), my = oy + Math.sin(mid) * (away + lost.w);
+    const left = mx > W * 0.6; // keep the readout on screen
     p.rect(mx - 3, my - 3, 6, 6, { fill: SIGNAL });
-    p.line(mx, my, mx + 26, my - 26, { stroke: PAPER, width: 1, alpha: 0.35 });
+    p.line(mx, my, mx + (left ? -22 : 22), my - 22, { stroke: PAPER, width: 1, alpha: 0.35 });
     const where = live > 0.5 ? `PREVIEW // BAR ${String(bar + 1).padStart(2, '0')}.${(Math.floor(beat) % 4) + 1}` : 'SIGNAL LOST // F5';
-    p.micro(where, mx + 30, my - 28, { size: 9, fill: PAPER, alpha: 0.55 });
+    p.micro(where, mx + (left ? -26 : 26), my - 25, { size: 9, fill: PAPER, alpha: 0.55, align: left ? 'right' : 'left' });
   }
   // broken type: the track number, far too large, half off the screen, its lower slice slipped
   const size = Math.min(W, H) * 0.62;

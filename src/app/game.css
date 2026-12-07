@@ -212,13 +212,13 @@ canvas.poster { touch-action: auto; }
 .index-head b { color: var(--accent); font-size: .9rem; }
 .index-note { color: var(--muted); font-size: .76rem; margin-bottom: 6px; }
 .index-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.index-row > * { display: grid; grid-template-columns: 34px 14px minmax(0, 1fr) auto; grid-template-areas: "no sw name state" "no sw facts facts"; align-items: center; gap: 2px 10px;
+.index-row > * { display: grid; grid-template-columns: 34px 14px minmax(0, 1fr); grid-template-areas: "no sw state" "no sw name" "no sw facts"; align-items: center; gap: 3px 10px;
   width: 100%; min-height: 56px; padding: 8px 10px; text-align: left; border: 1px solid var(--line); background: var(--ink); }
 .index-row .no { grid-area: no; font: 900 1.1rem var(--mono); }
 .index-row .swatch { grid-area: sw; align-self: stretch; background: linear-gradient(var(--g) 0 34%, var(--a) 34% 67%, var(--b) 67%); outline: 1px solid var(--line); }
 .index-row .name { grid-area: name; font-weight: 800; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .index-row .facts { grid-area: facts; font-size: .58rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.index-row .state { grid-area: state; font: 800 .56rem var(--mono); letter-spacing: .12em; padding: 2px 5px; border: 1px solid var(--paper); }
+.index-row .state { grid-area: state; justify-self: start; font: 800 .52rem var(--mono); letter-spacing: .14em; padding: 1px 4px; border: 1px solid var(--paper); }
 .index-row button[aria-current="true"] { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
 .index-row.production > * { border-style: dashed; color: var(--muted); }
 .index-row.production .no { -webkit-text-stroke: 1px var(--muted); color: transparent; }
@@ -232,7 +232,7 @@ canvas.poster { touch-action: auto; }
   .library-actions { position: static; background: none; padding-top: 6px; }
   .song { --max: 64px; }
 }
-@media (orientation: portrait) and (max-height: 760px) { .challenge { display: none; } }
+@media (orientation: portrait) and (max-height: 760px), (max-height: 520px) { .challenge { display: none; } }
 @media (orientation: portrait) and (max-height: 640px) {
   .library-head { min-height: 46px; padding-top: 2px; }
   .pager { min-height: 36px; padding-top: 2px; }
