@@ -1,27 +1,77 @@
+// Interactive tutorial (six playable lessons) and beat-tap calibration.
+//
+// Every lesson is a short loop of real music with a visible target. A lesson only advances when
+// the player actually performs the action (checked by `lessonPassed` from the run's own data);
+// otherwise it repeats with a hint. Nothing here writes a stage record.
 import { compileChart } from '../chart/schema.js';
+import { toPx } from '../chart/geometry.js';
 
-export const lessons = [
-  ['상대 좌표 드래그', '손가락을 천천히 끌어 코어를 이동하세요.'],
-  ['방향성 더블탭', '코어에서 떨어진 목표 방향을 같은 곳에서 두 번 탭하세요.'],
-  ['플릭', '가고 싶은 방향으로 빠르게 쓸어 대시하세요.'],
-  ['SYNC NODE', '원이 겹치는 순간 드래그로 표적 안에 진입하세요.'],
-  ['PHASE BREAK', 'BRK 빔이 켜지는 박자에 위로 대시해 빔을 건너세요.'],
-  ['SIGNAL CHAIN', '화살표를 따라 두 신호에 차례로 진입하세요.'],
+export const AIM_TOLERANCE_DEG = 30;
+
+export const LESSONS = [
+  { id: 'drag', title: '상대 좌표 드래그', help: '화면 어디서든 손가락을 끌어 코어를 표적 안으로 옮기세요.',
+    retry: '손가락을 떼지 말고 천천히 끌어 보세요.', goal: { x: .74, y: .32 }, beats: 8 },
+  { id: 'aim', title: '방향성 더블탭', help: '표적이 있는 쪽을 같은 자리에서 빠르게 두 번 탭하세요. 탭한 방향으로 대시합니다.',
+    retry: '코어가 아니라 표적 쪽 화면을 두 번 탭하세요.', goal: { x: .2, y: .28 }, beats: 8 },
+  { id: 'flick', title: '플릭', help: '표적 방향으로 손가락을 빠르고 곧게 쓸어 대시하세요.',
+    retry: '짧고 빠르게, 표적 방향으로 곧게 쓸어 주세요.', goal: { x: .8, y: .74 }, beats: 8 },
+  { id: 'node', title: 'SYNC NODE', help: '바깥 고리가 원에 닿는 박자에 맞춰 원 안으로 들어가세요.',
+    retry: '미리 들어가 기다리지 말고, 고리가 닿는 순간 진입하세요.', beats: 8 },
+  { id: 'phase', title: 'PHASE BREAK', help: 'BRK 빔이 켜지는 박자에 빔 너머로 대시해 관통하세요.',
+    retry: '빔 가까이에서 기다렸다가 박자에 맞춰 빔을 건너 대시하세요.', beats: 9 },
+  { id: 'chain', title: 'SIGNAL CHAIN', help: '이어진 신호를 박자마다 차례로 밟아 연결하세요.',
+    retry: '첫 신호부터 박자마다 한 칸씩 이동하세요.', beats: 8 },
 ];
+// Back-compat tuple view for older callers.
+export const lessons = LESSONS.map(l => [l.title, l.help]);
 
 export function trainingChart(song, lesson) {
   const tempo = song.tempo;
-  const note = (id,type,beat,x,y) => ({ id,type,beat,x,y,at:tempo.beatToSec(beat),warnAt:tempo.beatToSec(beat-2) });
+  const note = (id, type, beat, x, y, extra = {}) => ({ id, type, beat, x, y, at: tempo.beatToSec(beat), warnAt: tempo.beatToSec(beat - 2), cue: 'lesson', ...extra });
   const chart = [], rhythm = [];
-  if (lesson === 3) rhythm.push(note('touch','node',4,.65,.52));
-  if (lesson === 4) {
-    const [beam] = compileChart([{type:'laser', at:[2,0], x:.5,y:.44, angles:[0],width:8,warn:2,dur:.45}],tempo);
-    chart.push(beam);
-    rhythm.push({...note('break','phase',4,.5,.44), attackId:beam.id, angle:0});
+  const spec = LESSONS[lesson];
+  if (spec.id === 'node') rhythm.push(note('n1', 'node', 3, .66, .4), note('n2', 'node', 5, .34, .56), note('n3', 'node', 7, .64, .66));
+  if (spec.id === 'phase') {
+    const beams = compileChart([
+      { type: 'laser', at: [2, 0], x: .5, y: .42, angles: [0], width: 10, warn: 2.5, dur: .45 },
+      { type: 'laser', at: [2, 12], x: .5, y: .5, angles: [0], width: 10, warn: 2.5, dur: .45 },
+    ], tempo);
+    chart.push(...beams);
+    rhythm.push(note('b1', 'phase', 4, .5, .42, { attackId: beams[0].id, angle: 0 }),
+      note('b2', 'phase', 7, .5, .5, { attackId: beams[1].id, angle: 0 }));
   }
-  if (lesson === 5) rhythm.push({...note('a','chain',4,.38,.43),next:'b'},
-    {...note('b','chain',6,.59,.52),previous:'a'});
-  return { chart,rhythm };
+  if (spec.id === 'chain') {
+    const links = [[.3, .62], [.44, .5], [.58, .4], [.72, .3]];
+    links.forEach(([x, y], i) => rhythm.push(note('c' + i, 'chain', 3 + i, x, y, {
+      previous: i ? 'c' + (i - 1) : undefined, next: i < links.length - 1 ? 'c' + (i + 1) : undefined })));
+  }
+  return { chart, rhythm, goal: spec.goal ?? null, section: { start: 0, end: tempo.beatToSec(spec.beats) } };
+}
+
+/** Angle (deg) between a dash direction and the direction from the core to the lesson goal. */
+export function aimError(goal, rect, from, dx, dy) {
+  const [gx, gy] = toPx(rect, goal.x, goal.y);
+  const want = Math.atan2(gy - from.y, gx - from.x), got = Math.atan2(dy, dx);
+  return Math.abs(Math.atan2(Math.sin(want - got), Math.cos(want - got))) * 180 / Math.PI;
+}
+
+export function insideGoal(goal, rect, p, radius = 30) {
+  const [gx, gy] = toPx(rect, goal.x, goal.y);
+  return Math.hypot(p.x - gx, p.y - gy) <= radius;
+}
+
+/**
+ * Lesson verdict from what actually happened.
+ * log: { reached?: bool, dashes: [{ via:'tap'|'flick', aim:deg }], rhythm: PulseSync }
+ */
+export function lessonPassed(lesson, log) {
+  const id = LESSONS[lesson].id, hits = r => r && [...r.events.values()].filter(e => e.rating !== 'MISS');
+  if (id === 'drag') return !!log.reached;
+  if (id === 'aim') return log.dashes.some(d => d.via === 'tap' && d.aim <= AIM_TOLERANCE_DEG);
+  if (id === 'flick') return log.dashes.some(d => d.via === 'flick' && d.aim <= AIM_TOLERANCE_DEG);
+  if (id === 'node' || id === 'phase') return hits(log.rhythm).length >= 1;
+  if (id === 'chain') return (log.rhythm?.links ?? 0) >= 1;
+  return false;
 }
 
 export function calibrationOffset(samples, currentMs) {
@@ -29,4 +79,11 @@ export function calibrationOffset(samples, currentMs) {
   const sorted = [...samples].sort((a,b)=>a-b), mid = sorted.length >> 1;
   const median = sorted.length % 2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2;
   return Math.max(-200,Math.min(200,5*Math.round((currentMs-median)/5)));
+}
+
+/** Spread of the taps (ms) — a wide spread means the result should not be trusted. */
+export function calibrationSpread(samples) {
+  if (samples.length < 2) return Infinity;
+  const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
+  return Math.sqrt(samples.reduce((a, b) => a + (b - mean) ** 2, 0) / samples.length);
 }

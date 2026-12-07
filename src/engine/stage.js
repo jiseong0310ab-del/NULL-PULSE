@@ -6,11 +6,16 @@ export const SIM_STEP = 1 / 240;
 export const MAX_CLOCK_GAP = 0.12;
 
 export const WALK_SPEED = 580;
-const DASH_LENGTH = 0.16;
+export const DASH_LENGTH = 0.16;      // s (also capped at DASH_BEATS)
+export const DASH_BEATS = 0.38;
+export const COOLDOWN_BEATS = 1;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+/** Dash speed (px/s) scales with the field so a dash covers about a third of its width. */
+export const dashSpeed = rect => clamp(rect.w * 2.05, 570, 880);
+export const dashDuration = (tempo, t) => Math.min(DASH_LENGTH, tempo.beatToSec(tempo.secToBeat(t) + DASH_BEATS) - t);
 
 export class StageRun {
-  constructor({ track, rect, from, mode, startAt = Math.max(0, from), endAt, feedback = () => {} }) {
+  constructor({ track, rect, from, mode, startAt = Math.max(0, from), endAt, feedback = () => {}, integrity }) {
     this.track = track;
     this.rect = rect;
     this.mode = mode;
@@ -18,10 +23,10 @@ export class StageRun {
     this.t = from;
     this.timeline = chartTimeline(track.chart);
     const attacks = new Set(track.chart.filter(e => e.hazard).map(e => e.group ?? e.id));
-    this.rhythm = track.rhythm && new PulseSync(track.rhythm.filter(n => n.at >= startAt && n.at < (endAt ?? track.endAt)));
-    this.keeper = new ScoreKeeper({ rhythm: this.rhythm, hazardCount: attacks.size, beatSec: track.tempo.spb(0) });
+    this.rhythm = track.rhythm && new PulseSync(track.rhythm.filter(n => n.at >= startAt && n.at < (endAt ?? track.endAt)), track.chart);
+    this.keeper = new ScoreKeeper({ rhythm: this.rhythm, hazardCount: attacks.size, beatSec: track.tempo.spb(0), integrity });
     const x = rect.l + rect.w / 2, y = rect.t + rect.h / 2;
-    this.player = { x, y, tx: x, ty: y, dx: 0, dy: -1, dashAt: -Infinity, dashUntil: -Infinity, coolUntil: -Infinity };
+    this.player = { x, y, tx: x, ty: y, dx: 0, dy: -1, dashAt: -Infinity, dashUntil: -Infinity, coolUntil: -Infinity, deniedAt: -Infinity };
     this.lastHitT = -Infinity;
     this.startAt = startAt;
     this.outroAt = endAt ?? (mode === 'stage' ? track.endAt : track.clearAt);
@@ -72,7 +77,12 @@ export class StageRun {
 
   dash(dx = 0, dy = 0, t = this.t) {
     const p = this.player;
-    if (this.result || t < this.startAt || t >= this.clearTime || t < p.coolUntil) return false;
+    if (this.result || t < this.startAt || t >= this.clearTime) return false;
+    if (t < p.coolUntil) {
+      // A refused dash is answered on screen and in sound, never silently dropped.
+      if (t - p.deniedAt > 0.12) { p.deniedAt = t; this.feedback({ kind: 'denied', charge: this.charge(t) }, t, p); }
+      return false;
+    }
     const m = Math.hypot(dx, dy);
     if (m > 0) { p.dx = dx / m; p.dy = dy / m; }
     p.fromX = p.x; // dash origin, used by the renderer's vector tear
@@ -80,8 +90,8 @@ export class StageRun {
     p.dashAt = t;
     const tempo = this.track.tempo;
     p.dashBeat = tempo.secToBeat(t);
-    p.coolUntil = tempo.beatToSec(p.dashBeat + 1);
-    p.dashUntil = Math.min(t + DASH_LENGTH, tempo.beatToSec(p.dashBeat + 0.38));
+    p.coolUntil = tempo.beatToSec(p.dashBeat + COOLDOWN_BEATS);
+    p.dashUntil = t + dashDuration(tempo, t);
     this.dashJudged = false;
     this.keeper.dashes++;
     this.release();
@@ -106,7 +116,7 @@ export class StageRun {
     const dashing = t >= p.dashAt && t < p.dashUntil;
     const x = p.x, y = p.y;
     if (dashing) {
-      const speed = clamp(r.w * 2.05, 570, 880);
+      const speed = dashSpeed(r);
       p.x = clamp(p.x + p.dx * speed * SIM_STEP, r.l, r.r);
       p.y = clamp(p.y + p.dy * speed * SIM_STEP, r.t, r.b);
       this.release();

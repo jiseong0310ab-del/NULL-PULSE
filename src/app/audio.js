@@ -72,14 +72,21 @@ export class GameAudio {
     scheduler.start();
   }
 
-  tone(kind, when = this.ctx.currentTime, downbeat = false) {
+  /**
+   * Short judgement tones. Pitches are intervals above the song's tonic (`root`, MIDI), so a
+   * PERFECT is always the tonic's octave rising to its fifth — consonant with the track's key.
+   */
+  tone(kind, when = this.ctx.currentTime, downbeat = false, root = 65) {
     if (this.settings.sfx === 0 || this.tones.size >= 14) return;
-    const [pitch, target, duration, level] = {
-      PERFECT: [698.46, 1046.50, 0.085, 0.052],
-      GREAT: [523.25, 698.46, 0.065, 0.04],
-      GOOD: [415.30, 523.25, 0.055, 0.035],
-      MISS: [174.61, 130.81, 0.045, 0.022],
-      phase: [349.23, 1046.50, 0.105, 0.06],
+    const hz = semis => 440 * 2 ** ((root + semis - 69) / 12);
+    const spec = {
+      PERFECT: [hz(12), hz(19), 0.085, 0.052],
+      GREAT: [hz(7), hz(12), 0.065, 0.04],
+      GOOD: [hz(3), hz(7), 0.055, 0.035],
+      MISS: [hz(-12), hz(-17), 0.045, 0.022],
+      link: [hz(19), hz(24), 0.07, 0.045],
+      phase: [hz(0), hz(19), 0.105, 0.06],
+      denied: [hz(-5), hz(-7), 0.04, 0.026],
       just: [735, 1190, 0.11, 0.075],
       good: [620, 820, 0.07, 0.042],
       graze: [1530, 1020, 0.055, 0.025],
@@ -87,10 +94,12 @@ export class GameAudio {
       hit: [190, 70, 0.15, 0.12],
       beat: [downbeat ? 1200 : 840, 710, 0.04, 0.052],
     }[kind];
+    if (!spec) return;
+    const [pitch, target, duration, level] = spec;
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     const node = { o, g };
     this.tones.add(node);
-    o.type = kind === 'hit' ? 'triangle' : 'sine';
+    o.type = kind === 'hit' || kind === 'denied' ? 'triangle' : 'sine';
     o.frequency.setValueAtTime(pitch, when);
     o.frequency.exponentialRampToValueAtTime(target, when + duration);
     g.gain.setValueAtTime(0.0001, when);
