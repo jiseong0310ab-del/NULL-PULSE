@@ -1,0 +1,13 @@
+{
+  "name": "null-pulse",
+  "version": "2.0.0-alpha",
+  "private": true,
+  "type": "module",
+  "description": "NULL//PULSE — music-driven rhythm action game (static web).",
+  "scripts": {
+    "render": "node tools/render-track.mjs lost-signal",
+    "test": "node --test tests/*.test.mjs",
+    "validate": "node tools/validate-chart.mjs",
+    "serve": "python3 -m http.server 8080"
+  }
+}
