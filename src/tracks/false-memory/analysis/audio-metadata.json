@@ -1,0 +1,89 @@
+{
+ "file": "75849414-gemini_music.mp3",
+ "bytes": 3422077,
+ "sha256": "2f800e4dfaee2bb7142516b6c95238ea8a8371a875ba30297686076f35588bc2",
+ "codec": "mp3",
+ "sampleRate": 44100,
+ "channels": 2,
+ "bitrateKbps": 192,
+ "durationSec": 142.262792,
+ "tags": {},
+ "headers": {
+  "id3v2": true,
+  "xing": false,
+  "info": false,
+  "lame": false,
+  "vbri": false,
+  "firstFrameOffset": 7770
+ },
+ "provenance": {
+  "c2pa": {
+   "claimGenerator": [
+    {
+     "name": "Google C2PA Core Generator Library",
+     "version": "1035807068:1035807068"
+    }
+   ],
+   "actions": [
+    {
+     "action": "c2pa.created",
+     "description": "Created by Google Generative AI.",
+     "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"
+    },
+    {
+     "action": "c2pa.edited",
+     "description": "Applied imperceptible SynthID watermark.",
+     "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"
+    }
+   ],
+   "signature": {
+    "alg": "Es256",
+    "cert_serial_number": "1931441566650913462029333498063763786129546958",
+    "common_name": "Google Media Processing Services",
+    "issuer": "Google LLC",
+    "time": "2026-12-07T19:35:56+00:00"
+   },
+   "validationState": "Valid",
+   "validationStatus": [
+    {
+     "code": "signingCredential.untrusted",
+     "explanation": "signing certificate untrusted",
+     "url": "self#jumbf=/c2pa/urn:c2pa:31dcac2d-2106-79ae-7a1b-40bc55212893/c2pa.signature"
+    }
+   ]
+  },
+  "note": "provenance only: it says who generated / signed the file, not what use is permitted"
+ },
+ "decodedWith": "ffmpeg 6.1.1-3ubuntu5",
+ "decodedSamples": 6273792,
+ "loudness": {
+  "integratedLUFS": -11.71,
+  "method": "pyloudnorm (BS.1770-4)",
+  "ffmpeg": {
+   "integratedLUFS": -11.7,
+   "lraLU": 12.0,
+   "truePeakDBTP": 0.8
+  }
+ },
+ "peaks": {
+  "samplePeakDBFS": 0.68,
+  "truePeakDBTP_4x": 0.85,
+  "samplesAtOrAbove0dBFS": 158,
+  "samplesAtOrAbove_0_999": 168,
+  "clipRuns3plus": 1
+ },
+ "dcOffset": [
+  0.004253,
+  0.003921
+ ],
+ "silence": {
+  "thresholdDBFS": -60,
+  "firstSoundSec": 0.0513,
+  "lastSoundSec": 139.7434
+ },
+ "stereo": {
+  "lrCorrelation": 0.766,
+  "sideToMidDB": -8.79
+ },
+ "rmsDBFS": -14.8
+}

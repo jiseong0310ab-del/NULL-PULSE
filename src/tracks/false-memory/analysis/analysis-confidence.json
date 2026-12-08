@@ -1,0 +1,516 @@
+{
+ "beats": {
+  "trackers": {
+   "madmom~essentia@25ms": {
+    "fMeasure": 0.905,
+    "matched": 291,
+    "of": [
+     322,
+     321
+    ],
+    "meanOffsetMs": 1.1,
+    "sdMs": 7.8
+   },
+   "madmom~essentia@70ms": {
+    "fMeasure": 0.955,
+    "matched": 307,
+    "of": [
+     322,
+     321
+    ],
+    "meanOffsetMs": 0.0,
+    "sdMs": 13.1
+   },
+   "madmom~librosa@25ms": {
+    "fMeasure": 0.569,
+    "matched": 182,
+    "of": [
+     322,
+     318
+    ],
+    "meanOffsetMs": 11.3,
+    "sdMs": 10.0
+   },
+   "madmom~librosa@70ms": {
+    "fMeasure": 0.694,
+    "matched": 222,
+    "of": [
+     322,
+     318
+    ],
+    "meanOffsetMs": 11.0,
+    "sdMs": 17.1
+   },
+   "essentia~librosa@25ms": {
+    "fMeasure": 0.585,
+    "matched": 187,
+    "of": [
+     321,
+     318
+    ],
+    "meanOffsetMs": 10.3,
+    "sdMs": 9.8
+   },
+   "essentia~librosa@70ms": {
+    "fMeasure": 0.701,
+    "matched": 224,
+    "of": [
+     321,
+     318
+    ],
+    "meanOffsetMs": 7.1,
+    "sdMs": 19.0
+   }
+  },
+  "lowConfidenceBeats": [
+   3,
+   21,
+   25,
+   28,
+   209,
+   220,
+   221,
+   222,
+   301,
+   311,
+   314,
+   316,
+   319,
+   320,
+   321
+  ],
+  "evidenceResidualOver20ms": [],
+  "evidenceBeats": 80,
+  "trackerBiasMs": -10.4
+ },
+ "downbeats": {
+  "windowsWithPhaseOtherThan0": [
+   {
+    "fromBeat": 144,
+    "best": 2,
+    "margin": 0.487,
+    "scores": [
+     0.032,
+     0.011,
+     0.519,
+     0.016
+    ]
+   },
+   {
+    "fromBeat": 160,
+    "best": 2,
+    "margin": 0.338,
+    "scores": [
+     0.035,
+     0.01,
+     0.378,
+     0.04
+    ]
+   },
+   {
+    "fromBeat": 176,
+    "best": 2,
+    "margin": 0.259,
+    "scores": [
+     0.019,
+     0.007,
+     0.278,
+     0.018
+    ]
+   },
+   {
+    "fromBeat": 192,
+    "best": 2,
+    "margin": 0.013,
+    "scores": [
+     0.015,
+     0.147,
+     0.16,
+     0.019
+    ]
+   },
+   {
+    "fromBeat": 208,
+    "best": 2,
+    "margin": 0.089,
+    "scores": [
+     0.04,
+     0.035,
+     0.129,
+     0.032
+    ]
+   },
+   {
+    "fromBeat": 240,
+    "best": 2,
+    "margin": 0.22,
+    "scores": [
+     0.05,
+     0.03,
+     0.27,
+     0.03
+    ]
+   },
+   {
+    "fromBeat": 256,
+    "best": 2,
+    "margin": 0.182,
+    "scores": [
+     0.156,
+     0.015,
+     0.338,
+     0.086
+    ]
+   },
+   {
+    "fromBeat": 272,
+    "best": 2,
+    "margin": 0.69,
+    "scores": [
+     0.032,
+     0.009,
+     0.721,
+     0.019
+    ]
+   },
+   {
+    "fromBeat": 288,
+    "best": 2,
+    "margin": 0.208,
+    "scores": [
+     0.022,
+     0.007,
+     0.234,
+     0.026
+    ]
+   },
+   {
+    "fromBeat": 304,
+    "best": 2,
+    "margin": 0.016,
+    "scores": [
+     0.021,
+     0.015,
+     0.037,
+     0.015
+    ]
+   }
+  ],
+  "lowMarginWindows": [
+   0,
+   16,
+   128,
+   176,
+   192,
+   208,
+   224,
+   240,
+   256,
+   288,
+   304
+  ],
+  "irregularBars": {
+   "beatsPerBar": 4,
+   "irregular": [
+    {
+     "bar": 36,
+     "beats": 2,
+     "reason": "Pre-drop pickup bar (beats 140–141): the vocal ends exactly on beat 140, the keys stop over beats 137–139 and re-enter on 140, a drum fill plays on 140.8 and 141.6. madmom's downbeat activation moves from phase 0 to phase 2 for every 16-beat window from beat 144 to 288, and the drop's kick/snare groove (kick on 1 and 2-and, snare on 3) only matches the verse's groove if the drop's bar 1 is beat 142. madmom's DBN keeps one meter for the whole song and cannot show this bar."
+    },
+    {
+     "bar": 37,
+     "beats": 4,
+     "reason": "Drop downbeat on beat 142: first kick of the drop (142.03), bass entry (142.16)."
+    }
+   ],
+   "source": "corrected"
+  }
+ },
+ "tempo": {
+  "model": {
+   "chosen": "constant",
+   "source": "auto",
+   "globalFit": {
+    "bpm": 135.9997,
+    "offsetSec": 0.0767,
+    "residualSdMs": 6.88,
+    "maxAbsResidualMs": 16.4
+   },
+   "rule": "constant when every drum region sits within ±5 ms of one line (and long regions within ±0.25 BPM of it) and drumless windows agree with it within ±12 ms; otherwise local-linear smoothing of the evidence"
+  },
+  "regions": [
+   {
+    "fromBeat": 32,
+    "toBeat": 60,
+    "n": 10,
+    "bpm": 136.03,
+    "meanResidualMs": -0.8,
+    "sdMs": 5.8,
+    "bySlotMs": [
+     1.2,
+     null,
+     -8.8,
+     null
+    ]
+   },
+   {
+    "fromBeat": 80,
+    "toBeat": 96,
+    "n": 6,
+    "bpm": 136.093,
+    "meanResidualMs": 0.6,
+    "sdMs": 6.7,
+    "bySlotMs": [
+     2.9,
+     null,
+     -10.9,
+     null
+    ]
+   },
+   {
+    "fromBeat": 142,
+    "toBeat": 201,
+    "n": 36,
+    "bpm": 136.021,
+    "meanResidualMs": 0.1,
+    "sdMs": 7.3,
+    "bySlotMs": [
+     -5.2,
+     -3.8,
+     6.5,
+     -2.1
+    ]
+   },
+   {
+    "fromBeat": 246,
+    "toBeat": 294,
+    "n": 28,
+    "bpm": 136.002,
+    "meanResidualMs": 0.1,
+    "sdMs": 6.7,
+    "bySlotMs": [
+     -4.4,
+     -6.1,
+     4.0,
+     1.5
+    ]
+   }
+  ],
+  "drumlessWindows": [
+   {
+    "fromBeat": 0,
+    "n": 16,
+    "meanMs": 0.5,
+    "sdMs": 9.8,
+    "consistent": true
+   },
+   {
+    "fromBeat": 16,
+    "n": 16,
+    "meanMs": -2.8,
+    "sdMs": 14.2,
+    "consistent": true
+   },
+   {
+    "fromBeat": 32,
+    "n": 11,
+    "meanMs": 1.4,
+    "sdMs": 3.8,
+    "consistent": true
+   },
+   {
+    "fromBeat": 48,
+    "n": 11,
+    "meanMs": 3.9,
+    "sdMs": 5.6,
+    "consistent": true
+   },
+   {
+    "fromBeat": 64,
+    "n": 16,
+    "meanMs": 4.5,
+    "sdMs": 8.7,
+    "consistent": true
+   },
+   {
+    "fromBeat": 80,
+    "n": 11,
+    "meanMs": 4.3,
+    "sdMs": 8.2,
+    "consistent": true
+   },
+   {
+    "fromBeat": 96,
+    "n": 15,
+    "meanMs": 3.2,
+    "sdMs": 7.2,
+    "consistent": true
+   },
+   {
+    "fromBeat": 112,
+    "n": 16,
+    "meanMs": 3.0,
+    "sdMs": 6.7,
+    "consistent": true
+   },
+   {
+    "fromBeat": 128,
+    "n": 15,
+    "meanMs": 3.3,
+    "sdMs": 5.7,
+    "consistent": true
+   },
+   {
+    "fromBeat": 144,
+    "n": 8,
+    "meanMs": -1.6,
+    "sdMs": 3.1,
+    "consistent": true
+   },
+   {
+    "fromBeat": 192,
+    "n": 9,
+    "meanMs": -3.4,
+    "sdMs": 4.5,
+    "consistent": true
+   },
+   {
+    "fromBeat": 208,
+    "n": 16,
+    "meanMs": 1.2,
+    "sdMs": 14.7,
+    "consistent": true
+   },
+   {
+    "fromBeat": 224,
+    "n": 16,
+    "meanMs": -1.4,
+    "sdMs": 12.0,
+    "consistent": true
+   },
+   {
+    "fromBeat": 240,
+    "n": 11,
+    "meanMs": -3.7,
+    "sdMs": 7.4,
+    "consistent": true
+   },
+   {
+    "fromBeat": 288,
+    "n": 11,
+    "meanMs": -9.4,
+    "sdMs": 7.5,
+    "consistent": true
+   },
+   {
+    "fromBeat": 304,
+    "n": 16,
+    "meanMs": -23.7,
+    "sdMs": 36.4,
+    "consistent": false
+   }
+  ]
+ },
+ "drums": {
+  "hits": 647,
+  "offGrid": 72,
+  "offGridShare": 0.111
+ },
+ "melody": {
+  "notes": 384,
+  "droppedOutsideVocalActivity": 31,
+  "confirmed2": 216,
+  "confirmed1": 81,
+  "unconfirmed": 87,
+  "octaveDisagreement": 47
+ },
+ "key": {
+  "profilesAgree": false,
+  "estimates": [
+   "Ab major",
+   "F minor"
+  ]
+ },
+ "loudness": {
+  "pyloudnorm": -11.71,
+  "ffmpeg": -11.7,
+  "truePeak4x": 0.85,
+  "ffmpegTruePeak": 0.8
+ },
+ "sections": {
+  "autoBoundaries": [
+   1,
+   2,
+   3,
+   4,
+   8,
+   9,
+   17,
+   19,
+   20,
+   25,
+   26,
+   33,
+   36,
+   37,
+   52,
+   53,
+   54,
+   59,
+   60,
+   61,
+   62,
+   63,
+   76,
+   78,
+   79
+  ],
+  "final": [
+   [
+    "rewind",
+    1,
+    8
+   ],
+   [
+    "room",
+    9,
+    16
+   ],
+   [
+    "deja-vu",
+    17,
+    24
+   ],
+   [
+    "latent",
+    25,
+    35
+   ],
+   [
+    "exposure",
+    36,
+    52
+   ],
+   [
+    "fade",
+    53,
+    61
+   ],
+   [
+    "false-memory",
+    62,
+    75
+   ],
+   [
+    "stop",
+    76,
+    80
+   ]
+  ]
+ },
+ "notDetectable": [
+  "lyrics / words (no transcription is attempted)",
+  "instrument identity beyond stem class",
+  "drum class is an estimate from band energy rises on the separated drum stem"
+ ]
+}
