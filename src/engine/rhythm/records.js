@@ -10,18 +10,19 @@ function parseKey(key){
  return p.length===3&&validId(...p)?p:null;
 }
 export function createResyncStore(storage=()=>globalThis.localStorage,now=()=>Date.now()){
- const inspect=(id,d,chart)=>{
+ const matches=(r,expected)=>!expected||(r.ruleRevision===expected.recordRuleRevision&&Object.values(r.counts).reduce((a,b)=>a+b,0)===expected.recordUnitCount);
+ const inspect=(id,d,chart,expected)=>{
   if(!validId(id,d,chart))return {status:'invalid-key',record:null};
   try{
    const raw=storage().getItem(keyOf(id,d,chart));
    if(raw===null)return {status:'empty',record:null};
    let value;try{value=JSON.parse(raw);}catch{return {status:'corrupt',record:null};}
-   if(!validRecord(value,chart))return {status:'corrupt',record:null};
+   if(!validRecord(value,chart)||!matches(value,expected))return {status:'corrupt',record:null};
    return {status:'ok',record:cleanRecord(value,chart,value.at,Object.fromEntries(MEDALS.map(k=>[k,value.medals?.[k]??value[k]])))};
   }catch{return {status:'unavailable',record:null};}
  };
- const save=(id,d,chart,incoming)=>{
-  const old=inspect(id,d,chart);
+ const save=(id,d,chart,incoming,expected)=>{
+  const old=inspect(id,d,chart,expected);
   if(!['ok','empty'].includes(old.status))return {record:old.record,newBest:false,status:old.status};
   const {record,better}=mergeRecord(old.record,incoming);
   try{
@@ -33,13 +34,13 @@ export function createResyncStore(storage=()=>globalThis.localStorage,now=()=>Da
  };
  return {
   key:keyOf,inspect,
-  get(id,d,chart){return inspect(id,d,chart).record;},
-  put(id,d,result,chart){
+  get(id,d,chart,expected){return inspect(id,d,chart,expected).record;},
+  put(id,d,result,chart,expected){
    if(!validId(id,d,chart))return {record:null,newBest:false,status:'invalid-key'};
    if(result?.mode!=='stage'||result?.cleared!==true)return {record:inspect(id,d,chart).record,newBest:false,status:'ineligible'};
-   if(!validResult(result))return {record:inspect(id,d,chart).record,newBest:false,status:'invalid-result'};
+   if(!validResult(result)||!matches(result,expected))return {record:inspect(id,d,chart).record,newBest:false,status:'invalid-result'};
    const incoming=cleanRecord(result,chart,now(),Object.fromEntries(MEDALS.map(k=>[k,result[k]])));
-   return save(id,d,chart,incoming);
+   return save(id,d,chart,incoming,expected);
   },
   exportBackup(){
    const entries=[],issues=[];

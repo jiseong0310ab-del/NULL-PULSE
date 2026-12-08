@@ -60,7 +60,12 @@ let freshBest = null; // { track, difficulty } of the best the last stage set �
 let busy = false, listeningContext, previewRevision = 0, previewPending = false;
 const DIFFICULTY_IDS = ['normal', 'hard', 'expert'];
 const isResync=id=>!!resyncVersion(id)&&!qaPilot;
-const readBest=(id,d)=>isResync(id)?resyncRecords.get(id,d,resyncVersion(id)):records.get(id,d);
+const identityCache=new Map();
+const readBest=(id,d)=>{
+ if(!isResync(id))return records.get(id,d);
+ const identity=identityCache.get(id)?.get(d);
+ return identity?resyncRecords.get(id,d,identity.recordIdentity,identity):null;
+};
 const libraryKey = 'nullpulse.v4.library';
 const lastPick = read(libraryKey, {});
 let chosen = typeof lastPick?.difficulty === 'string' ? lastPick.difficulty : 'normal';
@@ -208,6 +213,7 @@ async function commitEntry(i) {
     const loaded = await entry.load();
     if (request !== revision) return;
     track = isResync(loaded.id)?releaseResync(loaded):loaded;
+    if(isResync(loaded.id))identityCache.set(loaded.id,new Map(track.difficulties.map(d=>[d.id,d])));
     choose(track.difficulties.find(d => d.id === chosen) ?? track.difficulties[0]);
     loading();
     autoPreview();
@@ -264,11 +270,13 @@ function renderBest(entry, id) {
   const box = $('best');
   // a best played on an earlier chart generation of this track (re-chart / re-sync): shown, marked
   const stale = !isResync(entry.id)&&track?.id === entry.id && records.stale(stored, records.chartTag(track));
+  const olderV2=isResync(entry.id)?resyncRecords.get(entry.id,id,resyncVersion(entry.id)):null;
+  const oldV2Label=olderV2?`<span class="legacy">이전 V2 ${olderV2.rank} · ${olderV2.score.toLocaleString('ko-KR')}</span>`:'';
   const prior = stored?.previous ? `<span class="legacy" title="이전 채보 버전의 기록 · 보존됨">이전 채보 ${stored.previous.rank} · ${Number(stored.previous.score).toLocaleString('ko-KR')}</span>` : '';
   // a v2 (graze-scored) best is kept read-only and shown apart: it is never compared with v3 scores
   const legacy = r.legacy ? `<span class="legacy" title="이전 채점 방식(v2)의 기록 · 보존됨">${isResync(entry.id)?'CLASSIC':'v2'} ${r.legacy.rank} · ${r.legacy.score.toLocaleString('ko-KR')}</span>` : '';
   if (!r.played) {
-    box.innerHTML = `<p class="unplayed"><b>NOT PLAYED</b><span>이 난이도의 기록이 아직 없습니다</span></p>${legacy ? `<p class="flags">${legacy}</p>` : ''}`;
+    box.innerHTML = `<p class="unplayed"><b>NOT PLAYED</b><span>이 난이도의 기록이 아직 없습니다</span></p>${legacy||oldV2Label ? `<p class="flags">${legacy}${oldV2Label}</p>` : ''}`;
     return;
   }
   const cell = (term, value, cls = '') => `<div class="${cls}"><dt>${term}</dt><dd>${value ?? '—'}</dd></div>`;
@@ -276,7 +284,7 @@ function renderBest(entry, id) {
   const unknown = r.accuracy == null || r.maxCombo == null || r.noHit == null;
   box.innerHTML = `<dl>${cell('BEST', String(r.score).padStart(7, '0'), 'b-score')}${cell('RANK', r.rank, 'b-rank')}` +
     `${cell('ACC', r.accuracy == null ? null : (r.accuracy * 100).toFixed(1) + '%')}${cell('COMBO', r.maxCombo)}</dl>` +
-    `<p class="flags">${flag('CLEAR', r.cleared)}${flag('NO HIT', r.noHit)}${legacy}${prior}${stale ? '<small>— 이전 채보 버전의 기록</small>' : ''}${unknown ? '<small>— 이전 기록에 없는 항목</small>' : ''}</p>`;
+    `<p class="flags">${flag('CLEAR', r.cleared)}${flag('NO HIT', r.noHit)}${legacy}${oldV2Label}${prior}${stale ? '<small>— 이전 채보 버전의 기록</small>' : ''}${unknown ? '<small>— 이전 기록에 없는 항목</small>' : ''}</p>`;
 }
 
 function choose(chart) {
@@ -786,7 +794,7 @@ function complete() {
   session.state = 'over';
   audio.stop();
   resetInput();
-  const { newBest,status:recordStatus } = session.autopilot ? { newBest: false } : run.v2 ? resyncRecords.put(track.id,difficulty.id,result,difficulty.chartVersion) : records.put(track.id, difficulty.id, result, records.chartTag(track));
+  const { newBest,status:recordStatus } = session.autopilot ? { newBest: false } : run.v2 ? resyncRecords.put(track.id,difficulty.id,result,difficulty.recordIdentity,difficulty) : records.put(track.id, difficulty.id, result, records.chartTag(track));
   freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: difficulty.id } : null;
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');

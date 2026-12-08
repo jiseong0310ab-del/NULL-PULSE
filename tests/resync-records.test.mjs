@@ -73,3 +73,13 @@ test('actual engine result satisfies integrity schema',()=>{
  const r={...score.finish(true),mode:'stage',progress:1};assert.equal(validResult(r),true);
  assert.equal(fixture().put(r).status,'saved');
 });
+
+test('current chart identity rejects mismatched unit totals and rule revision',()=>{
+ const {store,put,key,data}=fixture(),r=result({PERFECT:10});
+ const expected={recordRuleRevision:r.ruleRevision,recordUnitCount:10};
+ assert.equal(store.put('lost-signal','normal',r,'a',{...expected,recordUnitCount:11}).status,'invalid-result');
+ assert.equal(store.put('lost-signal','normal',r,'a',{...expected,recordRuleRevision:'different'}).status,'invalid-result');
+ assert.equal(store.put('lost-signal','normal',r,'a',expected).status,'saved');
+ assert.equal(store.inspect('lost-signal','normal','a',{...expected,recordUnitCount:11}).status,'corrupt');
+ assert.equal(store.get('lost-signal','normal','a',expected).score,1000000);
+});

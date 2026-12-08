@@ -1,5 +1,7 @@
 // RE:SYNC v2 candidate rules. Legacy windows remain untouched.
 export const RULES_VERSION='resync-1';
+// Bump on any behavior change not captured by the numeric rules fingerprint.
+export const RULE_REVISION='swept-motion-6';
 export const WEIGHT=Object.freeze({PERFECT:1,GREAT:.8,GOOD:.5,BAD:.1,MISS:0});
 export const WINDOWS=Object.freeze({pulse:[.045,.09,.135,.18],trace:[.045,.09,.135,.18], 'trace-point':[.045,.09,.135,.18],flow:[.07,.13,.18,.22]});
 export const GRACE=.1;
