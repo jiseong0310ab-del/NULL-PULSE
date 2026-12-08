@@ -1,0 +1,132 @@
+name: NULL PULSE Full Regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'index.html'
+      - 'preview.html'
+      - 'lab/**'
+      - '.github/workflows/full-regression.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'index.html'
+      - 'preview.html'
+      - 'lab/**'
+      - '.github/workflows/full-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Full existing unit and integration suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Verify test environment (decoded audio checks require ffmpeg)
+        run: |
+          node --version
+          npm --version
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | sed -n '1p'
+      - name: Run unchanged full test command
+        run: npm test
+
+  inventory:
+    name: Discover playable tracks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tracks: ${{ steps.inventory.outputs.tracks }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Validate all tracked manifests
+        run: npm run tracks:status
+      - name: Generate validation matrix
+        id: inventory
+        run: |
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { MANIFESTS, TRACKS } from './src/tracks/registry.js';
+          const ids = TRACKS.filter(t => t.status === 'playable').map(t => t.id);
+          const expected = MANIFESTS.filter(t => t.status === 'playable').map(t => t.id);
+          if (!ids.length || ids.length !== expected.length ||
+              new Set(ids).size !== ids.length ||
+              expected.some(id => !ids.includes(id)) ||
+              ids.some(id => !/^[a-z0-9-]+$/.test(id))) {
+            throw new Error('Invalid or incomplete playable track matrix');
+          }
+          console.log('tracks=' + JSON.stringify(ids));
+          NODE
+      - name: Report matrix
+        env:
+          TRACKS_JSON: ${{ steps.inventory.outputs.tracks }}
+        run: printf '%s\n' "$TRACKS_JSON"
+
+  chart:
+    name: Chart reachability — ${{ matrix.track }}
+    needs: inventory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        track: ${{ fromJSON(needs.inventory.outputs.tracks) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Validate all difficulties and existing arena/speed cases
+        env:
+          TRACK_ID: ${{ matrix.track }}
+        run: npm run validate -- "$TRACK_ID"
+
+  regression:
+    name: Full regression aggregate
+    if: ${{ always() }}
+    needs: [unit, inventory, chart]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require all full regression jobs to succeed
+        env:
+          UNIT: ${{ needs.unit.result }}
+          INVENTORY: ${{ needs.inventory.result }}
+          CHART: ${{ needs.chart.result }}
+        run: |
+          printf 'unit=%s inventory=%s chart=%s\n' "$UNIT" "$INVENTORY" "$CHART"
+          test "$UNIT" = success && test "$INVENTORY" = success && test "$CHART" = success
