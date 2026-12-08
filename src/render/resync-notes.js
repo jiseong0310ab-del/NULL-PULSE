@@ -17,6 +17,15 @@ export function drawResyncNotes(c,rect,t,s,st){
    c.beginPath();g.forEach((n,i)=>{const [x,y]=toPx(rect,n.x,n.y);i?c.lineTo(x,y):c.moveTo(x,y);});
    c.strokeStyle=bg;c.lineWidth=13;c.globalAlpha=.85;c.stroke();
    c.strokeStyle=fg;c.lineWidth=2;c.globalAlpha=.6;c.stroke();
+   // A stationary TRACE is a sustain: its ring closes through the held duration.
+   if(g.at(-1).sustain){
+    const [hx,hy]=toPx(rect,g[0].x,g[0].y),end=g.at(-1).at;
+    const u=Math.max(0,Math.min(1,(t-g[0].at)/(end-g[0].at)));
+    c.globalAlpha=1;c.strokeStyle=fg;c.lineWidth=3;c.beginPath();
+    c.arc(hx,hy,24,-Math.PI/2,-Math.PI/2+TAU*Math.max(.015,s.trace?1-u:1));c.stroke();
+    c.font='bold 10px ui-monospace,monospace';c.textAlign='center';c.fillStyle=fg;
+    c.fillText('HOLD',hx,hy+38);
+   }
    if(s.trace){
     let x,y;
     for(let i=1;i<g.length;i++)if(t>=g[i-1].at&&t<=g[i].at){

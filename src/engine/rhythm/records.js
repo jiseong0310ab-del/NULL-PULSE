@@ -6,8 +6,10 @@ export const resyncRecords={
   const old=this.get(id,d,chart);
   if(result.mode!=='stage'||!result.cleared||result.rules!=='resync-1')return {record:old,newBest:false};
   const better=!old||result.score>old.score;
-  const record=better?{...result,chart,at:Date.now()}:old;
-  if(better)try{localStorage.setItem(this.key(id,d,chart),JSON.stringify(record));}catch{}
+  const best=better?{...result,chart,at:Date.now()}:old;
+  const medals=Object.fromEntries(['fc','ap','noHit','nullSync'].map(k=>[k,!!(old?.medals?.[k]||old?.[k]||result[k])]));
+  const record={...best,medals};
+  try{localStorage.setItem(this.key(id,d,chart),JSON.stringify(record));}catch{}
   return {record,newBest:better};
  }
 };
