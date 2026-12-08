@@ -9,7 +9,7 @@ Status: preview candidate, NOT final production art. Baseline main 191053b4. Own
 - Preserve the existing opt-in PHANTOM toggle, original abstract mode, chart and audio, score/record behavior and note/hazard legibility. Hot-pink danger graphics remain distinct. Do not change other tracks' common graphics or scoring as part of the art pass.
 
 ## Initial preview candidates
-Two files remain contact-sheet preview candidates. Keyart, stage and echo have been replaced by independently generated native-resolution illustrations (not upscaled); all await in-game review.
+All six PHANTOM plates now use individually generated art rather than contact-sheet crops. The final upscale targets below remain reference sizes; the current files are not artificially enlarged. Physical iPhone review is pending.
 
 | Path under assets/art | Candidate dimensions | Final target |
 |---|---:|---:|
@@ -17,8 +17,8 @@ Two files remain contact-sheet preview candidates. Keyart, stage and echo have b
 | phantom-stage.jpg | 1086×1448 (independent) | 1536×2048 |
 | phantom-echo.png | 1086×1448 RGBA (independent) | 1536×2048 true alpha |
 | phantom-vocal.png | 1086×1448 RGBA (independent) | 1536×2048 true alpha |
-| phantom-poster.jpg | 401×501 | 1600×2000 |
-| phantom-climax.jpg | 376×501 | 1536×2048 |
+| phantom-poster.jpg | 1120×1400 (independent) | 1600×2000 |
+| phantom-climax.jpg | 1086×1448 (independent) | 1536×2048 |
 
 ## Next production pass
 Independently render key art, full-body stage, divergent eyes-closed transparent echo, vocal close-up, reconstruction/climax and poster. Add dedicated room, recall room, station, and memory fragment scenes only after defining their section usage in the current renderer. Test texture boundaries, alpha, mobile load/memory, visibility and reduced-motion behavior. Existing light-paper stage palette may clash with the new dark atmospheric plates; tune scene compositing only after screenshot and playtest review. Preserve old artwork via Git history. No production merge until owner review.
@@ -42,3 +42,9 @@ Independently render key art, full-body stage, divergent eyes-closed transparent
 - Verified original SHA-256 `5009b82ec602e01737797cb39590c25655ec5aec5bf0aaebb986e2c347ac3c39` and Git blob `37bae2aabc31db139ee52646178a50e4de380788`.
 - Renderer: load vocal plate and blend it within the existing stage alpha budget during analyzed vocal phrases in ROOM, DEJA-VU and LATENT only, with 350ms phrase attack/release. No vocal drawing in low-quality or EXPOSURE mode. Existing stage fallback, note/hazard layering and scoring/audio unchanged. JS syntax smoke check (module imports and import.meta adapted for parser) passed; real browser/mobile visual and performance tests pending.
 - Next independent asset: phantom-climax.jpg.
+
+## Independent art pass 05–06
+- Climax: independent 1086×1448 (3:4) JPEG, 360490 bytes, blob `f1fbf84e02c8f4c608a9abff14ed0c80e2aae70c`. PHANTOM reaches for a shard reflecting the empty platform; the existing climax layer loads this plate.
+- Poster: independent 1120×1400 (4:5) JPEG, 247359 bytes, blob `1cf8fd2ec3e8a2385e8f7ee9531f1c913fc71c4c`. A quiet train-window composition for the existing result print.
+- Same keyart character reference for both. Exact aspect ratios, JPEG decoding, and Git blob hashes verified; no upscaling. No renderer, gameplay, chart, audio, or other track changes.
+- Additional room, recall room, station, and memory-fragment plates are not part of this replacement; map them to renderer sections before production. Do not merge until visual review.
