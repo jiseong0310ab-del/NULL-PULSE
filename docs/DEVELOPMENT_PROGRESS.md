@@ -3,7 +3,7 @@
 > 이 문서는 작업이 중단되어도 다른 개발자/AI가 즉시 이어받을 수 있도록 유지되는 인계 문서다.
 > 작업 단위가 끝날 때마다 갱신·커밋·푸시한다.
 
-## PHASE VIII — TRACK 05: FALSE MEMORY (진행 중)
+## PHASE VIII — TRACK 05: FALSE MEMORY (PR 검토 대기)
 
 - 브랜치 `claude/null-pulse-phase-3-rhythm-tracks-6rrigm` (main `c1ca7ad` 기준), main에 직접 병합하지 않고 별도 PR.
 - 음원: 사용자가 제공한 외부 MP3(원본 보존, 바이트 동일). **사용 권한(라이선스)은 확인되지 않았다** — 출처 기록은 권한이 아니다. 공개 저장소에 들어 있으므로 정식 공개 전 소유자 확인이 필요하다.
@@ -13,9 +13,26 @@
 |---|---|---|
 | P0 외부 음원 분석 | 완료 | 136 BPM 상수 모델(앵커 최대 편차 0.005 ms), 80마디 318박(36마디 2/4), F minor, 8구간, 신뢰도·수동 보정 구조, `analysis/*.json` |
 | P1 외부 음원 엔진(E8)·분석 어댑터 | 완료 | `AnchorTempoMap`, 재생 이득 −1.5 dB(파일 불변), 채보/음원/템포 버전 스탬프와 기록 호환, validator·gate 폴백 |
-| P2 아트 FALSE MEMORY | 구현·자동 검사 통과 | 앨범·배경·8구간 장면·결과 포스터(S…F), 사진 인화지 팔레트. 브라우저 프레임 시트 확인 |
-| P3 RECALL 세 채보 | 구현·자동 검사 통과 | NORMAL 125 · HARD 183 · EXPERT 251 노트, 휴식 공격 2 / 4 / 11 |
-| P4 검수·문서·PR | 진행 중 | |
+| P2 아트 FALSE MEMORY | 완료 | 앨범·배경·8구간 장면·결과 포스터(S…F), 사진 인화지 팔레트. 브라우저 프레임 시트 확인 |
+| P3 RECALL 세 채보 | 완료 | NORMAL 125 · HARD 183 · EXPERT 251 노트, 휴식 공격 2 / 4 / 11 |
+| P4 검수·활성화 | 완료 (사람 검수 제외) | 매니페스트 `playable`/`done`, 게이트 P0–P4 ✓. 브라우저 검수 결과는 `docs/tracks/05-false-memory.md` §7 |
+
+```
+TRACK 05 FALSE MEMORY — P4 인계
+- 상태: manifest status=playable stage=done · 게이트: P0 ✓ P1 ✓ P2 ✓ P3 ✓ P4 ✓
+- 한 일: 외부 음원 분석(tools/audio-intel), E8 엔진(AnchorTempoMap·재생 이득·디코더 보정·채보 버전 기록),
+  E3 매크로, analysis.js 어댑터, 세 채보(RECALL), 연출·아트·포스터, 테스트 3개 파일(21 + 9 + 7)
+- 측정: 136 BPM(상수, 앵커 편차 0.005 ms) · 80마디(36 = 2/4) · 318박 · 140.3 s · F minor ·
+  재생 −13.2 LUFS / −0.65 dBTP(이득 −1.5 dB, 파일 바이트 동일) · 노트 125/183/251 · 광과민 최악 초당 1.5회
+- 테스트: npm test 297개 중 296 통과 · 0 실패 · 1 건너뜀(기존). validate-chart false-memory exit 0.
+  npm run validate:all — PR 생성 시점에 실행 중(01·02 진행, 실패 0) → **전체 결과 미확인**
+- 브라우저(Chromium headless): 디코더 오프셋 0.00 ms, 실제 앱 ?autopilot 세 난이도 + 가로 EXPERT S 1,000,000,
+  저사양 모드 완주, 일시정지·연습 탐색(0.0 ms)·기록 스탬프·회전 PASS, 화면 매트릭스 4 뷰포트 PASS, TR04 세 난이도 앱 완주 S
+- 사람 확인: 수행 안 함 — 청취, 사람 플레이(재미·공정성), iOS Safari·안드로이드 실기기
+- 공용 파일 변경: ENGINE_EXTENSIONS E8 변경 범위 표(arena-renderer impact 훅, build-rhythm FIELDS, validate 폴백, QA 도구)
+- 다음 단계: (1) 소유자: 음원 사용 권한 확인 (2) 사람 청취·플레이·실기기 검수 (3) GAME DESIGN OVERHAUL — TRACK 06은 시작하지 않음
+- 열린 문제: 라이선스 미확인 · 큰 화면 필드에서 TR02·TR04 기준 플레이어 실패(기존) · TR04 EXPERT 304×390 점멸 초당 3회(기준선)
+```
 
 QA 중 고친 것 (이번 단계):
 - EXPERT 체인이 16분(0.11 s) 간격 → 기존 곡 최소(0.167 s)보다 빠르고 가장 작은 화면에서 걸을 수 없음 → 8분 격자로 제한(최소 0.221 s).
@@ -25,7 +42,8 @@ QA 중 고친 것 (이번 단계):
 - 광과민: EXPERT 304×390(가로 폰)에서 4분면 점멸 초당 4회(기준 3회 초과) — 원인은 공용 렌더러가 PERFECT마다 60 px 사각형을 반전하는 것(인화지 위에서는 잉크 사각형). 프레젠테이션 선택 훅 `impact()`를 추가해 TR05는 외곽선만 그린다(공격 피격은 공용 반전 유지) → 초당 1.5회.
 
 발견했지만 이번 범위에서 고치지 않은 것(기존 곡, 열린 문제로 기록):
-- 공용 `TEST_FIELDS`는 폭 480 px까지만 검사한다. 위 큰 필드에서 기준 플레이어가 TR01 NORMAL, TR02 세 난이도, TR04 NORMAL·EXPERT에서 피격/MISS(이동 속도가 px/s 고정이라 큰 화면일수록 이동이 김). 기존 채보는 바꾸지 않았다 — GAME DESIGN OVERHAUL 과제.
+- 공용 `TEST_FIELDS`는 폭 480 px까지만 검사한다. 위 큰 필드에서 기준 플레이어가 TR02 세 난이도, TR04 세 난이도에서 피격/MISS(TR01·TR03 통과, 이동 속도가 px/s 고정이라 큰 화면일수록 이동이 김). 기존 채보는 바꾸지 않았다 — GAME DESIGN OVERHAUL 과제.
+- TR04 EXPERT 304×390 광과민 초당 3회(기준선, 통과). 공용 PERFECT 반전 사각형이 원인 — 기존 곡 연출이라 바꾸지 않음.
 
 ## PHASE VII — TRACK 04: ZERO DIVISION (진행 중)
 

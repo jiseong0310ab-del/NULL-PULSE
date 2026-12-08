@@ -9,7 +9,7 @@
 import { HAZARD } from '../../render/theme.js';
 
 export const MANIFEST = {
-  id: 'false-memory', no: '05', title: 'FALSE MEMORY', act: 'II', status: 'production', stage: 'P1',
+  id: 'false-memory', no: '05', title: 'FALSE MEMORY', act: 'II', status: 'playable', stage: 'done',
   bpm: 136, bars: 80, beats: 318, lengthSec: 140.3, levels: [5, 9, 12],
   genre: 'Vocal Dream Pop / Half-time Breaks', key: 'F minor',
   mood: '존재하지 않았던 기억에 대한 그리움, 잊혀진 목소리, 꿈과 현실의 경계',

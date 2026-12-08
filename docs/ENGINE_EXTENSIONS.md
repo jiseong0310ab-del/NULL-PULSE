@@ -226,6 +226,10 @@ records.put(id, difficulty, result, records.chartTag(track)); records.stale(reco
 | `src/chart/macros.js` | E3 + `tempo` 인자 | 기존 곡은 매크로를 쓰지 않음 |
 | `tools/track-gate.mjs` | P0: `source: 'external'`이면 `analysis.js` 요구, 곡 길이를 앵커로 검사(명목 BPM은 ±0.1 s). P3: `buildScore`를 `score.js` 또는 `analysis.js`에서 | 작곡된 곡은 기존 검사 그대로 |
 | `src/tracks/manifest-schema.js` | `EXTENSIONS`에 E8 | 없음 |
+| `tools/validate-chart.mjs` | `score.js`가 없으면 `analysis.js`의 `buildScore` | 01–04는 `score.js`를 그대로 읽음 |
+| `src/render/arena-renderer.js` | 선택 훅 `presentation.impact(ctx, im, age, r, st)` — true를 돌려주면 PERFECT 반전 사각형 대신 곡이 그린 표시 | 훅이 없는 01–04는 반전 그대로(TR05 P4 광과민 검수에서 추가: 인화지 위 반전은 잉크 점멸) |
+| `tools/build-rhythm.mjs` | `stage-source.js`가 `FIELDS`를 내보내면 그 필드에서 기준 플레이어 검사 | 기본값 = 공용 `TEST_FIELDS` → 01–04 재생성 결과 바이트 동일(확인함) |
+| `tools/frames.html`, `tools/luminance.html` | 로더가 없는 `production` 곡도 번들을 직접 불러옴(QA 전용) | 라이브러리는 여전히 `playable`만 |
 
 **알려진 한계**: 엔진의 몇 경로는 박 길이 하나를 쓴다 — `tempo.spb(0)`: 점수의 `beatSec`(ScoreKeeper), 기준 플레이어, 렌더러의 박 펄스, 리듬 배치(`rhythm-voicing`). 박 길이가 크게 흔들리는 녹음에서는 이 값들이 곡 중간에서 어긋난다. TRACK 05는 앵커가 명목 직선에서 최대 0.005 ms 벗어나므로 영향이 없고(테스트로 고정), 실제로 흔들리는 곡을 넣을 때는 이 경로들을 `spb(beat)`로 바꾸는 것이 다음 작업이다. 메트로놈·카운트인·HUD·연습 구간·채보 컴파일은 모두 `beatToSec`/`posToSec`를 쓰므로 이미 앵커를 따른다.
 

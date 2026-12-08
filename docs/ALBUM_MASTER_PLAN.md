@@ -33,8 +33,8 @@ TRACK 01의 4음 모티프 **S = F–A♭–C–(B♭)** 는 마지막 음 B♭�
 | 01 | LOST SIGNAL | `lost-signal` | 130 | 48 | 1:28.6 | F minor | Piano Glitch / Emotional Electronic | 4 / 7 / 10 | playable |
 | 02 | SYNAPTIC ERROR | `synaptic-error` | 155 | 68 | 1:45.3 | C♯ minor → D minor | Melodic Drum & Bass | 5 / 8 / 11 | playable |
 | 03 | AFTERLIGHT | `afterlight` | 146 | 64 | 1:45.2 | B♭ major | Emotional Artcore | 5 / 8 / 11 | playable (Phase VI QA) |
-| 04 | ZERO DIVISION | `zero-division` | 180 | 96 (368박) | 2:02.7 | D minor | Glitch Hardcore | 7 / 10 / 12 | concept |
-| 05 | FALSE MEMORY | `false-memory` | 136 | 80 (318박) | 2:20.3 | F minor | Vocal Dream Pop (외부 음원) | 5 / 9 / 12 | production |
+| 04 | ZERO DIVISION | `zero-division` | 180 | 96 (368박) | 2:02.7 | D minor | Glitch Hardcore | 7 / 10 / 12 | playable |
+| 05 | FALSE MEMORY | `false-memory` | 136 | 80 (318박) | 2:20.3 | F minor | Vocal Dream Pop (외부 음원, 라이선스 미확인) | 5 / 9 / 12 | playable |
 | 06 | GRAVITY WELL | `gravity-well` | 165 | 88 | 2:08.0 | C minor | Dark Electronic | 6 / 10 / 13 | concept |
 | 07 | CHROMATIC VEIL | `chromatic-veil` | 174 | 92 | 2:06.9 | E major | Jazz Artcore | 6 / 9 / 12 | concept |
 | 08 | PARADOX | `paradox` | 190 | 100 | 2:06.3 | G♯ minor | Neurofunk | 8 / 11 / 13 | concept |

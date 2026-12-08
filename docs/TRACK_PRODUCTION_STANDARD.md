@@ -116,3 +116,47 @@ TRACK NN <TITLE> — <단계> 인계
 | P2 아트 | → `P3` | 연출·테마·그림 | 한 화면 식별, 브랜드, 광과민 |
 | P3 채보 | → `P4` | 레벨·동기·예고·독립성 + validate | 완주, 연습 플레이 |
 | P4 출시 | `done` (`playable`) | 레지스트리·문서·테스트 | 앱 전체 검수, 회귀 |
+
+## 5. 외부 음원 트랙 (E8) — DSP 공정과 다른 점
+
+저장소에서 작곡·렌더하지 않은 녹음(사용자 제공 MP3 등)으로 곡을 만들 때의 표준. 첫 사례는 TRACK 05 FALSE MEMORY
+([명세](tracks/05-false-memory.md) · [E8](ENGINE_EXTENSIONS.md) · 도구 설명과 실패 사례 [`tools/audio-intel/README.md`](../tools/audio-intel/README.md)).
+
+**권한.** 파일 안의 출처 정보(C2PA 등)는 **사용 권한이 아니다.** 매니페스트에 `source: 'external'`, `license: 'unverified'`(확인 전)를
+적고, 권한은 저장소 소유자가 따로 확인한다. 확인되지 않은 라이선스를 문서·코드·PR 어디에서도 단정하지 않는다.
+
+| 항목 | DSP 곡 (01–04) | 외부 음원 곡 (05–) |
+|---|---|---|
+| 음의 출처 | `score.js` — 작곡한 음 전부를 안다 | `analysis.js` — **검출된 사건만**(`buildScore()` 같은 모양의 어댑터). 검출되지 않은 음을 만들어 넣지 않는다 |
+| 템포 | 설계값(TempoMap / E1 MeterMap) | 측정값. 세 비트 트래커 + 드럼 스템 어택(물리 증거)으로 **모델을 증거가 고른다**(상수 / 국소 선형). 런타임은 항상 박 앵커(`AnchorTempoMap`)를 받는다 — 하나의 BPM을 곡 전체에 강제하지 않는다 |
+| 박자 | 악보에 적은 박자 | 다운비트 위상 창 + 그루브 표로 불규칙 마디를 찾고, 사람이 `analysis/corrections.json`(`bars.meters`)에 근거와 함께 결정 |
+| 음량 | 렌더·마스터링 단계에서 결정 | **원본 보존.** 필요한 최소 보정만(`playbackGainDb`, 디코드 후 적용). C2PA가 있으면 MP3 바이트 동일 — 무손실 이득도 서명 결합을 깬다 |
+| 동기 기준 | 렌더한 첫 어택 | `audio-meta.syncOnsetSec`(분석 디코드의 첫 어택). 런타임이 브라우저 디코드에서 같은 어택을 다시 찾아 디코더 지연을 보정(`decodeTrackAudio`, ±150 ms 밖이면 의심으로 0) |
+| 검증 | 악보 테스트, 렌더 재현성 | 신뢰도 지도(`analysis-confidence.json`: 트래커 간 F-measure, 증거 잔차, 저신뢰 박), 사람의 보정 기록, 버전 고정한 재현 환경 |
+| 채보 근거 | 작곡한 성부 | 구간마다 **실제로 들리는 것**을 고른다: 노래하는 곳은 보컬 음, 보컬이 없는 곳은 키·하이햇·킥. `checkSync`는 같은 규칙 |
+| 기록 | 리마스터 시 채보 버전 | `CHART_VERSION = { chart, audio: MP3 해시 16자, tempo }`가 기록에 찍힌다. 재분석·재동기화하면 올리고, 이전 기록은 `previous`로 보존·표시 |
+
+**동기 모델** (`src/engine/conductor.js`). 노래 시간 0 = 1마디 1박. 파일 시간 = `leadInSec + decoderOffsetSec + 노래 시간`,
+사용자 싱크 보정은 재생 시작 위치에서 뺀다(`play(from − userOffsetSec)`). 연습 구간은 시작 박 3박 전(카운트인)의 파일 시간에서
+소스를 시작한다.
+
+**절차와 명령** (TR05 기준, 자세한 환경은 README):
+
+```
+python tools/audio-intel/analyze.py <original.mp3> --out src/tracks/<id>/analysis --work <scratch> \
+  --corrections src/tracks/<id>/analysis/corrections.json      # 10개 지도 + 신뢰도
+node tools/audio-intel/build-track-data.mjs <id>                 # audio-meta.js, analysis-data.js
+node tools/build-rhythm.mjs <id>                                 # 노트 배치·휴식 공격 (FIELDS 포함)
+node tools/validate-chart.mjs <id>   ·   node tools/track-gate.mjs <id>   ·   npm test
+```
+
+**P4 추가 검수(외부 음원):** Chromium 디코드의 첫 어택이 `syncOnsetSec`과 일치하는지(44.1 / 48 kHz), 실제 앱 `?autopilot` 세 난이도 완주,
+연습 구간 시작 오프셋, 사람 청취로 박·구간 판단 확인(수행하지 못하면 미검증으로 기록).
+
+**큰 화면 필드.** 게임의 필드는 `.game-content`가 폭을 높이 × 0.78로 제한한다(데스크톱 1280×720 → 562×720, iPad 669×1024 등).
+공용 `TEST_FIELDS`는 폭 480 px까지만이고 이동 속도는 px/s라 큰 필드일수록 이동이 길다. 새 곡은 `stage-source.js`의
+`FIELDS`에 큰 필드를 더해 `build-rhythm`과 곡 테스트에서 검사한다(TR05가 첫 사례, 기존 곡은 기본값 유지).
+
+**밝은 바탕의 점멸.** 공용 렌더러는 PERFECT마다 60 px 사각형을 반전한다. 인화지 같은 밝은 바탕에서는 잉크 사각형이 되어
+작은 필드의 4분면 점멸 수를 올린다. 밝은 바탕 곡은 `presentation.impact()`로 자기 표시를 그리고 `tools/luminance.html`을
+가장 작은 필드(304×390)에서도 돌린다.
