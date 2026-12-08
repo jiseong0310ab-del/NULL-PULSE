@@ -9,12 +9,12 @@ Status: preview candidate, NOT final production art. Baseline main 191053b4. Own
 - Preserve the existing opt-in PHANTOM toggle, original abstract mode, chart and audio, score/record behavior and note/hazard legibility. Hot-pink danger graphics remain distinct. Do not change other tracks' common graphics or scoring as part of the art pass.
 
 ## Initial preview candidates
-Four files remain contact-sheet preview candidates. The keyart has been replaced by an independently generated native 1254×1254 illustration (not upscaled); all await in-game review.
+Three files remain contact-sheet preview candidates. Keyart and stage have been replaced by independently generated native-resolution illustrations (not upscaled); both await in-game review.
 
 | Path under assets/art | Candidate dimensions | Final target |
 |---|---:|---:|
 | phantom-keyart.jpg | 1254×1254 (independent) | 2048×2048 |
-| phantom-stage.jpg | 379×507 | 1536×2048 |
+| phantom-stage.jpg | 1086×1448 (independent) | 1536×2048 |
 | phantom-echo.png | 491×505 RGBA | 1536×2048 true alpha |
 | phantom-poster.jpg | 401×501 | 1600×2000 |
 | phantom-climax.jpg | 376×501 | 1536×2048 |
@@ -25,3 +25,8 @@ Independently render key art, full-body stage, divergent eyes-closed transparent
 ## Independent art pass 01
 - Keyart: original 1254×1254 RGB artwork, encoded as JPEG quality 93, 4:4:4, 671570 bytes. Same character, dusk rail platform, moon, film-grain palette; no baked-in title/UI. The 2048 target has not been achieved natively.
 - The attempted stage generation returned another contact sheet, so it was rejected. Stage, echo, poster and climax remain the prior preview assets.
+
+## Independent art pass 02
+- Stage: original 1086×1448 RGB (exact 3:4), JPEG quality 93, 4:4:4, 518310 bytes. Independent full-figure twilight station composition; character follows keyart reference. No collage, text or UI. Native target 1536×2048 remains unmet; no artificial upscaling.
+- Verified Git blob SHA `d9cd4499fdb9d20d1a0cab5ab4d587af5483be88` against locally encoded JPEG. Existing `drawPhantomStage` loads this path and draws it at 3:4; no renderer or gameplay changes required for replacement. Device playtest remains pending.
+- Next independent asset: phantom-echo.png (true alpha).
