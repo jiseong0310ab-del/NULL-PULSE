@@ -1,0 +1,23 @@
+# PHANTOM — reference-aligned art remaster
+
+Status: preview candidate, NOT final production art. Baseline main 191053b4. Owner supplied two Chapter 05 visual reference sheets, superseding the previous prism/couture visual direction for this experiment only.
+
+## Fixed visual language
+- Melancholic analog sci-fi, abandoned railway platforms at twilight, remembered rooms, moonlight, wet reflective pavement, film grain, petals, glass and photographic fragments.
+- Same character across assets: long windblown smoky lavender hair, two silver hair clips, headphones around the neck, oversized asymmetric gray techwear jacket, dark trousers and boots. Restrained expression, fine linework, dusty purple/rose-gray color grading. No prism prop or bright neon fantasy styling.
+- Generate artwork individually at its intended aspect ratio; do not reuse one composition across stages or use a contact sheet as a final asset. No text, logos, UI or checkerboard pixels in transparent art.
+- Preserve the existing opt-in PHANTOM toggle, original abstract mode, chart and audio, score/record behavior and note/hazard legibility. Hot-pink danger graphics remain distinct. Do not change other tracks' common graphics or scoring as part of the art pass.
+
+## Initial preview candidates
+These five files are genuine raster replacements from generated contact sheets, with only approximate 500 px source resolution; review in game, do not call them final high-resolution art.
+
+| Path under assets/art | Candidate dimensions | Final target |
+|---|---:|---:|
+| phantom-keyart.jpg | 507×507 | 2048×2048 |
+| phantom-stage.jpg | 379×507 | 1536×2048 |
+| phantom-echo.png | 491×505 RGBA | 1536×2048 true alpha |
+| phantom-poster.jpg | 401×501 | 1600×2000 |
+| phantom-climax.jpg | 376×501 | 1536×2048 |
+
+## Next production pass
+Independently render key art, full-body stage, divergent eyes-closed transparent echo, vocal close-up, reconstruction/climax and poster. Add dedicated room, recall room, station, and memory fragment scenes only after defining their section usage in the current renderer. Test texture boundaries, alpha, mobile load/memory, visibility and reduced-motion behavior. Existing light-paper stage palette may clash with the new dark atmospheric plates; tune scene compositing only after screenshot and playtest review. Preserve old artwork via Git history. No production merge until owner review.
