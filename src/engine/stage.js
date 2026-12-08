@@ -174,7 +174,8 @@ export class StageRun {
     }
     if (t < this.startAt) return;
     const active = this.timeline.active(t);
-    for (const event of this.keeper.step(active, r, p.x, p.y, t, dashing)) {
+    const collisionEvents=this.v2?this.keeper.stepSegment([...new Set([...this.timeline.active(t-SIM_STEP),...active])],r,x,y,p.x,p.y,t-SIM_STEP,t,p.dashAt,p.dashUntil,this.startAt):this.keeper.step(active,r,p.x,p.y,t,dashing);
+    for (const event of collisionEvents) {
       if (event.kind === 'hit') this.lastHitT = t;
       this.feedback(event, t, p);
     }
