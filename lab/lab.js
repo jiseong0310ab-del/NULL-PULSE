@@ -20,6 +20,7 @@ const renderer=new LabRenderer(canvas);
 renderer.resize(WORLD.width,WORLD.height,Math.min(2,devicePixelRatio||1));
 let fit=null,fixture=null,run=null,router=null,renderTrack=null,raf=0,serial=0,seq=0;
 let clockReady=false,lastFrame=0,active=false,busy=false,lastStat=0;
+let inputCount=0,rejectedTime=0,ignoredCount=0;
 const history=new Map(),captured=new Set();
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const transport=new LabTransport(audio,{onState(state,error){
@@ -50,6 +51,7 @@ function report(){
     const s=history.get(diff+mode);if(!s)continue;
     lines.push(diff.toUpperCase()+' / '+mode+'  '+pct(s.accuracy)+'  HIT '+s.hits+'  COMBO '+s.maxCombo,
       'P '+s.counts.PERFECT+' · G '+s.counts.GREAT+' · GOOD '+s.counts.GOOD+(mode==='B2'?' · BAD '+s.counts.BAD:'')+' · MISS '+s.counts.MISS,
+      '입력 '+s.inputCount+' / 시간 오류 '+s.rejectedTime+' / 미인식 '+s.ignoredCount,
       '평균오차 '+(s.meanMs==null?'—':s.meanMs.toFixed(1)+'ms')+' / 편차 '+(s.sdMs==null?'—':s.sdMs.toFixed(1)+'ms')+
       (mode!=='A'?' / WARP '+s.warps+' · 대시중 보류 '+s.deniedWarps:' / HELD '+s.held),'');
   }
@@ -60,7 +62,7 @@ function end(message,completed=false,stopAudio=true){
   clearPointers();
   if(stopAudio)transport.stop(completed?'finished':'idle');
   if(completed&&run){
-    const s=run.finish();history.set(fixture.difficulty+run.mode,s);report();
+    const s={...run.finish(),inputCount,rejectedTime,ignoredCount};history.set(fixture.difficulty+run.mode,s);report();
     message='완주 · '+pct(s.accuracy)+' / HIT '+s.hits+' · 아래 결과 비교';
   }
   updateStats();controls();setStatus(message);el('overlay').hidden=false;el('overlay').textContent=completed?'COMPLETE':'START로 재시작';
@@ -78,23 +80,28 @@ function radius(){return touchRadius(run?.mode||'B2',fit?.scale||1);}
 function paint(){
   if(!renderTrack||!run)return;
   const t=run.clock,notes=run.visible(t);
+  canvas.dataset.songTime=String(t);
+  canvas.dataset.warps=String(run.warps);
   renderer.draw(t,{track:renderTrack,notes:run.mode==='B2'?[]:notes,resolved:[],player:run.player,low:true,reduced:true,flash:false,bass:0,
     lastHitT:-Infinity,mercyUntil:-Infinity,labDash:run.stage.charge(t),clearT:fixture.end});
   const c=renderer.ctx;c.save();
   c.setTransform(renderer.dpr,0,0,renderer.dpr,0,0);
   if(run.mode==='B2'){
     // Stable, nonflashing mobile target. The shrinking ring meets the disc at t=at.
-    const r=radius(),body=Math.min(21,r*.56);
+    const r=radius(),body=Math.min(25,r*.58);
     for(const n of [...notes].reverse()){
       const [x,y]=toPx(WORLD_RECT,n.x,n.y);
       const remaining=n.at-t, eligible=Math.abs(remaining)<=B2_WINDOWS.BAD+1e-9;
-      const approach=body+Math.max(0,remaining)*32;
-      c.globalAlpha=eligible?1:.62;
+      const progress=Math.max(0,Math.min(1,(t-n.warnAt)/Math.max(.001,n.at-n.warnAt)));
+      const approach=body+Math.max(24,body*1.6)*(1-progress);
+      c.globalAlpha=eligible?1:.48;
       c.fillStyle='#10151f';c.strokeStyle=eligible?'#e4edff':'#a8badb';c.lineWidth=2;
       c.beginPath();c.arc(x,y,body,0,Math.PI*2);c.fill();c.stroke();
       c.lineWidth=1.8;c.beginPath();c.arc(x,y,Math.min(body+38,approach),0,Math.PI*2);c.stroke();
       if(eligible){c.globalAlpha=.58;c.setLineDash([3,4]);c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();c.setLineDash([]);}
       c.globalAlpha=1;c.fillStyle='#e4edff';c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.fill();
+      const order=notes.indexOf(n)+1;
+      if(order<=3){c.font='bold 12px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(String(order),x,y-10);}
     }
   }
   if(run.mode!=='A'){
@@ -123,9 +130,8 @@ function feedback(e){
   else if(e.kind==='dash')audio.tone('dash');
   else if(e.kind==='denied')setStatus('DASH 충전 중');
 }
-function advance(){
+function advance(t=transport.time()){
   if(!active)return false;
-  const t=transport.time();
   if(!Number.isFinite(t)){end('오디오 클록 중단 · 다시 시작');return false;}
   if(!clockReady&&t<fixture.countIn)return false;
   clockReady=true;
@@ -147,27 +153,66 @@ function point(e,clamp=false){
   if(clamp){x=Math.max(0,Math.min(WORLD.width,x));y=Math.max(0,Math.min(WORLD.height,y));}
   return toWorld(x,y,{left:0,top:0,scale:1});
 }
-function eventTime(e){
-  return eventAudioTime(e.timeStamp,performance.now(),transport.time(),{timeOrigin:performance.timeOrigin});
+// One clock snapshot for both event mapping and simulation commit. No second
+// audio read after an expensive advance(), which could reject a valid fresh tap.
+function inputSnapshot(stamp){
+  const now=transport.time(), wall=performance.now();
+  const t=eventAudioTime(stamp,wall,now,{timeOrigin:performance.timeOrigin});
+  if(!Number.isFinite(t)){rejectedTime++;return null;}
+  if(!advance(now)||!run.active)return null;
+  return t;
 }
+function begin(id,position,t){
+  inputCount++;
+  if(!position){ignoredCount++;return false;}
+  const result=router.down({...position,pointerId:id,seq:seq++,audioTime:t});
+  if(result.status==='invalid'||result.status==='duplicate-pointer'||(run.mode!=='A'&&result.tap?.status!=='hit'))ignoredCount++;
+  return result.status!=='invalid'&&result.status!=='duplicate-pointer';
+}
+function move(id,position){
+  if(router?.pointers.has(id)&&position)router.move({...position,pointerId:id});
+}
+// Native touch events on phones: process every changed touch, prevent synthesized
+// click/zoom, and release by identifier. No pointer capture for touchscreen taps.
+// Mouse and pen retain pointer events; the two paths never judge the same touch.
+const touchId=id=>-id-1;
+canvas.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(!active)return;
+  const t=inputSnapshot(e.timeStamp);if(t===null)return;
+  for(const finger of Array.from(e.changedTouches)){
+    const id=touchId(finger.identifier);
+    // touchstart is an authoritative new contact; recover from a stale cancelled ID.
+    router.up(id);
+    begin(id,point(finger),t);
+  }
+},{passive:false});
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();if(!active||!advance()||!run.active)return;
+  for(const finger of Array.from(e.changedTouches))move(touchId(finger.identifier),point(finger,true));
+},{passive:false});
+function touchRelease(e){
+  e.preventDefault();
+  for(const finger of Array.from(e.changedTouches))router?.up(touchId(finger.identifier));
+}
+canvas.addEventListener('touchend',touchRelease,{passive:false});
+canvas.addEventListener('touchcancel',touchRelease,{passive:false});
 canvas.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse'&&e.button!==0)return;
-  if(!advance()||!run.active)return;
-  const p=point(e),t=eventTime(e);if(!p||t===null)return;
-  const result=router.down({...p,pointerId:e.pointerId,seq:seq++,audioTime:t});
-  if(result.status==='invalid'||result.status==='duplicate-pointer')return;
+  if(e.pointerType==='touch'||(e.pointerType==='mouse'&&e.button!==0)||!active)return;
+  const t=inputSnapshot(e.timeStamp);if(t===null)return;
+  if(!begin(e.pointerId,point(e),t))return;
   try{canvas.setPointerCapture(e.pointerId);captured.add(e.pointerId);}catch{}
   e.preventDefault();
 });
 canvas.addEventListener('pointermove',e=>{
-  if(!router?.pointers.has(e.pointerId)||!advance()||!run.active)return;
-  const p=point(e,true);if(p)router.move({...p,pointerId:e.pointerId});
+  if(e.pointerType==='touch'||!router?.pointers.has(e.pointerId)||!advance()||!run.active)return;
+  move(e.pointerId,point(e,true));
 });
-function release(e){router?.up(e.pointerId);captured.delete(e.pointerId);}
+function release(e){if(e.pointerType==='touch')return;router?.up(e.pointerId);captured.delete(e.pointerId);}
 canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
 function dash(e){
-  if(!advance()||!run.active)return;
-  const t=eventTime(e);if(t!==null)run.dash(t);
+  if(!active)return;
+  const t=inputSnapshot(e.timeStamp);if(t!==null)run.dash(t);
 }
 el('dash').addEventListener('pointerdown',e=>{e.preventDefault();dash(e);});
 el('dash').addEventListener('click',e=>{if(e.detail===0)dash(e);});
@@ -188,7 +233,7 @@ el('start').addEventListener('click',async()=>{
     renderTrack={...fixture.song,chart:fixture.song.chart.filter(e=>e.hazard),presentation:null,
       sections:fixture.song.sections.filter(s=>s.start<fixture.end),endAt:fixture.end,clearAt:fixture.end};
     router=new PointerRouter({mode:run.mode,onTap:e=>run.tap(e,radius()),onMove:(dx,dy)=>run.move(dx,dy),onRelease:()=>run.release()});
-    seq=0;clockReady=false;lastFrame=0;lastStat=0;renderer.resetEffects();updateStats();
+    seq=0;inputCount=0;rejectedTime=0;ignoredCount=0;clockReady=false;lastFrame=0;lastStat=0;renderer.resetEffects();updateStats();
     const ok=await transport.start(fixture);
     if(token!==serial)return;
     if(!ok){end('오디오 재생 실패 · '+(transport.error?.message||'다시 시작'));return;}

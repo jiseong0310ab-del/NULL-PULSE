@@ -93,3 +93,41 @@ test('B2 valid tap interrupts active dash without refund or inherited immunity',
  assert.equal(b.player.coolUntil,cool);assert.ok(b.player.dashUntil<=b.stage.t);
  assert.equal(b.summary().hits,1);assert.equal(b.summary().accuracy,1);
 });
+
+import { makeFixture } from '../lab/fixture.js';
+import { PointerRouter, eventAudioTime } from '../lab/input-router.js';
+test('B2 all authored consecutive taps warp at full tempo, same identifier and alternating fingers',()=>{
+  for(const diff of ['normal','hard']){
+    const f=makeFixture(diff),run=new LabRun(f,'B2');
+    const router=new PointerRouter({mode:'B2',onTap:e=>run.tap(e,60)});
+    let seq=0;
+    for(const n of f.notes){
+      // One coherent clock sample, with a real 12ms event-delivery delay.
+      const now=n.at+.012;
+      advance(run,now);
+      const t=eventAudioTime(1000,1012,now);
+      const [x,y]=toPx(WORLD_RECT,n.x,n.y);
+      const id=-(seq%2)-1;
+      const result=router.down({pointerId:id,x,y,seq:seq++,audioTime:t});
+      assert.equal(result.tap?.event?.id,n.id,diff+' '+n.id);
+      assert.equal(result.tap?.event?.rating,'PERFECT');
+      assert.equal(result.tap?.action,'warped');
+      router.up(id);
+    }
+    advance(run,f.end);
+    assert.equal(run.summary().warps,f.notes.length);
+    assert.equal(run.summary().counts.MISS,0);
+    assert.equal(run.summary().accuracy,1);
+  }
+});
+test('B2 rapid same-position taps are independent even within overlapping windows',()=>{
+ const notes=Array.from({length:8},(_,i)=>({...n,id:'r'+i,at:.5+i*.075,warnAt:0}));
+ const b=new LabRun(fixture([],notes),'B2');
+ const router=new PointerRouter({mode:'B2',onTap:e=>b.tap(e,32)});
+ for(let i=0;i<notes.length;i++){
+   const t=notes[i].at;advance(b,t);
+   const r=router.down({...event(t,i),pointerId:-1});
+   assert.equal(r.tap.event.id,notes[i].id);assert.equal(r.tap.action,'warped');router.up(-1);
+ }
+ assert.equal(b.summary().warps,8);assert.equal(b.summary().accuracy,1);
+});

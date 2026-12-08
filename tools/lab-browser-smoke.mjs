@@ -37,21 +37,30 @@ try{
   assert.match(await page.locator('#status').textContent(),/중단/);
   assert.equal(await page.locator('#start').isEnabled(),true);
   assert.equal(await records(),initial);
+  await page.selectOption('#difficulty','hard');
   await start('B2');
-  const target=await page.evaluate(async()=>{
+  const targets=await page.evaluate(async()=>{
     const {makeFixture}=await import('/lab/fixture.js');
     const {WORLD_RECT}=await import('/lab/world.js');
-    const n=makeFixture('normal').notes.find(n=>n.at>1.5);
-    return {at:n.at,x:WORLD_RECT.l+n.x*WORLD_RECT.w,y:WORLD_RECT.t+n.y*WORLD_RECT.h};
+    return makeFixture('hard').notes.map(n=>({at:n.at,x:WORLD_RECT.l+n.x*WORLD_RECT.w,y:WORLD_RECT.t+n.y*WORLD_RECT.h}));
   });
-  // Aim at the displayed timing readout, not an artificial perfect-time hook.
-  await page.waitForFunction(t=>Number(document.querySelector('#time').textContent)>=t,target.at-.06,{timeout:10000});
-  await page.touchscreen.tap(bounds.x+target.x*bounds.width/390,bounds.y+target.y*bounds.height/664);
-  await page.waitForFunction(()=>Number(document.querySelector('#time').textContent)>3,{},{timeout:6000});
+  let attempted=0;
+  for(const target of targets){
+    // Start() returns at .2 sec; avoid already-past notes. Observe the rendered
+    // real audio clock, not a synthetic judge hook or rounded HUD counter.
+    const current=Number(await page.locator('#arena').getAttribute('data-song-time'));
+    if(target.at<current+.04)continue;
+    await page.waitForFunction(t=>Number(document.querySelector('#arena').dataset.songTime)>=t,target.at-.035,{timeout:10000});
+    await page.touchscreen.tap(bounds.x+target.x*bounds.width/390,bounds.y+target.y*bounds.height/664);
+    attempted++;
+  }
+  assert.ok(attempted>=30,'expected dense authored sequence');
   await page.waitForFunction(()=>document.querySelector('#overlay').textContent==='COMPLETE',{},{timeout:30000});
   const report=await page.locator('#report').textContent();
-  assert.match(report,/NORMAL \/ B2/);
-  assert.match(report,/WARP [1-9]/,'direct tap should trigger at least one warp');
+  assert.match(report,/HARD \/ B2/);
+  const warps=Number(report.match(/WARP (\d+)/)?.[1]||0);
+  assert.ok(warps>=attempted-2,'dense touch regression: '+warps+'/'+attempted+' '+report);
+  console.log('Dense mobile touch trial:',warps,'warps /',attempted,'attempts');
   assert.equal(await records(),initial);
   assert.deepEqual(errors,[]);
   await page.selectOption('#difficulty','hard');
