@@ -82,7 +82,7 @@ export class RhythmV2 {
     // A checkpoint needs both continuous finger ownership and the actual core near it.
     // Use the first in-window arrival at/after the onset, not an early sweep.
     const r=radius(n.type,rect);
-    if(t>=n.at&&t<=n.at+window&&Math.hypot(this.trace.x-cx,this.trace.y-cy)<=r&&Math.hypot(p.x-cx,p.y-cy)<=r){
+    if(t+1e-9>=n.at&&t<=n.at+window+1e-9&&Math.hypot(this.trace.x-cx,this.trace.y-cy)<=r&&Math.hypot(p.x-cx,p.y-cy)<=r){
      out.push(this.settle(n,t-n.at,'TRACE',t,this.trace.coverage.fraction(n.id)));continue;
     }
    }
