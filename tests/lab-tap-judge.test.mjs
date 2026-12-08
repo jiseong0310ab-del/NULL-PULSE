@@ -81,3 +81,28 @@ test('visibility excludes resolved and expired display windows, not delivery gra
   j.down(event(n),26);
   assert.equal(j.visible(1).length,0);
 });
+
+test('late deliveries and pending misses cannot inflate musical-order combo',()=>{
+  const a=note('a',1,.3),b=note('b',1.1,.5),c=note('c',1.2,.7);
+  const j=new TapJudge([a,b,c]);
+  j.down(event(a,1,1),26);
+  j.down(event(c,1.2,2),26);
+  assert.equal(j.maxCombo,1);
+  j.expire(1.331);
+  assert.equal(j.summary().counts.MISS,1);
+  assert.equal(j.maxCombo,1);
+  assert.equal(j.combo,1);
+  const k=new TapJudge([a,b,c]);
+  k.down(event(a,1,1),26);
+  k.down(event(c,1.2,2),26);
+  k.down(event(b,1.1,3),26);
+  assert.equal(k.maxCombo,3);
+  assert.equal(k.combo,3);
+});
+test('hit radius boundary and not-yet-visible notes',()=>{
+  const n=note('a'),e=event(n),j=new TapJudge([n]);
+  assert.equal(j.down({...e,x:e.x+26.01},26).status,'ignored');
+  assert.equal(j.down({...e,x:e.x+26,seq:2},26).status,'hit');
+  const lateWarn={...n,warnAt:1};
+  assert.equal(new TapJudge([lateWarn]).down(event(lateWarn,.96),26).status,'ignored');
+});

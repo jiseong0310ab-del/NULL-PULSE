@@ -1,7 +1,8 @@
 // Pure experimental tap judge. Does not move the core, control audio, or write records.
 import { grade, WEIGHT, WINDOW } from '../src/engine/pulse-sync.js';
 import { toPx } from '../src/chart/geometry.js';
-import { WORLD, WORLD_RECT, MISS_GRACE } from './fixture.js';
+import { WORLD, WORLD_RECT } from './world.js';
+import { MISS_GRACE } from './rules.js';
 
 const EPS = 1e-9;
 const cmpId = (a,b) => a < b ? -1 : a > b ? 1 : 0;
@@ -79,11 +80,22 @@ export class TapJudge {
     if(this.events.has(n.id))return this.events.get(n.id);
     this.counts[rating]++;
     this.earned+=WEIGHT[rating];
-    this.combo=rating==='MISS'?0:this.combo+1;
-    this.maxCombo=Math.max(this.maxCombo,this.combo);
-    const event=Object.freeze({kind:'rhythm',id:n.id,action:'node',rating,
+    // Delivery can be late: recompute streaks in musical order, not callback order.
+    // Pending notes provisionally separate streaks; late success may reconnect them.
+    const base={kind:'rhythm',id:n.id,action:'node',rating,
       errorMs:error===null?null:error*1000,reason,x:n.x,y:n.y,at:n.at,
-      inputAt:reason==='TAP'?t:null,settledAt:t,combo:this.combo});
+      inputAt:reason==='TAP'?t:null,settledAt:t};
+    this.events.set(n.id,base);
+    let streak=0, last=0, longest=0;
+    for(const note of this.notes){
+      const resolved=this.events.get(note.id);
+      if(!resolved){streak=0;continue;}
+      streak=resolved.rating==='MISS'?0:streak+1;
+      last=streak;longest=Math.max(longest,streak);
+    }
+    this.combo=last;this.maxCombo=longest;
+    // combo is the live snapshot, while summary() exposes the authoritative current streak.
+    const event=Object.freeze({...base,combo:this.combo});
     this.events.set(n.id,event);
     return event;
   }

@@ -35,5 +35,7 @@ jobs:
           tests/chart-macros.test.mjs
           tests/audio-cache.test.mjs
           tests/registry.test.mjs
+      - name: Isolated gameplay lab foundation checks
+        run: node --test tests/lab-*.test.mjs
       - name: Track metadata and production gates
         run: npm run tracks:status

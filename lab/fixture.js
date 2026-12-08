@@ -1,12 +1,11 @@
 // Isolated A/B fixture: same authored timings and hazard chart, no production edits.
 import { TRACK } from '../src/tracks/lost-signal/track.js';
 import { RHYTHM_DATA } from '../src/tracks/lost-signal/rhythm-data.js';
-import { arenaRect } from '../src/chart/geometry.js';
 import { WINDOW } from '../src/engine/pulse-sync.js';
 
-export const WORLD = Object.freeze({ width: 390, height: 664 });
-export const WORLD_RECT = Object.freeze(arenaRect(WORLD.width, WORLD.height));
-export const MISS_GRACE = 0.1;
+import { MISS_GRACE } from './rules.js';
+export { WORLD, WORLD_RECT, fitWorld, toWorld } from './world.js';
+export { MISS_GRACE } from './rules.js';
 const allowed = new Set(['normal', 'hard']);
 
 /** Bars 1–12 of the original recording, tap-only experimental adaptation. */
@@ -43,21 +42,4 @@ export function makeFixture(difficulty = 'normal') {
     provenance: Object.freeze({ audioHash: TRACK.audio.mp3Sha256_16,
       bakedChartKey: RHYTHM_DATA.difficulties[difficulty].key,
       sourceTrack: TRACK.id, sourceBars: '1–12' }) });
-}
-
-/** Uniform CSS/world mapping; reject letterbox touches, do not stretch hitboxes. */
-export function fitWorld(width, height) {
-  if (![width,height].every(Number.isFinite) || width <= 0 || height <= 0) {
-    throw new RangeError('Invalid viewport');
-  }
-  const scale = Math.min(width/WORLD.width, height/WORLD.height);
-  const w = WORLD.width*scale, h = WORLD.height*scale;
-  return Object.freeze({ scale, left:(width-w)/2, top:(height-h)/2, width:w, height:h });
-}
-export function toWorld(x,y,fit) {
-  if (![x,y].every(Number.isFinite)) return null;
-  const wx = (x-fit.left)/fit.scale, wy = (y-fit.top)/fit.scale;
-  const epsilon = 1e-8;
-  if (wx < -epsilon || wx > WORLD.width+epsilon || wy < -epsilon || wy > WORLD.height+epsilon) return null;
-  return { x:Math.max(0,Math.min(WORLD.width,wx)), y:Math.max(0,Math.min(WORLD.height,wy)) };
 }
