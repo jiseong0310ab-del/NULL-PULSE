@@ -23,7 +23,19 @@ export class GameAudio {
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* optional on Safari */ }
       this.ctx = createAudioContext();
       this.sfx = this.ctx.createGain();
-      this.sfx.connect(this.ctx.destination);
+      if (typeof this.ctx.createDynamicsCompressor === 'function') {
+        this.sfxLimiter = this.ctx.createDynamicsCompressor();
+        this.sfxLimiter.threshold.value = -8;
+        this.sfxLimiter.knee.value = 6;
+        this.sfxLimiter.ratio.value = 10;
+        this.sfxLimiter.attack.value = 0.002;
+        this.sfxLimiter.release.value = 0.06;
+        this.sfx.connect(this.sfxLimiter);
+        this.sfxLimiter.connect(this.ctx.destination);
+      } else {
+        this.sfxLimiter = null;
+        this.sfx.connect(this.ctx.destination);
+      }
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 256;
       this.analyser.smoothingTimeConstant = 0.65;

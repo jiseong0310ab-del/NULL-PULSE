@@ -1,3 +1,5 @@
+> **[HISTORICAL / SUPERSEDED FOR LIVE STATUS]** 이 문서는 Phase I–VIII 시점의 작업 기록으로 보존됩니다. 현재 기준선(`origin/main` `a366064` 이후)의 실시간 현황, 검증 상태, 로드맵은 [CURRENT_STATUS.md](CURRENT_STATUS.md)를 참조하세요.
+
 # NULL//PULSE — DEVELOPMENT PROGRESS
 
 > 이 문서는 작업이 중단되어도 다른 개발자/AI가 즉시 이어받을 수 있도록 유지되는 인계 문서다.
