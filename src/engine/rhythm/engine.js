@@ -67,7 +67,7 @@ export class RhythmV2 {
   if(this.finished)return [];
   const out=[],dashing=t>=p.dashAt&&t<p.dashUntil;
   if(this.trace)this.trace.coverage.sample(t,dt,{x,y},p,this.trace,rect,!dashing);
-  let flow=null;
+  const flows=[];
   for(let i=this.first;i<this.notes.length;i++){
    const n=this.notes[i];if(n.at>t+.22)break;if(this.events.has(n.id))continue;
    const window=WINDOWS[n.type][3],[cx,cy]=toPx(rect,n.x,n.y);
@@ -75,7 +75,7 @@ export class RhythmV2 {
     const u=entryFraction(x-cx,y-cy,p.x-x,p.y-y,radius('flow',rect));
     if(u!==null){
      const error=t-dt+u*dt-n.at;
-     if(grade('flow',error)!=='MISS'&&(!flow||Math.abs(error)<Math.abs(flow.error)))flow={n,error};
+     if(grade('flow',error)!=='MISS')flows.push({n,error,u});
     }
    }
    if(t>=n.warnAt&&n.type==='trace-point'&&!dashing&&this.trace?.group===n.group){
@@ -86,9 +86,11 @@ export class RhythmV2 {
      out.push(this.settle(n,t-n.at,'TRACE',t,this.trace.coverage.fraction(n.id)));continue;
     }
    }
-   if(t>n.at+window+(n.type==='pulse'||n.type==='trace'?GRACE:0)&&flow?.n.id!==n.id)out.push(this.settle(n,null,'TIMEOUT',t));
+   if(t>n.at+window+(n.type==='pulse'||n.type==='trace'?GRACE:0)&&!flows.some(f=>f.n.id===n.id))out.push(this.settle(n,null,'TIMEOUT',t));
   }
-  if(flow&&!this.events.has(flow.n.id))out.push(this.settle(flow.n,flow.error,'FLOW',t));
+  // Multiple distinct physical entries in one simulation tick are real entries.
+  flows.sort((a,b)=>a.u-b.u||a.n.at-b.n.at||(a.n.id<b.n.id?-1:1));
+  for(const f of flows)if(!this.events.has(f.n.id))out.push(this.settle(f.n,f.error,'FLOW',t));
   if(this.trace&&(t>this.trace.end+WINDOWS['trace-point'][3]||this.trace.points.every(n=>this.events.has(n.id))))this.trace=null;
   return out.filter(Boolean);
  }

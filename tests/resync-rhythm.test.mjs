@@ -73,3 +73,18 @@ test('TRACE full coverage earns PERFECT, early release never grants tail',()=>{
   assert.equal(r.events.get('b').rating,release?'MISS':'PERFECT');
  }
 });
+
+test('FLOW records every actual crossing in a tick, including a late-window edge',()=>{
+ const a=n('a','flow',1,.50,.5),b=n('b','flow',1,.51,.5),r=new RhythmV2([a,b]);
+ const [x,y]=toPx(rect,a.x,a.y);
+ const out=r.step(1.223,.01,x-40,y,core(x+10,y),rect);
+ assert.deepEqual(out.map(e=>e.id),['a','b']);
+ assert.ok(out.every(e=>e.rating==='BAD'));
+ assert.equal(r.events.size,2);
+});
+test('FLOW has no award on stationary overlap or dash motion',()=>{
+ const a=n('a','flow',1),r=new RhythmV2([a]),[x,y]=toPx(rect,a.x,a.y);
+ assert.equal(r.step(1,.004,x,y,core(x,y),rect).length,0);
+ assert.equal(r.step(1.01,.01,x-40,y,{x,y,dashAt:.9,dashUntil:1.1},rect).length,0);
+ assert.equal(r.events.size,0);
+});
