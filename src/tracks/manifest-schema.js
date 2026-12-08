@@ -14,7 +14,8 @@
 //   lengthSec song length = beats × 60 / bpm (± 0.1 s)
 //   levels    [NORMAL, HARD, EXPERT], strictly ascending, 1–14
 //   genre, key, mood, space   library / index / docs copy
-//   engine    shared engine extensions the track needs ('E1'–'E7', docs/ENGINE_EXTENSIONS.md)
+//   engine    shared engine extensions the track needs ('E1'–'E8', docs/ENGINE_EXTENSIONS.md;
+//             E8 = EXTERNAL AUDIO: the track plays a recording it did not compose)
 //   art       'builtin' (01–03: painters in src/render) | 'module' (src/tracks/<id>/art.js plug-in)
 //   doc       the track's spec in docs/
 //   theme     TrackVisualTheme (src/render/theme.js) — must pass validateTheme
@@ -24,7 +25,7 @@ import { validateTheme } from '../render/theme.js';
 export const STATUSES = ['concept', 'production', 'playable'];
 export const STAGES = ['P0', 'P1', 'P2', 'P3', 'P4', 'done'];
 export const ACTS = ['I', 'II', 'III', 'IV', 'CODA'];
-export const EXTENSIONS = ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7'];
+export const EXTENSIONS = ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8'];
 export const MAX_LEVEL = 14;
 
 /** Total beats of a manifest (meter changes give an explicit `beats`). */

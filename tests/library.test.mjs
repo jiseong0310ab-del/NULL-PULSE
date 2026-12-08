@@ -66,6 +66,36 @@ test('records.put keeps best accuracy / max combo / no-hit from stage results on
   });
 });
 
+test('records are stamped with the chart generation; a re-charted track starts a fresh best and keeps the old one', () => {
+  const key = 'nullpulse.stage.v3.best.false-memory.hard';
+  const v1 = records.chartTag({ chartVersion: { chart: 1, audio: '2f800e4dfaee2bb7', tempo: 'anchor-1' } });
+  const v2 = records.chartTag({ chartVersion: { chart: 2, audio: '2f800e4dfaee2bb7', tempo: 'anchor-1' } });
+  assert.equal(v1, '1/2f800e4dfaee2bb7/anchor-1');
+  assert.equal(records.chartTag({}), null, 'TRACK 01–03 do not version charts: nothing is stamped');
+  withStorage([], data => {
+    records.put('false-memory', 'hard', { mode: 'stage', score: 900000, rank: 'A', cleared: true, progress: 1 }, v1);
+    assert.equal(records.get('false-memory', 'hard').chart, v1);
+    assert.equal(records.stale(records.get('false-memory', 'hard'), v1), false);
+    assert.equal(records.stale(records.get('false-memory', 'hard'), v2), true);
+    // the chart changed: a lower score is still the new chart's best, the old best is kept apart
+    const { newBest } = records.put('false-memory', 'hard', { mode: 'stage', score: 610000, rank: 'C', cleared: true, progress: 1 }, v2);
+    const r = JSON.parse(data.get(key));
+    assert.equal(newBest, true);
+    assert.deepEqual([r.score, r.rank, r.chart], [610000, 'C', v2]);
+    assert.deepEqual([r.previous.score, r.previous.rank, r.previous.chart], [900000, 'A', v1]);
+    records.put('false-memory', 'hard', { mode: 'stage', score: 500000, rank: 'C', cleared: true, progress: 1 }, v2);
+    assert.equal(records.get('false-memory', 'hard').score, 610000, 'same chart: compared as before');
+    assert.equal(records.get('false-memory', 'hard').previous.score, 900000);
+  });
+  // a record written before stamping is not assumed stale and adopts the current stamp
+  withStorage([[key, JSON.stringify({ score: 700000, rank: 'B', cleared: true, progress: 1, at: 1 })]], () => {
+    assert.equal(records.stale(records.get('false-memory', 'hard'), v1), false);
+    records.put('false-memory', 'hard', { mode: 'stage', score: 650000, rank: 'C', cleared: true, progress: 1 }, v1);
+    const r = records.get('false-memory', 'hard');
+    assert.deepEqual([r.score, r.chart, r.previous], [700000, v1, undefined]);
+  });
+});
+
 test('preview loops are whole bars from bar 17, close to the authored length', async () => {
   for (const entry of TRACKS.filter(t => t.status === 'playable')) {
     const track = await entry.load();

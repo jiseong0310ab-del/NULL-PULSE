@@ -1,8 +1,8 @@
-# NULL//PULSE — 공통 엔진 확장 명세 (E1–E7)
+# NULL//PULSE — 공통 엔진 확장 명세 (E1–E8)
 
 > TRACK 04–13의 신규 기믹이 필요로 하는 **공통 엔진** 변경을, 구현하기 전에 인터페이스와 변경 범위로 먼저 고정한다([PARALLEL_DEVELOPMENT](PARALLEL_DEVELOPMENT.md) §4 RFC 절차).
 > 원칙: **기존 엔진을 다시 쓰지 않는다.** 모든 확장은 (1) 옵트인 필드라서 기존 곡의 데이터·결과를 바꾸지 않고, (2) 판정 창(`WINDOWS` PERFECT 45 / GREAT 85 / GOOD 130 ms), 가중치, HOLD 보너스, 점수·랭크 공식을 바꾸지 않으며, (3) 기존 3곡의 회귀 테스트(`npm test`, `npm run validate:all`)를 통과해야 병합한다.
-> 상태: **E1·E2는 구현됨**(Phase VII, 엔진 브랜치 `claude/engine-e1-e2-6rrigm` — 아래 각 절의 "구현 기록"). E3–E7은 아직 **명세(RFC)** 이며, 각 항목은 그것을 처음 쓰는 곡의 P1 단계에서 구현한다.
+> 상태: **E1·E2는 구현됨**(Phase VII, 엔진 브랜치 `claude/engine-e1-e2-6rrigm`). **E3·E8은 구현됨**(Phase VIII, TRACK 05 FALSE MEMORY — 아래 각 절의 "구현 기록"). E4–E7은 아직 **명세(RFC)** 이며, 각 항목은 그것을 처음 쓰는 곡의 P1 단계에서 구현한다.
 
 ## 0. 현재 엔진이 이미 제공하는 것 (확장 없이 쓸 수 있음)
 
@@ -24,11 +24,12 @@
 |---|---|---|---|---|---|---|
 | E1 | METER MAP — 박자표 변화 (**구현됨**) | 템포 | 04 | 12 | `tempo-map.js`, `schema.js`(echo 마디 계산), `validate.js`, `audio.js`(메트로놈), `poster-hud.js`, `library-model.js` | 중 |
 | E2 | ZONE — 직사각 구역 위험 (**구현됨**) | 위험 타입 | 04 | 12 | `schema.js`, `geometry.js`, `arena-renderer.js`, `validate.js`, `autopilot.js`, `validate-chart.mjs` | 낮음 |
-| E3 | CHART MACROS — 컴파일 시 변형 | 채보 도구 | 05 | 08, 10, 12, 13 | 신규 `src/chart/macros.js`(순수 함수) | 낮음 |
+| E3 | CHART MACROS — 컴파일 시 변형 (**구현됨**) | 채보 도구 | 05 | 08, 10, 12, 13 | 신규 `src/chart/macros.js`(순수 함수) | 낮음 |
 | E4 | FORCE FIELD — 플레이어 표류 | 이동 | 06 | 12 | `stage.js`(step 한 줄 추가), `validate.js`, `autopilot.js` | **높음** |
 | E5 | FRAME — 아레나 경계 애니메이션 | 공간 | 07 | 11, 12 | `stage.js`(rect 갱신), `geometry.js`, `arena-renderer.js`, `validate.js` | 높음 |
 | E6 | PRECISION — 노트별 반경·정지 | 리듬 | 09 | 12, 13 | `pulse-sync.js`(반경 필드), 신규 still 판정, 렌더러 | 중 |
 | E7 | RECALL — 런타임 기억 노드 | 리듬/연출 | 05(선택) | 13 | `pulse-sync.js` 또는 연출 전용 | 중 |
+| E8 | EXTERNAL AUDIO — 외부 음원 (**구현됨**) | 템포/오디오 | 05 | 외부 음원을 쓰는 모든 곡 | 신규 `anchor-tempo-map.js`, `audio-loader.js`(`playbackGainDb`), `scoring.js`(기록 채보 버전), `track-gate.mjs`(analysis.js), `tools/audio-intel/` | 중 |
 
 위험도는 기존 곡의 동작을 깨뜨릴 가능성과 공정성 검증의 난도를 합친 것이다. 높음인 항목은 단독 PR, 회귀 테스트 + 기준 플레이어 + 곡 1개의 전체 플레이로 검수한다.
 
@@ -124,6 +125,21 @@ tag(events, fields)                          // presentation 전용 표식 추�
 
 **검수**: 매크로별 단위 테스트(왕복성: `mirror∘mirror = id`, `reverse∘reverse = id`), 결과가 `validateEvent` 통과, 기존 곡 데이터 불변.
 
+**구현 기록 (Phase VIII)** — 상태: 구현됨, `src/engine/extensions.js`에 등록. 엔진·렌더러·검증기·기준 플레이어는 **바뀌지 않았다**(새 파일 하나, 기존 파일 수정 없음).
+
+| 함수 | 구현된 규칙 |
+|---|---|
+| `recall` | `[from, to)` 구간 복사 → `shift: [bars, steps]` 이동. `transform(copy, original, i)`이 사본을 고치거나 대체하거나 `null`로 **빼낼** 수 있다(돌아오지 않는 기억) |
+| `mirror` | `x`: x → 1−x, 각도 a → 180−a, sweep·slide·move·orb turn 부호 반전, ring gap 반사, gate는 열림이 같은 축일 때만 gap → 1−gap. 위치가 없는 이벤트(text 등)에는 위치를 만들지 않는다 |
+| `reverse` | pivot 기준 시간 회문. 움직임은 끝 상태에서 거꾸로(laser 각도+sweep, slide·move 끝점, gate gap↔gapEnd, orb angle+turn·r0↔r1). **warn은 뒤집지 않는다** |
+| `delay` | 같은 공격을 n박 뒤에. `mark`로 연출 표식 |
+| `rotateGroup` | 좌표·각도·이동 벡터·ring gap·orb angle 회전. gate는 90° 배수만(아니면 오류) |
+| `tag` / `plain` | 연출 전용 필드 추가 / 테스트용 `origin` 제거 |
+
+**RFC와 달라진 점**: (1) `delay`·`reverse`는 `tempo`(TempoMap)를 받으면 그 박자표를 따른다. FALSE MEMORY의 2/4 마디(36)를 지나는 지연이 4/4 산술로 한 박 어긋나는 것을 막기 위해서다. 없으면 4/4(마디당 16스텝). (2) `mirror`도 `origin`을 남긴다(RFC는 recall만 명시).
+
+**검증**: `tests/chart-macros.test.mjs` — 입력 불변·origin·cue 유지, recall 이동·변형·제거, `mirror∘mirror = id`(x·y), `reverse∘reverse = id`, 회문 위치와 warn 유지, 2/4 마디를 지나는 delay·reverse, 90°/180° 회전과 gate의 45° 거부, 매크로 결과의 컴파일과 **새 위치에서의 cue 재검사**(recall된 스네어 아래에 스네어가 없으면 checkSync가 잡는다).
+
 ## E4. FORCE FIELD — 플레이어 표류
 
 **필요**: 06 GRAVITY WELL의 중력 우물, 12의 인용.
@@ -179,6 +195,43 @@ tag(events, fields)                          // presentation 전용 표식 추�
 **아이디어**: 플레이어가 몇 마디 전에 있던 위치를 기록해 그 자리에 노드나 잔상을 놓는다("내가 지나간 길이 기억이 된다").
 
 **결정**: 채보의 결정성(같은 차트 = 같은 판정 대상)을 깨므로 **판정 대상 노트로는 쓰지 않는다.** 연출 전용(트레일·잔상 그래픽)으로만 허용하고, 판정이 필요한 기억 노드는 E3의 `recall`(작성 시점 고정)로 만든다. 이 결정은 기록 비교와 리플레이의 공정성을 위해서다.
+
+## E8. EXTERNAL AUDIO — 외부 음원 (Phase VIII에서 추가)
+
+**필요**: TRACK 05부터 곡이 **이 저장소에서 작곡되지 않은 녹음**일 수 있다(사용자가 가져온 MP3). 지금까지의 생산 체계는 `score.js`(작곡) → DSP 렌더 → 측정이었고, 엔진은 일정 BPM(+구간 BPM)을 가정했다. 외부 음원에는 악보가 없고, 템포가 흔들리거나 박이 고르지 않을 수 있으며, 서명된 메타데이터(C2PA) 때문에 파일을 다시 인코딩할 수 없을 수 있다.
+
+**핵심 결정**:
+1. **악보 대신 분석.** 곡의 음악적 사실은 녹음에서 **검출**한다(`tools/audio-intel/analyze.py` → `analysis/*.json`). 검출하지 않은 것을 만들어 넣지 않는다. 곡 폴더의 `analysis.js`(어댑터)가 검출 결과를 공용 도구가 읽는 모양(`TEMPO`, `buildScore()`의 `drums/melody/arp/bass/fx/lastNote`)으로 **옮기기만** 한다. `score.js`를 흉내 낸 가짜 작곡 파일을 만들지 않는다.
+2. **박 앵커 템포 맵.** `AnchorTempoMap`은 BPM 대신 **모든 박의 측정 시각**을 가진다(박 사이 선형 보간, 양 끝 밖은 첫/마지막 간격 연장). `TempoMap`의 하위 클래스라 마디·박자표(E1)·스텝 계산은 그대로 상속하고 박↔초 변환만 바꾼다. 하나의 BPM을 곡 전체에 덮어씌우지 않는다 — 분석이 앵커가 한 직선 위에 있음을 증거로 보일 때만 그 직선을 쓴다(`tempo-map.json` → `model`).
+3. **원본 바이트 보존, 재생 이득.** 서명된 파일은 그대로 싣고, 최소한의 음량 보정은 디코드 후 `playbackGainDb`로 한 번 곱한다(`applyPlaybackGain`). 디코더 지연 측정(`detectOnset`)은 보정된 신호로 한다.
+4. **기록의 채보 버전.** 외부 음원은 분석을 고치면 채보가 바뀔 수 있다. 기록에 `chart`(= `CHART_VERSION`의 `chart/audio/tempo`)를 찍고, 다른 채보 세대의 최고 기록은 새 채보와 비교하지 않고 `previous`로 보존한다.
+
+**인터페이스**:
+```js
+new AnchorTempoMap({ anchors /* 박 k의 곡 시간(초), anchors[0] = 0 */, meters, beatsPerBar, stepsPerBeat })
+  .beatToSec(b) / .secToBeat(s) / .bpm (명목 = 박 수 ÷ 시간) / .lastBeat   // 나머지는 TempoMap 그대로
+applyPlaybackGain(buffer, gainDb)          // audio-loader.js — 0·없음이면 손대지 않음
+AUDIO_META.source = 'external'             // + playbackGainDb, provenance, tempoModel, analysis
+records.put(id, difficulty, result, records.chartTag(track)); records.stale(record, chartTag)
+```
+
+**변경 범위(공유 코드)**:
+
+| 파일 | 변경 | 기존 곡에 대한 영향 |
+|---|---|---|
+| `src/engine/anchor-tempo-map.js` | 신규 | 없음(05만 사용) |
+| `src/engine/audio-loader.js` | `applyPlaybackGain` 추가, `decodeTrackAudio`가 호출 | 01–04의 메타에는 `playbackGainDb`가 없어 0 → 샘플 불변(테스트로 고정) |
+| `src/engine/scoring.js` (`records`) | `chartTag`·`stale`, `put`의 4번째 인자 `chart`, `previous` 보존 | 01–03은 `chartVersion`이 없어 찍지 않음 → 동작 동일. 04의 기존 기록(찍히지 않음)은 오래된 것으로 보지 않고 현재 값을 받는다. 점수·랭크·판정 공식은 그대로 |
+| `src/app/game.js` | 기록 저장 시 `chartTag` 전달, 다른 채보 세대 기록 표시 | 표시 문구만 추가 |
+| `src/chart/macros.js` | E3 + `tempo` 인자 | 기존 곡은 매크로를 쓰지 않음 |
+| `tools/track-gate.mjs` | P0: `source: 'external'`이면 `analysis.js` 요구, 곡 길이를 앵커로 검사(명목 BPM은 ±0.1 s). P3: `buildScore`를 `score.js` 또는 `analysis.js`에서 | 작곡된 곡은 기존 검사 그대로 |
+| `src/tracks/manifest-schema.js` | `EXTENSIONS`에 E8 | 없음 |
+
+**알려진 한계**: 엔진의 몇 경로는 박 길이 하나를 쓴다 — `tempo.spb(0)`: 점수의 `beatSec`(ScoreKeeper), 기준 플레이어, 렌더러의 박 펄스, 리듬 배치(`rhythm-voicing`). 박 길이가 크게 흔들리는 녹음에서는 이 값들이 곡 중간에서 어긋난다. TRACK 05는 앵커가 명목 직선에서 최대 0.005 ms 벗어나므로 영향이 없고(테스트로 고정), 실제로 흔들리는 곡을 넣을 때는 이 경로들을 `spb(beat)`로 바꾸는 것이 다음 작업이다. 메트로놈·카운트인·HUD·연습 구간·채보 컴파일은 모두 `beatToSec`/`posToSec`를 쓰므로 이미 앵커를 따른다.
+
+**검증**: `tests/external-audio.test.mjs` — 균등 앵커 = 일정 TempoMap(박자표 포함, 1e-9 s), 흔들리는 연주(120→100 BPM + 30 ms 늦은 박)에서 앵커 정확·선형 보간·왕복·양 끝 연장·`spb(beat)`·차트 컴파일이 측정 시각에 맞음, 잘못된 앵커 거부, 재생 이득(채널별 1회, 0 dB·없음 = 불변, 디코더 지연 측정 전 적용), 게이트(외부 음원 P0 통과, 틀린 명목 BPM 실패), 05의 원본 해시·분석 해시·라이선스 미확인 표기·true peak, 템포(318박 = songSec, 2/4 마디), 어댑터(모든 이벤트가 검출 이벤트, 비검출 항목은 빈 배열, 드롭에 보컬 없음). `tests/library.test.mjs` — 기록의 채보 버전.
+
+**작업 절차와 도구**: `tools/audio-intel/README.md`(분석 명령, 신뢰도, 수동 보정 `corrections.json`, DSP 작업 흐름과의 차이).
 
 ---
 

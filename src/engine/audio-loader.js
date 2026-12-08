@@ -39,9 +39,27 @@ export async function loadTrackAudio(ctx, url, meta, { onProgress, signal } = {}
   return decodeTrackAudio(ctx, data, meta);
 }
 
+/**
+ * E8 EXTERNAL AUDIO: a recording that carries signed Content Credentials (C2PA) is shipped
+ * byte-identical, so its loudness correction cannot be baked into the file. `meta.playbackGainDb`
+ * (absent = 0 = untouched, every composed track) scales the decoded samples once, in place: the
+ * stage, the library preview and the analyser all hear the corrected level, at no extra memory.
+ * Returns the linear factor applied.
+ */
+export function applyPlaybackGain(buffer, gainDb) {
+  if (!gainDb) return 1;
+  const k = 10 ** (gainDb / 20);
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const d = buffer.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] *= k;
+  }
+  return k;
+}
+
 /** Decode an already-fetched ArrayBuffer (lets the page prefetch before the user gesture). */
 export async function decodeTrackAudio(ctx, data, meta) {
   const buffer = await decode(ctx, data);
+  applyPlaybackGain(buffer, meta.playbackGainDb);
   const chans = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
   const measured = detectOnset(chans, buffer.sampleRate);
   let offset = measured == null ? 0 : measured - meta.syncOnsetSec;
