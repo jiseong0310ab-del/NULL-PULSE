@@ -597,6 +597,7 @@ const resetResync=bindResync(canvas,{
  snapshot:resyncSnapshot,
  down:e=>session?.run.tap(e),
  traceMove:e=>session?.run.traceMove(e),
+ traceActive:id=>session?.run.rhythm?.trace?.pointerId===id,
  drag:(dx,dy)=>session?.run.drag(dx,dy),
  release:()=>session?.run.release(),
  releasePointer:id=>session?.run.releasePointer(id),
