@@ -387,7 +387,9 @@ export class ArenaRenderer {
       const im = this.memo.impact;
       if (im && t - im.t >= 0 && t - im.t < (im.kind === 'just' ? 0.07 : 0.09)) {
         const r = im.kind === 'just' ? 30 : 38;
-        M.invertRect(ctx, im.x - r, im.y - r, r * 2, r * 2);
+        // A presentation may draw its own impact mark and return true (TR05: on photo paper the
+        // inverted square is an ink flash at every PERFECT); otherwise the square is inverted.
+        if (!s.track.presentation?.impact?.(ctx, im, t - im.t, r, st)) M.invertRect(ctx, im.x - r, im.y - r, r * 2, r * 2);
       }
     }
   }

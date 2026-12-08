@@ -13,7 +13,9 @@ const args = process.argv.slice(2);
 const trackId = args[0] && existsSync(new URL(`../src/tracks/${args[0]}/track.js`, import.meta.url)) ? args.shift() : 'lost-signal';
 const only = args[0]?.toUpperCase();
 const { TRACK } = await import(`../src/tracks/${trackId}/track.js`);
-const { buildScore } = await import(`../src/tracks/${trackId}/score.js`);
+// E8: an external recording has no score.js — its detected events come from the analysis adapter
+const scoreUrl = new URL(`../src/tracks/${trackId}/score.js`, import.meta.url);
+const { buildScore } = await import(existsSync(scoreUrl) ? scoreUrl.href : `../src/tracks/${trackId}/analysis.js`);
 const score = buildScore(), beatSec = TRACK.tempo.spb(0);
 console.log(`${TRACK.no} ${TRACK.title}`);
 let failed = false;
