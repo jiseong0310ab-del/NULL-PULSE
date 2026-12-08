@@ -1,6 +1,7 @@
 import { Conductor, AudioScheduler } from '../engine/conductor.js';
 import { createAudioContext, loadTrackAudio } from '../engine/audio-loader.js';
 import { AudioCache, AUDIO_BUDGET, decodedBytes } from './audio-cache.js';
+import { playMusicalHit } from './musical-sfx.js';
 
 export class GameAudio {
   constructor(settings, { cacheSize = 3 } = {}) {
@@ -140,9 +141,17 @@ export class GameAudio {
     o.stop(when + duration + 0.01);
   }
 
+  /** Track- and pitch-aware RE:SYNC hit feedback (falls back to tone() when unhandled). */
+  musicalHit(event, options = {}) {
+    if (!playMusicalHit(this, event, options)) {
+      this.tone(event.rating, undefined, false, options.root ?? 65);
+    }
+  }
+
   disconnectTone(node) {
     node.o.onended = null;
     node.o.disconnect();
+    node.f?.disconnect();
     node.g.disconnect();
     this.tones.delete(node);
   }
