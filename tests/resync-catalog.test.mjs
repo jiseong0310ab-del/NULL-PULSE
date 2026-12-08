@@ -19,3 +19,18 @@ test('remaining four track candidates keep source onsets and hazards, using actu
   }
  }
 });
+
+import {releaseResync,resyncVersion} from '../src/chart/resync-release.js';
+import {performResync} from '../src/engine/rhythm/reference-player.js';
+import {arenaRect} from '../src/chart/geometry.js';
+test('rollout allowlist and AFTERLIGHT actual hazards across all three difficulties and four fields',async()=>{
+ assert.equal(resyncVersion('false-memory'),null);assert.equal(resyncVersion('zero-division'),null);assert.equal(resyncVersion('synaptic-error'),null);
+ const original=await TRACKS.find(t=>t.id==='afterlight').load(),converted=releaseResync(original);
+ for(const d of converted.difficulties){
+  assert.equal(d.chartVersion,resyncVersion('afterlight'));
+  for(const [w,h] of [[320,418],[390,664],[430,900],[669,1180]]){
+   const {result}=performResync({...converted,chart:d.chart,rhythm:d.rhythm,rhythmRules:d.rhythmRules},arenaRect(w,h));
+   assert.equal(result.counts.MISS,0,d.id+' '+w);assert.equal(result.hits,0,d.id+' '+w);
+  }
+ }
+});

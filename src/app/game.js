@@ -8,7 +8,7 @@ import { records } from '../engine/scoring.js';
 import { bindControls } from '../engine/controls.js';
 import { bindResync,eventAudioTime } from '../engine/rhythm/input.js';
 import { resyncRecords } from '../engine/rhythm/records.js';
-import { lostSignalV2,RESYNC_CHART_VERSION } from '../tracks/lost-signal/resync.js';
+import { releaseResync,resyncVersion } from '../chart/resync-release.js';
 import { GameAudio } from './audio.js';
 import { PosterStage } from './poster-stage.js';
 import { letter } from './lettering-dom.js';
@@ -59,8 +59,8 @@ const resyncQA=new URLSearchParams(location.search).has('resync-qa');
 let freshBest = null; // { track, difficulty } of the best the last stage set — marked NEW until the next stage
 let busy = false, listeningContext, previewRevision = 0, previewPending = false;
 const DIFFICULTY_IDS = ['normal', 'hard', 'expert'];
-const isResync=id=>id==='lost-signal'&&!qaPilot;
-const readBest=(id,d)=>isResync(id)?resyncRecords.get(id,d,RESYNC_CHART_VERSION):records.get(id,d);
+const isResync=id=>!!resyncVersion(id)&&!qaPilot;
+const readBest=(id,d)=>isResync(id)?resyncRecords.get(id,d,resyncVersion(id)):records.get(id,d);
 const libraryKey = 'nullpulse.v4.library';
 const lastPick = read(libraryKey, {});
 let chosen = typeof lastPick?.difficulty === 'string' ? lastPick.difficulty : 'normal';
@@ -207,7 +207,7 @@ async function commitEntry(i) {
   try {
     const loaded = await entry.load();
     if (request !== revision) return;
-    track = isResync(loaded.id)?{...loaded,difficulties:loaded.difficulties.map(lostSignalV2)}:loaded;
+    track = isResync(loaded.id)?releaseResync(loaded):loaded;
     choose(track.difficulties.find(d => d.id === chosen) ?? track.difficulties[0]);
     loading();
     autoPreview();
@@ -713,7 +713,7 @@ function frame(now) {
   lastFrame = now;
   const moving = session.state === 'playing' && session.clockReady;
   const t = moving ? paintTime : run.t;
-  if(resyncQA&&run.v2){canvas.dataset.songTime=String(t);canvas.dataset.judged=String(run.rhythm.events.size);canvas.dataset.coreX=String(run.player.x);canvas.dataset.coreY=String(run.player.y);canvas.dataset.grades=JSON.stringify(run.rhythm.counts);}
+  if(resyncQA&&run.v2){canvas.dataset.songTime=String(t);canvas.dataset.judged=String(run.rhythm.events.size);canvas.dataset.coreX=String(run.player.x);canvas.dataset.coreY=String(run.player.y);canvas.dataset.grades=JSON.stringify(run.rhythm.counts);canvas.dataset.events=JSON.stringify([...run.rhythm.events.values()].map(({id,rating,action})=>({id,rating,action})));}
   if (moving && session.mode === 'tutorial' && session.goal && t >= 0 && !session.passed &&
       LESSONS[lesson].id === 'drag' && run.player.dashAt === -Infinity && insideGoal(session.goal, run.rect, run.player)) {
     session.log.reached = true;

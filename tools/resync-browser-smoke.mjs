@@ -26,18 +26,20 @@ try{
   const {lostSignalV2}=await import('/src/tracks/lost-signal/resync.js');
   const {arenaRect,toPx}=await import('/src/chart/geometry.js');
   const r=arenaRect(w,h);
-  return lostSignalV2(TRACK.difficulties[0]).rhythm.filter(n=>n.type==='pulse'&&n.at<7).map(n=>{const [x,y]=toPx(r,n.x,n.y);return {at:n.at,x,y};});
+  return lostSignalV2(TRACK.difficulties[0]).rhythm.filter(n=>n.type==='pulse'&&n.at<7).map(n=>{const [x,y]=toPx(r,n.x,n.y);return {id:n.id,at:n.at,x,y};});
  },{w:bounds.width,h:bounds.height});
- let attempts=0;
+ const attempts=[];
  for(const n of targets){
   if(Number(await page.locator('#arena').getAttribute('data-song-time'))>n.at-.08)continue;
   await page.waitForFunction(t=>Number(document.querySelector('#arena').dataset.songTime)>=t,n.at-.045,{timeout:10000});
   await page.touchscreen.tap(bounds.x+n.x,bounds.y+n.y);
-  attempts++;
+  attempts.push(n.id);
  }
- const counts=JSON.parse(await page.locator('#arena').getAttribute('data-grades'));
- assert.ok(attempts>=4);
- assert.ok(counts.PERFECT+counts.GREAT+counts.GOOD+counts.BAD>=attempts-1,JSON.stringify(counts));
+ await page.waitForFunction(t=>Number(document.querySelector('#arena').dataset.songTime)>=t,targets.at(-1).at+.12,{timeout:10000});
+ const events=JSON.parse(await page.locator('#arena').getAttribute('data-events'));
+ assert.ok(attempts.length>=4);
+ const accepted=attempts.filter(id=>events.some(e=>e.id===id&&e.rating!=='MISS'));
+ assert.deepEqual(accepted,attempts,JSON.stringify(events));
  await page.click('#pause');await page.locator('#paused').waitFor({state:'visible'});
  await page.click('#resume');
  await page.waitForFunction(()=>!document.querySelector('#paused').open);
@@ -47,6 +49,12 @@ try{
  await page.click('#index-open');await page.locator('#index-playable [data-track="synaptic-error"] button').click();
  await page.waitForFunction(()=>document.querySelector('#track-number').textContent==='TR.02'&&!document.querySelector('#start').disabled);
  assert.ok(!(await page.locator('#track-meta').textContent()).includes('RE:SYNC'));
+ await page.click('#index-open');await page.locator('#index-playable [data-track="afterlight"] button').click();
+ await page.waitForFunction(()=>document.querySelector('#track-number').textContent==='TR.03'&&!document.querySelector('#start').disabled);
+ assert.match(await page.locator('#track-meta').textContent(),/RE:SYNC/);
+ await page.click('#start');await page.locator('#resync-dash').waitFor({state:'visible',timeout:25000});
+ await page.waitForFunction(()=>Number(document.querySelector('#arena').dataset.songTime)>0,{},{timeout:10000});
+ await page.click('#pause');await page.click('#pause-exit');
  assert.deepEqual(errors,[]);
- console.log('Production-page RE:SYNC smoke: actual audio + native taps '+(counts.PERFECT+counts.GREAT+counts.GOOD+counts.BAD)+'/'+attempts+', guide, pause/resume, legacy track selection, classic record preserved.');
+ console.log('Production-page RE:SYNC smoke: actual audio + exact-ID native taps '+accepted.length+'/'+attempts.length+', guide, pause/resume, legacy track, AFTERLIGHT V2 start, classic record preserved.');
 }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.kill();}
