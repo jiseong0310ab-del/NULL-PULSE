@@ -25,3 +25,9 @@ export function validateRhythmV2(notes){
  for(let i=1;i<spans.length;i++)if(spans[i][0]<=spans[i-1][1])throw new Error('Overlapping trace groups');
  return notes;
 }
+
+// Practice excludes traces cut by either boundary rather than generating orphan checkpoints.
+export function sliceRhythmV2(notes,start,end){
+ const groups=new Map();for(const n of notes)if(n.group){if(!groups.has(n.group))groups.set(n.group,[]);groups.get(n.group).push(n);}
+ return notes.filter(n=>n.at>=start&&n.at<end&&(!n.group||groups.get(n.group).every(p=>p.at>=start&&p.at<end)));
+}

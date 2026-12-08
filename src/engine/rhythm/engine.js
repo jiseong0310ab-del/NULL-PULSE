@@ -6,7 +6,7 @@ import {entryFraction} from './flow.js';
 
 export class RhythmV2 {
  constructor(notes){
-  validateRhythmV2(notes);
+  if(notes.length)validateRhythmV2(notes);
   this.notes=notes;this.events=new Map();this.settled=[];this.trace=null;
   this.counts={PERFECT:0,GREAT:0,GOOD:0,BAD:0,MISS:0};
   this.totalWeight=notes.length;this.earned=0;this.combo=0;this.maxCombo=0;
@@ -87,7 +87,7 @@ export class RhythmV2 {
    if(t>n.at+window+(n.type==='pulse'||n.type==='trace'?GRACE:0))out.push(this.settle(n,null,'TIMEOUT',t));
   }
   if(flow&&!this.events.has(flow.n.id))out.push(this.settle(flow.n,flow.error,'FLOW',t));
-  if(this.trace&&t>this.trace.end+WINDOWS['trace-point'][3])this.trace=null;
+  if(this.trace&&(t>this.trace.end+WINDOWS['trace-point'][3]||this.trace.points.every(n=>this.events.has(n.id))))this.trace=null;
   return out.filter(Boolean);
  }
  finish(){
