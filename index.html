@@ -56,6 +56,7 @@
         <div id="field" class="field">
           <canvas id="arena" aria-label="드래그로 이동, 플릭 또는 두 번 탭으로 대시"></canvas>
           <div id="training" hidden><b id="lesson-title"></b><span id="lesson-help"></span><button id="skip" type="button">건너뛰기</button><button id="tap-cal" type="button" hidden>박자 탭</button></div>
+          <button id="resync-dash" class="resync-dash" type="button" hidden aria-label="대시">DASH</button>
           <button id="pause" type="button" aria-label="일시정지"><span aria-hidden="true">Ⅱ</span></button>
           <div id="count" class="count" aria-hidden="true"></div>
           <div id="guide" class="guide" hidden><b>붉은 면은 치명적입니다</b><span>흰 선은 예고 · 드래그로 이동 · 플릭 또는 두 번 탭으로 대시</span></div>
@@ -97,6 +98,14 @@
       </div>
     </section>
   </main>
+
+  <dialog id="resync-guide" aria-labelledby="resync-title">
+    <div class="dialog-heading"><h2 id="resync-title">RE:SYNC / 01</h2><button data-close class="quiet short" type="button" aria-label="닫기">×</button></div>
+    <p class="resync-intro">음악을 연주하며 공간을 돌파하세요.</p>
+    <div class="resync-legend"><div><i class="pulse-mark">○</i><span><b>PULSE</b>링이 닫힐 때 터치해 순간이동.</span></div><div><i class="flow-mark">◇</i><span><b>FLOW</b>빈 곳을 드래그하고 코어로 마름모 통과.</span></div><div><i class="trace-mark">○—○</i><span><b>TRACE</b>시작점을 누른 채 연결선을 박자에 맞춰 따라가기.</span></div></div>
+    <p class="practice-note">DASH는 회피 보조. 노트 MISS는 체력을 줄이지 않습니다. 피격은 별도입니다.</p>
+    <button id="resync-start" class="primary" type="button">플레이 시작 →</button>
+  </dialog>
 
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="dialog-heading"><h2 id="settings-title">설정</h2><button data-close class="quiet short" type="button" aria-label="닫기">×</button></div>

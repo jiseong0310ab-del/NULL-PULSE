@@ -21,6 +21,7 @@ import * as S from './shapes.js';
 import * as T from './lettering.js';
 import { drawHUD } from './poster-hud.js';
 import { drawPulseNotes } from './pulse-notes.js';
+import { drawResyncNotes } from './resync-notes.js';
 import { expoOut } from './motion.js';
 import { contrast } from './theme.js';
 
@@ -166,7 +167,8 @@ export class ArenaRenderer {
       else if (e.type === 'orb') this.drawOrb(e, t, scheme);
     }
 
-    drawPulseNotes(main, rect, t, s, st, accentOf(tr));
+    if(tr.rhythmRules==='resync-1')drawResyncNotes(main,rect,t,s,st);
+    else drawPulseNotes(main, rect, t, s, st, accentOf(tr));
 
     // ---- FX + player
     if (s.player) this.drawTear(s, t, st);

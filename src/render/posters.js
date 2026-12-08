@@ -562,7 +562,7 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
     });
   }
   // ---- data block: judgement distribution, timing balance, combo line
-  const counts = o.counts, total = counts ? counts.PERFECT + counts.GREAT + counts.GOOD + counts.MISS : 0;
+  const counts = o.counts, total = counts ? counts.PERFECT + counts.GREAT + counts.GOOD + (counts.BAD??0) + counts.MISS : 0;
   if (counts && total) {
     const reveal = settle ? 1 : V.expoOut(clamp((t - 0.45) / 0.6, 0, 1));
     let y = H * 0.625;
@@ -572,7 +572,7 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
     p.micro(`ACCURACY ${(100 * (o.accuracy ?? 0)).toFixed(1)}%`, mx, y, { size: ms * 1.15, fill: fg });
     p.micro(`SYNC RATE ${(100 * (o.syncRate ?? 0)).toFixed(1)}%`, mx + cw, y, { size: ms * 1.15, fill: fg, align: 'right' });
     y += ms * 0.7;
-    const bh = H * 0.026, grades = [['PERFECT', fg, 'solid'], ['GREAT', fg, 'stencil'], ['GOOD', fg, 'wire'], ['MISS', acc, 'solid']];
+    const bh = H * 0.026, grades = [['PERFECT', fg, 'solid'], ['GREAT', fg, 'stencil'], ['GOOD', fg, 'wire'], ...(counts.BAD===undefined?[]:[['BAD',acc,'wire']]), ['MISS', acc, 'solid']];
     let x = mx;
     for (const [name, col, style] of grades) {
       const w = cw * counts[name] / total * reveal;
@@ -586,7 +586,7 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
     p.rect(mx, y + bh + 2, cw, 1, { fill: fg, alpha: 0.4 });
     y += bh + ms * 1.55;
     const cols = grades.map(([name]) => `${name} ${counts[name]}`);
-    cols.forEach((label, i) => p.micro(label, mx + cw * i / 4, y, { size: ms, fill: i === 3 && counts.MISS ? accText : fg }));
+    cols.forEach((label, i) => p.micro(label, mx + cw * i / grades.length, y, { size: grades.length===5?ms*.82:ms, fill: i === grades.length-1 && counts.MISS ? accText : fg }));
     // EARLY | LATE balance
     y += ms * 1.4;
     const early = o.early ?? 0, late = o.late ?? 0, timed = Math.max(1, early + late), mid = mx + cw / 2, half = cw * 0.32;
@@ -600,7 +600,7 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
     y += ms * 1.9;
     const phases = o.phases ? `${o.phaseBreaks ?? 0}/${o.phases}` : String(o.phaseBreaks ?? 0);
     p.micro(`MAX COMBO ${o.maxCombo ?? 0}`, mx, y, { size: ms, fill: fg });
-    p.micro(`PHASE BREAK ${phases}`, mx + cw / 2, y, { size: ms, fill: fg, align: 'center' });
+    p.micro(o.rules==='resync-1'?([o.fc?'FC':'',o.ap?'AP':'',o.noHit?'NH':''].filter(Boolean).join(' / ')||'RE:SYNC'):`PHASE BREAK ${phases}`, mx + cw / 2, y, { size: ms, fill: fg, align: 'center' });
     p.micro(`HIT ${o.hits ?? 0}`, mx + cw, y, { size: ms, fill: o.hits ? accText : fg, align: 'right' });
   }
   // score + meta

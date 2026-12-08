@@ -27,7 +27,7 @@ export function duration(sec) {
 export function recordSummary(record, legacy = null) {
   if (!record) return { played: false, rank: null, score: null, accuracy: null, maxCombo: null, noHit: null, cleared: null, legacy: legacy ? { rank: legacy.rank, score: Number(legacy.score) } : null };
   const known = v => (Number.isFinite(v) ? v : null);
-  const s = record.rank === 'S';
+  const s = record.rank === 'S' && record.rules !== 'resync-1';
   return {
     played: true,
     rank: record.rank ?? null,

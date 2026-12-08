@@ -393,3 +393,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 :root[data-ground="paper"] #training { background: #f7f8f6; color: #101418; border: 1px solid #b9cad8; border-left: 4px solid var(--accent); }
 :root[data-ground="paper"] .section-map i { background: #101418; }
 :root[data-ground="paper"] .section-map i + i { border-left-color: #f7f8f6; }
+
+/* RE:SYNC pilot: independent dash and compact shape legend. */
+.resync-dash{position:absolute;right:9px;bottom:8px;z-index:3;min-height:42px;min-width:76px;padding:6px 12px;border:1px solid var(--paper);background:var(--ink);color:var(--paper);font:800 .7rem var(--mono);touch-action:none}
+.resync-dash[hidden]{display:none}.resync-intro{font-size:.86rem;margin:0 0 14px}.resync-legend{display:grid;gap:12px;margin:14px 0}.resync-legend>div{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center}.resync-legend i{font:600 24px var(--mono);text-align:center;color:var(--accent);border:1px solid currentColor;padding:9px 0}.resync-legend span{font-size:.8rem;line-height:1.5}.resync-legend b{display:block;font:800 .78rem var(--mono);margin-bottom:3px}

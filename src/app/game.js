@@ -6,6 +6,9 @@ import { ArenaRenderer } from '../render/arena-renderer.js';
 import { StageRun, MAX_CLOCK_GAP } from '../engine/stage.js';
 import { records } from '../engine/scoring.js';
 import { bindControls } from '../engine/controls.js';
+import { bindResync,eventAudioTime } from '../engine/rhythm/input.js';
+import { resyncRecords } from '../engine/rhythm/records.js';
+import { lostSignalV2,RESYNC_CHART_VERSION } from '../tracks/lost-signal/resync.js';
 import { GameAudio } from './audio.js';
 import { PosterStage } from './poster-stage.js';
 import { letter } from './lettering-dom.js';
@@ -55,6 +58,8 @@ const qaPilot = new URLSearchParams(location.search).has('autopilot') ? import('
 let freshBest = null; // { track, difficulty } of the best the last stage set — marked NEW until the next stage
 let busy = false, listeningContext, previewRevision = 0, previewPending = false;
 const DIFFICULTY_IDS = ['normal', 'hard', 'expert'];
+const isResync=id=>id==='lost-signal'&&!qaPilot;
+const readBest=(id,d)=>isResync(id)?resyncRecords.get(id,d,RESYNC_CHART_VERSION):records.get(id,d);
 const libraryKey = 'nullpulse.v4.library';
 const lastPick = read(libraryKey, {});
 let chosen = typeof lastPick?.difficulty === 'string' ? lastPick.difficulty : 'normal';
@@ -177,7 +182,7 @@ function showEntry(i) {
   applyTheme(entry.theme);
   root.dataset.entrance = uiOf(entry.theme).entrance;
   $('track-number').textContent = `TR.${entry.no}`;
-  $('track-meta').textContent = `${entry.bpm} BPM · ${duration(entry.lengthSec)} · ${entry.genre}`;
+  $('track-meta').textContent = `${entry.bpm} BPM · ${duration(entry.lengthSec)} · ${entry.genre}${isResync(entry.id)?' · RE:SYNC':''}`;
   songTitle(entry);
   // records can have changed since the last visit (a stage just ended): always re-read them
   if (track?.id === entry.id) renderDifficulties(entry, track.difficulties.map(difficultyView));
@@ -201,7 +206,7 @@ async function commitEntry(i) {
   try {
     const loaded = await entry.load();
     if (request !== revision) return;
-    track = loaded;
+    track = isResync(loaded.id)?{...loaded,difficulties:loaded.difficulties.map(lostSignalV2)}:loaded;
     choose(track.difficulties.find(d => d.id === chosen) ?? track.difficulties[0]);
     loading();
     autoPreview();
@@ -222,7 +227,7 @@ function renderDifficulties(entry, list) {
   const hadFocus = $('difficulties').contains(document.activeElement);
   if (!list.some(d => d.id === chosen)) chosen = list[0].id;
   $('difficulties').replaceChildren(...list.map(d => {
-    const r = recordSummary(records.get(entry.id, d.id));
+    const r = recordSummary(readBest(entry.id, d.id));
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('role', 'radio');
@@ -253,14 +258,14 @@ function pick(entry, list, id) {
 
 /** What the record store knows for this chart — unknown fields stay "—", never invented. */
 function renderBest(entry, id) {
-  const stored = records.get(entry.id, id);
-  const r = recordSummary(stored, records.legacy(entry.id, id));
+  const stored = readBest(entry.id,id);
+  const r = recordSummary(stored, isResync(entry.id)?records.get(entry.id,id):records.legacy(entry.id, id));
   const box = $('best');
   // a best played on an earlier chart generation of this track (re-chart / re-sync): shown, marked
-  const stale = track?.id === entry.id && records.stale(stored, records.chartTag(track));
+  const stale = !isResync(entry.id)&&track?.id === entry.id && records.stale(stored, records.chartTag(track));
   const prior = stored?.previous ? `<span class="legacy" title="이전 채보 버전의 기록 · 보존됨">이전 채보 ${stored.previous.rank} · ${Number(stored.previous.score).toLocaleString('ko-KR')}</span>` : '';
   // a v2 (graze-scored) best is kept read-only and shown apart: it is never compared with v3 scores
-  const legacy = r.legacy ? `<span class="legacy" title="이전 채점 방식(v2)의 기록 · 보존됨">v2 ${r.legacy.rank} · ${r.legacy.score.toLocaleString('ko-KR')}</span>` : '';
+  const legacy = r.legacy ? `<span class="legacy" title="이전 채점 방식(v2)의 기록 · 보존됨">${isResync(entry.id)?'CLASSIC':'v2'} ${r.legacy.rank} · ${r.legacy.score.toLocaleString('ko-KR')}</span>` : '';
   if (!r.played) {
     box.innerHTML = `<p class="unplayed"><b>NOT PLAYED</b><span>이 난이도의 기록이 아직 없습니다</span></p>${legacy ? `<p class="flags">${legacy}</p>` : ''}`;
     return;
@@ -381,7 +386,7 @@ async function start(mode = 'stage', section = null) {
   $('paused').close();
   audio.stop();
   if (session) session.state = 'loading';
-  const song = { ...track, chart: difficulty.chart, rhythm: difficulty.rhythm };
+  const song = { ...track, chart: difficulty.chart, rhythm: difficulty.rhythm, rhythmRules: ['stage','practice'].includes(mode)?difficulty.rhythmRules:undefined };
   let goal = null;
   if (mode === 'tutorial') {
     const lessonChart = trainingChart(song, lesson);
@@ -436,6 +441,9 @@ async function start(mode = 'stage', section = null) {
     } : null;
     session.goal = goal;
     session.log = { reached: false, dashes: [], rhythm: run.rhythm };
+    $('resync-dash').hidden=!run.v2;
+    canvas.setAttribute('aria-label',run.v2?'원형 터치, 마름모 이동 수집, 연결된 원 궤적 추적':'드래그로 이동, 플릭 또는 두 번 탭으로 대시');
+    $('guide').querySelector('span').textContent=run.v2?'○ 터치 · ◇ 이동 수집 · 연결선 따라가기':'흰 선은 예고 · 드래그로 이동 · 플릭 또는 두 번 탭으로 대시';
     $('training').hidden = !['tutorial','calibration'].includes(mode);
     $('tap-cal').hidden = mode !== 'calibration';
     $('skip').hidden = mode !== 'tutorial';
@@ -568,13 +576,37 @@ function aimedDash(via, act) {
   return ok;
 }
 
-const resetInput = bindControls(canvas, {
-  ready: () => advanceInput(),
+const resetLegacy = bindControls(canvas, {
+  ready: () => !session?.run?.v2 && advanceInput(),
   drag: (x, y) => session.run.drag(x,y),
   dashTo: (x, y, stamp) => aimedDash('tap', run => run.dashTo(x, y, inputTime(stamp))),
   dash: (x, y, stamp) => aimedDash('flick', run => run.dash(x, y, inputTime(stamp))),
   release: () => session?.run.release(),
 });
+
+// Same snapshot for timestamp mapping and physical advance; fixed tick can lag ≤4.17ms.
+function resyncSnapshot(stamp){
+ if(!session?.run?.v2||session.state!=='playing'||!session.clockReady||!audio.conductor.playing)return null;
+ const now=audio.conductor.audibleTime(),t=eventAudioTime(stamp,performance.now(),now,performance.timeOrigin);
+ if(t===null)return null;
+ if(!advanceInput(now))return null;
+ return t;
+}
+const resetResync=bindResync(canvas,{
+ snapshot:resyncSnapshot,
+ down:e=>session?.run.tap(e),
+ traceMove:e=>session?.run.traceMove(e),
+ drag:(dx,dy)=>session?.run.drag(dx,dy),
+ release:()=>session?.run.release(),
+ releasePointer:id=>session?.run.releasePointer(id),
+ resetTrace:()=>session?.run.resetRhythmInput(),
+});
+const resetInput=()=>{resetLegacy();resetResync();};
+function v2Dash(e){
+ const t=resyncSnapshot(e.timeStamp);if(t!==null)session.run.dash(0,0,t);
+}
+$('resync-dash').addEventListener('pointerdown',e=>{e.preventDefault();v2Dash(e);});
+$('resync-dash').addEventListener('click',e=>{if(e.detail===0)v2Dash(e);});
 
 function checkLesson() {
   if (session?.mode !== 'tutorial' || session.passed) return;
@@ -598,10 +630,10 @@ function finishTutorial() {
   start();
 }
 
-function advanceInput() {
+function advanceInput(now) {
   if (session?.state !== 'playing' || !session.clockReady || !audio.conductor.playing) return false;
   if (performance.now() - lastFrame > MAX_CLOCK_GAP * 1000) return stall();
-  const t = audio.conductor.audibleTime();
+  const t = now??audio.conductor.audibleTime();
   if (!session.run.advance(t)) return stall();
   if (session.run.result) { complete(); return false; }
   return true;
@@ -692,9 +724,9 @@ function frame(now) {
   if (entry && beatNow >= entry.to) session.entry = null;
   arena.draw(t, {
     entry: session.entry ? (ctx, W, H) => drawEntry(ctx, W, H, (beatNow - entry.from) / (entry.to - entry.from), entry.art, entry) : null,
-    game: true, track: song, low: choice, reduced: motion(), flash: settings.flash && !motion(),
+    game: true, track: song, low: choice, reduced: motion(), flash: !run.v2 && settings.flash && !motion(),
     bass: moving && !choice ? audio.bass() : 0, hud,
-    notes: run.rhythm.visible(t), resolved: run.rhythm.resolved(t), goal: session.goal, player: run.player, lastHitT: run.lastHitT, clearT: song.clearAt, mercyUntil: run.keeper.mercyUntil,
+    notes: run.rhythm.visible(t), resolved: run.rhythm.resolved(t), trace:run.v2?run.rhythm.trace:null, goal: session.goal, player: run.player, lastHitT: run.lastHitT, clearT: song.clearAt, mercyUntil: run.keeper.mercyUntil,
     invertUntil: t >= accent ? accent + 0.055 : -Infinity,
   });
   paintHUD(run, t, hud);
@@ -751,7 +783,7 @@ function complete() {
   session.state = 'over';
   audio.stop();
   resetInput();
-  const { newBest } = session.autopilot ? { newBest: false } : records.put(track.id, difficulty.id, result, records.chartTag(track));
+  const { newBest } = session.autopilot ? { newBest: false } : run.v2 ? resyncRecords.put(track.id,difficulty.id,result,difficulty.chartVersion) : records.put(track.id, difficulty.id, result, records.chartTag(track));
   freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: difficulty.id } : null;
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');
@@ -772,7 +804,8 @@ function complete() {
     ['RHYTHM COMBO', result.combo], ['MAX COMBO', result.maxCombo],
     ['ACCURACY', (100*result.accuracy).toFixed(1)+'%'], ...Object.entries(result.counts),
     ['EARLY / LATE', result.early+' / '+result.late], ['GRAZE', result.grazed],
-    ['PHASE BREAK', result.phaseBreaks],
+    ...(run.v2?Object.entries(result.byType).map(([k,v])=>[k.toUpperCase(),v===null?'—':(100*v).toFixed(1)+'%']):[['PHASE BREAK', result.phaseBreaks]]),
+    ...(run.v2?[['MEDALS',[result.fc?'FC':'',result.ap?'AP':'',result.noHit?'NH':'',result.nullSync?'NULL//SYNC':''].filter(Boolean).join(' · ')||'—']]:[]),
     ...(result.holdTotal ? [['HOLD NODE', `${result.holds}/${result.holdTotal}`]] : []),
     ['INTEGRITY', run.keeper.integrityLeft+'/4'],
     ['진행률', Math.floor(result.progress*100)+'%'],
@@ -805,7 +838,7 @@ function complete() {
   resultState = { rank: result.rank, score: result.score, title: song.title, no: song.no, track: song.id, difficulty: difficulty.label, level: difficulty.level,
     newBest: mode === 'stage' && newBest, noHit: mode === 'stage' && result.noHit, practice: mode !== 'stage', progress: result.progress,
     syncRate: result.syncRate, accuracy: result.accuracy, counts: result.counts, early: result.early, late: result.late,
-    maxCombo: result.maxCombo, phaseBreaks: result.phaseBreaks, phases: mode === 'stage' ? phases : undefined, hits: result.hits, accent: song.theme?.accent,
+    rules:result.rules, fc:result.fc, ap:result.ap, maxCombo: result.maxCombo, phaseBreaks: result.phaseBreaks, phases: mode === 'stage' ? phases : undefined, hits: result.hits, accent: song.theme?.accent,
     date: new Date().toISOString().slice(0, 10).replace(/-/g, '.') };
   posters.result.stop();
   show('result');
@@ -914,6 +947,9 @@ $('settings-calibrate').onclick = () => { $('settings').close(); start('calibrat
 $('next-track').onclick = () => browse(selection + 1);
 $('start').onclick = () => {
   lessonRetry = false;
+  if(difficulty?.rhythmRules==='resync-1'){
+    if(!read('nullpulse.resync.guide',false))$('resync-guide').showModal();else start('stage');return;
+  }
   const doneCore = read(tutorialKey, false);
   const hasHold = !!difficulty?.rhythm?.some(n => n.type === 'hold');
   if (!doneCore) {
@@ -926,7 +962,8 @@ $('start').onclick = () => {
     start('stage');
   }
 };
-$('tutorial').onclick = () => { lesson = 0; lessonRetry = false; start('tutorial'); };
+$('tutorial').onclick = () => { if(difficulty?.rhythmRules==='resync-1'){$('practice-picker').close();$('resync-guide').showModal();return;} lesson = 0; lessonRetry = false; start('tutorial'); };
+$('resync-start').onclick=()=>{$('resync-guide').close();store('nullpulse.resync.guide',true);start('stage');};
 $('skip').onclick = finishTutorial;
 $('calibrate').onclick = () => start('calibration');
 $('tap-cal').onpointerdown = e => {
