@@ -16,6 +16,7 @@ Two files remain contact-sheet preview candidates. Keyart, stage and echo have b
 | phantom-keyart.jpg | 1254×1254 (independent) | 2048×2048 |
 | phantom-stage.jpg | 1086×1448 (independent) | 1536×2048 |
 | phantom-echo.png | 1086×1448 RGBA (independent) | 1536×2048 true alpha |
+| phantom-vocal.png | 1086×1448 RGBA (independent) | 1536×2048 true alpha |
 | phantom-poster.jpg | 401×501 | 1600×2000 |
 | phantom-climax.jpg | 376×501 | 1536×2048 |
 
@@ -35,3 +36,9 @@ Independently render key art, full-body stage, divergent eyes-closed transparent
 - Echo: original 1086×1448 RGBA PNG (3:4), 1157435 bytes. Independent eyes-closed full-figure memory echo; same hair clips, headphones and asymmetric jacket. No background plate or baked-in checkerboard. Alpha histogram verified: 1096549 fully transparent pixels, 475367 partially transparent pixels, 612 opaque pixels; all four corners alpha 0. Existing renderer controls the final overlay opacity; device legibility still needs review.
 - Verified original PNG SHA-256 `1203e7a3e42ef210d4700cac36692058a5f423c5408ed7eab30915911e1166f8` and Git blob `95ce1287ff1eff85f3cd94f0c5052b2b05e9d094`. Native 1536×2048 target remains unmet; no upscaling. Existing echo loading path retained; no gameplay changes.
 - Next independent asset: phantom-vocal.png; new renderer integration required.
+
+## Independent art pass 04
+- Vocal: original 1086×1448 RGBA PNG, 2553697 bytes; independent emotional upper-body portrait with the two hair clips and neck headphones. Alpha histogram: 414298 fully transparent, 1158151 partially transparent and 79 opaque pixels. Native resolution target remains unmet; no upscale.
+- Verified original SHA-256 `5009b82ec602e01737797cb39590c25655ec5aec5bf0aaebb986e2c347ac3c39` and Git blob `37bae2aabc31db139ee52646178a50e4de380788`.
+- Renderer: load vocal plate and blend it within the existing stage alpha budget during analyzed vocal phrases in ROOM, DEJA-VU and LATENT only, with 350ms phrase attack/release. No vocal drawing in low-quality or EXPOSURE mode. Existing stage fallback, note/hazard layering and scoring/audio unchanged. JS syntax smoke check (module imports and import.meta adapted for parser) passed; real browser/mobile visual and performance tests pending.
+- Next independent asset: phantom-climax.jpg.
