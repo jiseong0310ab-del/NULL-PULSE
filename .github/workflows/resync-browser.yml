@@ -5,6 +5,7 @@ on:
       - 'src/**'
       - 'index.html'
       - 'tools/resync-browser-smoke.mjs'
+      - 'tools/resync-gestures-smoke.mjs'
       - '.github/workflows/resync-browser.yml'
 permissions:
   contents: read
@@ -25,3 +26,4 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node tools/resync-browser-smoke.mjs
+      - run: node tools/resync-gestures-smoke.mjs
