@@ -104,14 +104,16 @@ export class Library {
       const li = document.createElement('li'), el = document.createElement(playable ? 'button' : 'div');
       li.className = playable ? 'index-row' : 'index-row production';
       li.dataset.track = entry.id;
+      li.dataset.act = entry.act ?? '';
       if (playable) { el.type = 'button'; el.addEventListener('click', () => { this.$('index').close(); this.select(i); }); }
       const t = entry.theme;
       const swatch = `<i class="swatch" style="--a:${t.accent};--b:${t.second ?? t.paper};--g:${t.ground === 'paper' ? t.paper : t.ink}"></i>`;
+      const actLabel = entry.act === 'CODA' ? 'CODA' : `ACT ${entry.act ?? 'I'}`;
       const facts = playable
         ? `${entry.bpm} BPM · ${duration(entry.lengthSec)} · ${entry.genre}`
-        : `${entry.bpm} BPM (계획) · ${entry.key}`;
+        : `${entry.bpm} BPM (계획) · ${entry.key}${entry.genre ? ` · ${entry.genre}` : ''}`;
       el.innerHTML = `<b class="no">${entry.no}</b>${swatch}<span class="name"></span><small class="facts"></small>` +
-        (playable ? '<span class="state">PLAYABLE</span>' : '<span class="state">IN PRODUCTION</span>');
+        `<span class="badges"><span class="act-tag">${actLabel}</span><span class="state">${playable ? 'PLAYABLE' : 'IN PRODUCTION'}</span></span>`;
       el.querySelector('.name').textContent = entry.title;
       el.querySelector('.facts').textContent = facts;
       li.append(el);
@@ -121,9 +123,41 @@ export class Library {
     this.$('index-production').replaceChildren(...this.production.map((e, i) => row(e, i, false)));
     this.$('index-playable-count').textContent = String(this.shelf.length).padStart(2, '0');
     this.$('index-production-count').textContent = String(this.production.length).padStart(2, '0');
+    const filterBar = this.$('index-acts');
+    if (filterBar && !filterBar.dataset.bound) {
+      filterBar.dataset.bound = '1';
+      filterBar.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        this.filterIndexAct(btn.dataset.act);
+      });
+    }
+  }
+
+  filterIndexAct(act = 'ALL') {
+    const filterBar = this.$('index-acts');
+    if (filterBar) {
+      for (const b of filterBar.querySelectorAll('button[data-act]')) {
+        b.setAttribute('aria-pressed', String(b.dataset.act === act));
+      }
+    }
+    let playableShown = 0, prodShown = 0;
+    for (const li of this.$('index-playable').children) {
+      const show = act === 'ALL' || li.dataset.act === act;
+      li.hidden = !show;
+      if (show) playableShown++;
+    }
+    for (const li of this.$('index-production').children) {
+      const show = act === 'ALL' || li.dataset.act === act;
+      li.hidden = !show;
+      if (show) prodShown++;
+    }
+    this.$('index-playable-count').textContent = String(playableShown).padStart(2, '0');
+    this.$('index-production-count').textContent = String(prodShown).padStart(2, '0');
   }
 
   openIndex() {
+    this.filterIndexAct('ALL');
     for (const [i, li] of [...this.$('index-playable').children].entries()) li.firstChild.setAttribute('aria-current', String(i === this.focus));
     this.$('index').showModal();
   }
@@ -134,6 +168,8 @@ export class Library {
     this.mark(i);
     requestAnimationFrame(() => { this.centre(i, true); this.commit(); });
     this.backdrop.play();
+    // Synchronously paint frame 0 after sizing so { alpha: false } never flashes #000 on paper tracks
+    this.backdrop.draw(1e9);
   }
 
   leave() {
@@ -145,7 +181,20 @@ export class Library {
   resume() {
     if (!this.visible) return;
     this.backdrop.play();
+    this.backdrop.draw(1e9);
     this.stages[this.focus]?.play();
+  }
+
+  /** Repaint the active album cover and backdrop immediately (e.g. PHANTOM pilot toggle / plate load). */
+  repaintFocus() {
+    if (!this.visible) return;
+    this.backdrop.measure();
+    this.backdrop.draw(1e9);
+    const stage = this.stages[this.focus];
+    if (stage) {
+      stage.measure();
+      stage.draw(1e9);
+    }
   }
 
   /** Move the shelf to album `i` (wraps); the scroll handler commits when it arrives. */

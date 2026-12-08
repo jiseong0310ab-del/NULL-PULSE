@@ -42,6 +42,8 @@ export class ArenaRenderer {
     this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false });
     this.particles = Array.from({ length: 72 }, () => ({ until: -Infinity }));
     this.particleCursor = 0;
+    this.ripples = Array.from({ length: 12 }, () => ({ until: -Infinity }));
+    this.rippleCursor = 0;
     this.W = 390; this.H = 600; this.dpr = 1; this.rect = arenaRect(390, 600);
     this.memo = {};
   }
@@ -60,12 +62,18 @@ export class ArenaRenderer {
 
   resetEffects() {
     for (const p of this.particles) p.until = -Infinity;
+    for (const r of this.ripples) r.until = -Infinity;
     this.memo = {};
   }
 
   /** Judgement feedback from StageRun: pixel shards + a remembered event for local FX. */
   burst(x, y, t, kind, low) {
     if (kind === 'just' || kind === 'hit') this.memo.impact = { kind, t, x, y };
+    if (!low && (kind === 'just' || kind === 'good')) {
+      const rp = this.ripples[this.rippleCursor++ % this.ripples.length];
+      rp.x = x; rp.y = y; rp.start = t; rp.until = t + (kind === 'just' ? 0.34 : 0.24);
+      rp.maxR = kind === 'just' ? 44 : 28; rp.hot = kind === 'just';
+    }
     const n = low ? 5 : kind === 'just' ? 22 : kind === 'graze' ? 6 : 12;
     for (let i = 0; i < n; i++) {
       const p = this.particles[this.particleCursor++ % this.particles.length];
@@ -80,6 +88,17 @@ export class ArenaRenderer {
   drawParticles(t, sch) {
     const { ctx } = this;
     ctx.save(); ctx.lineWidth = 1;
+    // Player-triggered resonance ripples (distinct from automatic music world motion)
+    for (const rp of this.ripples) {
+      if (t < rp.start || t >= rp.until || !Number.isFinite(rp.until)) continue;
+      const u = (t - rp.start) / (rp.until - rp.start), fade = 1 - ease(u);
+      const r = 10 + expoOut(u) * rp.maxR;
+      ctx.globalAlpha = (rp.hot ? 0.42 : 0.26) * fade;
+      ctx.strokeStyle = rp.hot ? (contrast(this.accent ?? SIGNAL, sch.bg) < 3 ? sch.fg : this.accent ?? SIGNAL) : sch.fg;
+      ctx.lineWidth = rp.hot ? 1.5 : 1;
+      ctx.beginPath(); ctx.arc(rp.x, rp.y, r, 0, TAU); ctx.stroke();
+    }
+    ctx.lineWidth = 1;
     for (const p of this.particles) {
       if (t < p.start || t >= p.until || !Number.isFinite(p.until)) continue;
       const age = t - p.start, k = 1 - age / (p.until - p.start);
@@ -715,7 +734,7 @@ export class ArenaRenderer {
     ctx.restore();
     ctx.save();
     ctx.translate(p.x + shake, p.y);
-    ctx.globalAlpha = t < (s.mercyUntil ?? -Infinity) ? (Math.floor(t * 20) % 2 ? 0.35 : 0.75) : 1;
+    ctx.globalAlpha = t < (s.mercyUntil ?? -Infinity) ? (motion ? (Math.floor(t * 20) % 2 ? 0.35 : 0.75) : 0.55) : 1;
     const base = ctx.globalAlpha;
     // halo disc
     ctx.fillStyle = sch.bg; ctx.beginPath(); ctx.arc(0, 0, CORE + 7.5, 0, TAU); ctx.fill();

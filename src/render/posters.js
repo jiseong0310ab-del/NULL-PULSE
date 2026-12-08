@@ -444,17 +444,17 @@ export const RESULT_ART = { 'lost-signal': lostSignalResult, 'synaptic-error': s
  */
 export function titlePoster(p, W, H, t = 1e9, o = {}) {
   const settled = t > 1e8, beat = 60 / 130, b = t / beat;
-  const te = settled ? 1e9 : t * (o.speed ?? 1), power = o.intensity ?? 1, enter = clamp(te / 1.2, 0, 1);
-  const ex = o.exit == null ? 0 : clamp(o.exit / 0.42, 0, 1), xe = V.backIn(ex, 1.2);
+  const te = settled ? 1e9 : t * (o.speed ?? 1), power = o.intensity ?? 1, enter = clamp(te / 0.85, 0, 1);
+  const ex = o.exit == null ? 0 : clamp(o.exit / 0.36, 0, 1), xe = V.backIn(ex, 1.2);
   p.rect(0, 0, W, H, { fill: INK });
   for (let i = 1; i < 8; i++) p.rect(W * i / 8, 0, 1, H, { fill: PAPER, alpha: 0.05 * (1 - ex) });
   // pink mass, lower right — on exit it contracts toward where the album will be
-  const dr = W * 0.62 * V.backOut(clamp((te - 0.15) / 0.7, 0, 1), 1.3) * (1 - xe * 0.85);
+  const dr = W * 0.62 * V.backOut(clamp((te - 0.1) / 0.52, 0, 1), 1.3) * (1 - xe * 0.85);
   const dx = lerp(W * 0.92, W * 0.5, V.smooth(ex)), dy = lerp(H * 0.8, H * 0.3, V.smooth(ex));
   p.disc(dx, dy, dr, { fill: SIGNAL });
   if (!ex) p.group({ clip: [W * 0.3, H * 0.5, W * 0.7, H * 0.5] }, q => q.dots(W * 0.3, H * 0.5, W * 0.7, H * 0.5, { cell: 9, fill: INK, from: 2, alpha: 0.4 }));
   // the arc grows in, then advances one segment every two beats (rhythmic hold); on exit it drops
-  const grow = settled ? 1 : clamp(0.25 + enter * 0.6 + (Math.floor(b / 2) % 8) / 40, 0, 1);
+  const grow = settled ? 1 : clamp(0.32 + enter * 0.56 + (Math.floor(b / 2) % 8) / 40, 0, 1);
   // on a wide screen the arc is sized by height, so it stays under the copy instead of climbing into it
   const wide = W > H * 1.25, R = wide ? H * 0.2 : Math.min(W * 0.86, H * 0.36), wMax = wide ? H * 0.07 : W * 0.16;
   p.group({ translate: [0, xe * H * 0.5], alpha: 1 - ex }, q => signalFigure(q, { ox: -W * 0.04, oy: H * 0.99, R, wMax, grow, seed: 5, broken: 12 }));
@@ -462,21 +462,28 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
   const size = T.fit('PULSE', H * 0.2, W * 0.94);
   const asm = ex ? (gi, pi) => ({ dx: (hash(gi, pi) - 0.5) * W * 1.1 * xe, dy: (hash(pi, gi) - 0.35) * H * 0.7 * xe, r: (hash(gi, pi, 7) - 0.5) * 2.4 * xe })
     : settled ? null : (gi, pi) => {
-      const q = clamp((te - 0.1 - hash(gi, pi, 4) * 0.5) / 0.35, 0, 1);
+      const q = clamp((te - 0.06 - hash(gi, pi, 4) * 0.36) / 0.28, 0, 1);
       if (q <= 0) return null;
       const j = (1 - V.backOut(q, 2)) * power;
-      return { dx: (hash(gi, pi) - 0.5) * 120 * j, dy: (hash(pi, gi) - 0.5) * 80 * j };
+      return { dx: (hash(gi, pi) - 0.5) * 110 * j, dy: (hash(pi, gi) - 0.5) * 72 * j };
     };
   const slash = T.fit('//', H * 0.5, W * 0.42);
-  const drop = (settled ? 0 : -H * 0.6 * power * (1 - V.backOut(clamp((te - 0.25) / 0.45, 0, 1), 1.6))) + xe * H;
+  const drop = (settled ? 0 : -H * 0.55 * power * (1 - V.backOut(clamp((te - 0.18) / 0.36, 0, 1), 1.6))) + xe * H;
   const snap = settled || ex ? 0 : (b % 4 < 0.12 ? 6 : 0);
   p.word('//', W * 0.98 + snap, H * 0.05 + drop, slash, { align: 'right', fill: SIGNAL });
   p.word('NULL', W * 0.05, H * 0.07, size * 1.08, { fill: PAPER, part: asm });
   p.word('PULSE', W * 0.05, H * 0.07 + size * 1.08 + size * 0.12, size, { fill: PAPER, mode: 'stencil', gap: Math.max(2, size * 0.03), part: asm });
   const y = H * 0.07 + size * 2.4;
   p.group({ alpha: 1 - ex }, q => {
-    q.rect(W * 0.05, y, W * 0.5, 4, { fill: PAPER });
-    q.micro('RHYTHM ACTION / EXPERIMENTAL SIGNAL', W * 0.05, y + 18, { size: 9, fill: PAPER });
+    // Rhythmic signal telemetry strip above the title rule
+    const barW = W * 0.5;
+    for (let i = 0; i < 16; i++) {
+      const active = !settled && i === (Math.floor(b * 2) % 16);
+      const h = active ? 8 : i % 4 === 0 ? 5 : 2;
+      q.rect(W * 0.05 + i * (barW / 16), y - h - 4, 2, h, { fill: active ? SIGNAL : PAPER, alpha: active ? 1 : 0.4 });
+    }
+    q.rect(W * 0.05, y, barW, 4, { fill: PAPER });
+    q.micro('RHYTHM ACTION  ·  SIGNAL + ECHO', W * 0.05, y + 18, { size: 9, fill: PAPER });
     // roster lines come from the registry (src/app/library-model.js rosterLines), never hard-coded names
     const roster = o.roster ?? { playable: 'TR.01 LOST SIGNAL 130  ·  PLAYABLE', production: '' };
     if (roster.playable) q.micro(roster.playable, W * 0.05, y + 31, { size: 8.5, fill: PAPER, alpha: 0.72 });
@@ -485,7 +492,7 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
   // crop marks close in on exit (the frame becomes the album's frame)
   const inset = 10 + ex * Math.min(W, H) * 0.12;
   cropMarks(p, inset, inset, W - inset * 2, H - inset * 2, 16, { fill: PAPER, width: 1.5 });
-  p.micro('NULL//PULSE  V3  ART DIRECTION III', W - 6, H * 0.4, { size: 7, fill: PAPER, rotate: PI / 2, alpha: 0.6 * (1 - ex) });
+  p.micro('NULL//PULSE  RE:SYNC  CONCEPT ALBUM', W - 6, H * 0.4, { size: 7, fill: PAPER, rotate: PI / 2, alpha: 0.6 * (1 - ex) });
 }
 
 // ------------------------------------------------------------------ result poster
@@ -500,16 +507,18 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
 export function resultPoster(p, W, H, t = 1e9, o = {}) {
   const rank = o.practice ? 'P' : o.rank ?? 'F', ACC = o.accent ?? SIGNAL;
   const al = o.track === 'afterlight' ? THEMES.afterlight : null;
-  const scheme = al
+  const paperTheme = al ?? (o.ground === 'paper' ? { paper: o.paper ?? '#F3EEE6', ink: o.ink ?? '#1B1724', accent: ACC, accentInk: o.accentInk ?? '#1B1724' } : null);
+  const onAcc = o.accentInk ?? (contrast(INK, ACC) >= 4.5 ? INK : PAPER);
+  const scheme = paperTheme
     ? ({
-        S: [al.accent, al.ink, al.paper],
-        A: [al.paper, al.ink, al.accent],
-        B: [al.paper, al.ink, al.accent],
-        C: ['#EEF3F7', al.ink, al.accent],
-        F: ['#E6EDF2', al.ink, al.accent],
-        P: [al.paper, al.ink, al.accent],
-      }[rank] ?? [al.paper, al.ink, al.accent])
-    : ({ S: [ACC, INK, PAPER], A: [INK, PAPER, ACC], B: [PAPER, INK, ACC], C: [INK, PAPER, PAPER], F: [INK, PAPER, ACC], P: [INK, PAPER, ACC] }[rank] ?? [INK, PAPER, ACC]);
+        S: [paperTheme.accent, paperTheme.accentInk ?? paperTheme.ink, paperTheme.paper],
+        A: [paperTheme.paper, paperTheme.ink, paperTheme.accent],
+        B: [paperTheme.paper, paperTheme.ink, paperTheme.accent],
+        C: [al ? '#EEF3F7' : paperTheme.paper, paperTheme.ink, paperTheme.accent],
+        F: [al ? '#E6EDF2' : paperTheme.paper, paperTheme.ink, paperTheme.accent],
+        P: [paperTheme.paper, paperTheme.ink, paperTheme.accent],
+      }[rank] ?? [paperTheme.paper, paperTheme.ink, paperTheme.accent])
+    : ({ S: [ACC, onAcc, PAPER], A: [INK, PAPER, ACC], B: [PAPER, INK, ACC], C: [INK, PAPER, PAPER], F: [INK, PAPER, ACC], P: [INK, PAPER, ACC] }[rank] ?? [INK, PAPER, ACC]);
   const [bg, fg, acc] = scheme;
   // accent text must stay legible on its ground (ACID GREEN or FADED GOLD on paper < 3:1): fall back to ink
   const weak = contrast(acc, bg) < 3, accText = weak ? fg : acc;
@@ -521,7 +530,7 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
   if (RESULT_ART[o.track]) RESULT_ART[o.track](p, W, H, t, o, scheme, rank, k, settle);
   else if (rank === 'S') {
     p.band(W * 0.05, H * 1.02, W * 0.82, W * 0.2 * k, -PI / 2, -PI * 0.02, { fill: PAPER });
-    p.disc(W * 0.85, H * 0.2, W * 0.12, { fill: INK });
+    p.disc(W * 0.85, H * 0.2, W * 0.12, { fill: onAcc });
   } else if (rank === 'A') {
     p.wedge(W, 0, W * 0.62 * k, PI / 2, PI, { fill: ACC });
     signalFigure(p, { ox: -W * 0.02, oy: H * 1.0, R: W * 0.78, wMax: W * 0.12, grow: k, seed: 7, broken: -1 });
@@ -550,15 +559,22 @@ export function resultPoster(p, W, H, t = 1e9, o = {}) {
   if (rank === 'C') p.word(word, mx, H * 0.07, size, { fill: fg, mode: 'wire', width: Math.max(2, W * 0.005) });
   else p.word(word, mx, H * 0.07, size, { fill: fg, mode: rank === 'B' ? 'stencil' : 'fill', gap: W * 0.013, part: asm ?? broken });
   if (rank !== 'P' && rank !== 'C') p.word(word, mx + reg, H * 0.07 + reg, size, { fill: rank === 'S' ? PAPER : acc, mode: 'wire', width: Math.max(1.5, W * 0.004), alpha: 0.9 });
-  // stamps
-  const stampY = H * 0.54, stamp = H * 0.04;
-  if (o.newBest || o.noHit) {
-    const label = [o.newBest ? 'NEW BEST' : '', o.noHit ? 'NO HIT' : ''].filter(Boolean).join(' / ');
+  // collectible stamps (NEW BEST / NO HIT / ALL PERFECT / FULL COMBO / NULL//SYNC)
+  const stampY = H * 0.54, stamp = H * 0.036;
+  const badges = [
+    o.nullSync ? 'NULL//SYNC' : o.ap ? 'ALL PERFECT' : o.fc ? 'FULL COMBO' : '',
+    o.newBest ? 'NEW BEST' : '',
+    o.noHit && !o.nullSync ? 'NO HIT' : '',
+  ].filter(Boolean);
+  if (badges.length) {
+    const label = badges.join(' / ');
     const sk = settle ? 1 : V.backOut(clamp((t - 0.5) / 0.35, 0, 1), 2);
-    p.group({ translate: [mx + (1 - sk) * -W, stampY], rotate: -0.05 }, q => {
-      const sw = T.measure(label, stamp) + stamp * 0.6;
-      q.rect(0, 0, sw, stamp * 1.4, { fill: rank === 'S' ? INK : ACC });
-      q.word(label, stamp * 0.3, stamp * 0.2, stamp, { fill: rank === 'S' ? ACC : INK });
+    const stampBg = rank === 'S' ? INK : ACC;
+    const stampFg = rank === 'S' ? (contrast(ACC, INK) >= 4.5 ? ACC : PAPER) : onAcc;
+    p.group({ translate: [mx + (1 - sk) * -W, stampY], rotate: -0.045 }, q => {
+      const sw = Math.min(cw, T.measure(label, stamp) + stamp * 0.6);
+      q.rect(0, 0, sw, stamp * 1.4, { fill: stampBg });
+      q.word(label, stamp * 0.3, stamp * 0.2, Math.min(stamp, T.fit(label, stamp, sw - stamp * 0.5)), { fill: stampFg });
     });
   }
   // ---- data block: judgement distribution, timing balance, combo line

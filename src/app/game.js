@@ -19,6 +19,8 @@ import { Library } from './library.js';
 import { loadTrackArt } from '../render/track-art.js';
 import { PreviewPlayer } from './preview.js';
 import { libraryModel, recordSummary, levelCells, duration, rosterLines } from './library-model.js';
+import { buildLostSignalShowcase } from '../tracks/lost-signal/resync-showcase.js';
+import { isPhantomMode, setPhantomMode, onPhantomReady, preloadPhantomPlates, PHANTOM_WHISPER } from '../tracks/false-memory/phantom.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -69,7 +71,10 @@ const readBest=(id,d)=>{
 const libraryKey = 'nullpulse.v4.library';
 const lastPick = read(libraryKey, {});
 let chosen = typeof lastPick?.difficulty === 'string' ? lastPick.difficulty : 'normal';
-selection = Math.max(0, entries.findIndex(e => e.id === lastPick?.track));
+const query = new URLSearchParams(location.search);
+const initialTrack = query.get('showcase') === 'lost-signal' ? 'lost-signal'
+  : ['1', 'true'].includes(query.get('phantom')) ? 'false-memory' : lastPick?.track;
+selection = Math.max(0, entries.findIndex(e => e.id === initialTrack));
 let raf = 0, lastFrame = 0, feedbackEnd = -Infinity, paintTime = 0, lastTone = -Infinity, lastFeedback = null;
 const frameStats = { averageMs: 16.7, stalls: 0 };
 let hud = {}, lesson = 0, lessonRetry = false;
@@ -145,6 +150,7 @@ function libraryButtons() {
 function applyTheme(theme) {
   const resolved = themeOf(theme ?? 'lost-signal');
   document.documentElement.dataset.ground = theme ? (resolved.ground ?? 'dark') : 'dark';
+  document.documentElement.dataset.track = theme ? (resolved.id ?? '') : '';
   for (const [key, value] of Object.entries(themeCss(resolved))) document.documentElement.style.setProperty(key, value);
 }
 
@@ -161,6 +167,38 @@ const library = new Library({
 });
 $('library-count').innerHTML = `<b>${shelfModel.countLabel}</b> PLAYABLE <span>/ ${String(shelfModel.total).padStart(2, '0')}</span>`;
 $('library-count').setAttribute('aria-label', `플레이 가능한 곡 ${shelfModel.playable}곡, 전체 ${shelfModel.total}곡`);
+
+function syncPhantomUI(entry) {
+  const box = $('phantom-pilot');
+  if (!box) return;
+  const isTR05 = entry?.id === 'false-memory';
+  box.hidden = !isTR05;
+  if (!isTR05) return;
+  const on = isPhantomMode();
+  for (const btn of box.querySelectorAll('button[data-phantom]')) {
+    btn.setAttribute('aria-pressed', String((btn.dataset.phantom === '1') === on));
+  }
+  const moodEl = $('track-mood');
+  if (moodEl) moodEl.textContent = on ? PHANTOM_WHISPER : (entry.mood ?? '');
+  if (on) preloadPhantomPlates();
+}
+
+$('phantom-pilot')?.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-phantom]');
+  if (!btn) return;
+  const on = btn.dataset.phantom === '1';
+  setPhantomMode(on);
+  syncPhantomUI(entries[selection]);
+  library.repaintFocus();
+});
+
+onPhantomReady(() => {
+  if (entries[selection]?.id === 'false-memory') library.repaintFocus();
+  if (scene === 'result' && resultState?.track === 'false-memory' && resultState?.phantom) {
+    posters.result.draw(1e9);
+    preparePoster({ ...resultState });
+  }
+});
 
 /** NP GRID title cut into three slices; the middle one slips (the track's TrackUi). */
 function songTitle(entry) {
@@ -190,6 +228,10 @@ function showEntry(i) {
   $('track-number').textContent = `TR.${entry.no}`;
   $('track-meta').textContent = `${entry.bpm} BPM · ${duration(entry.lengthSec)} · ${entry.genre}${isResync(entry.id)?' · RE:SYNC':''}`;
   songTitle(entry);
+  const moodEl = $('track-mood');
+  if (moodEl) moodEl.textContent = entry.mood ?? '';
+  syncPhantomUI(entry);
+  if (entry.id === 'false-memory') preloadPhantomPlates();
   // records can have changed since the last visit (a stage just ended): always re-read them
   if (track?.id === entry.id) renderDifficulties(entry, track.difficulties.map(difficultyView));
   else {
@@ -387,15 +429,16 @@ function measureArena() {
   return true;
 }
 
-async function start(mode = 'stage', section = null) {
-  if (busy || !track || !difficulty) return;
+async function start(mode = 'stage', section = null, overrideDifficulty = null) {
+  const activeDiff = overrideDifficulty ?? difficulty;
+  if (busy || !track || !activeDiff) return;
   const request = ++revision;
   stopPreview();
   $('practice-picker').close();
   $('paused').close();
   audio.stop();
   if (session) session.state = 'loading';
-  const song = { ...track, chart: difficulty.chart, rhythm: difficulty.rhythm, rhythmRules: ['stage','practice'].includes(mode)?difficulty.rhythmRules:undefined };
+  const song = { ...track, chart: activeDiff.chart, rhythm: activeDiff.rhythm, rhythmRules: ['stage','practice'].includes(mode)?activeDiff.rhythmRules:undefined };
   let goal = null;
   if (mode === 'tutorial') {
     const lessonChart = trainingChart(song, lesson);
@@ -406,6 +449,7 @@ async function start(mode = 'stage', section = null) {
     Object.assign(song, { chart:[], rhythm:[] });
     section = { start:0, end:song.tempo.beatToSec(16) };
   }
+  song.rhythmById = new Map((song.rhythm ?? []).map(n => [n.id, n]));
   const beatsBefore = mode === 'tutorial' ? 1 : 3;
   const begin = section ? song.tempo.secToBeat(section.start) : 0;
   const from = mode === 'practice' && section?.start > 0
@@ -435,7 +479,7 @@ async function start(mode = 'stage', section = null) {
       run.step = () => { pilot.steer(); step(); };
       autopilot = true;
     }
-    session = { run, song, mode, section, begin, autopilot, state: 'playing', clockReady: false, flashAt: song.presentation?.invertAt
+    session = { run, song, mode, section, begin, autopilot, activeDiff, overrideDifficulty, state: 'playing', clockReady: false, flashAt: song.presentation?.invertAt
       ? song.tempo.posToSec(...song.presentation.invertAt) : Infinity };
     session.samples = new Map();
     // the controls guide is for the first three stage runs only (then it is HUD noise)
@@ -446,11 +490,13 @@ async function start(mode = 'stage', section = null) {
     session.entry = ['stage', 'practice'].includes(mode) && !motion() ? {
       art: entryArt(song.id, Math.min(arena.W, arena.H) * 0.8, arena.dpr), style: uiOf(song.theme).entrance,
       accent: song.theme?.accent ?? '#FF1E56', ground: song.theme?.ground ?? 'dark', second: song.theme?.second ?? '#BCD3E6',
+      paper: song.theme?.paper, ink: song.theme?.ink,
       from: begin - beatsBefore, to: begin - 1,
     } : null;
     session.goal = goal;
     session.log = { reached: false, dashes: [], rhythm: run.rhythm };
     $('resync-dash').hidden=!run.v2;
+    $('resync-dash').dataset.ready = 'true';
     canvas.setAttribute('aria-label',run.v2?'원형 터치, 마름모 이동 수집, 연결된 원 궤적 추적':'드래그로 이동, 플릭 또는 두 번 탭으로 대시');
     $('guide').querySelector('span').textContent=run.v2?'○ 터치 · ◇ 이동 수집 · 연결선 따라가기':'흰 선은 예고 · 드래그로 이동 · 플릭 또는 두 번 탭으로 대시';
     $('training').hidden = !['tutorial','calibration'].includes(mode);
@@ -470,6 +516,8 @@ async function start(mode = 'stage', section = null) {
     arena.resetEffects();
     resetInput();
     audio.metronome(song, (mode === 'practice' && $('metronome').checked) || mode === 'calibration' || mode === 'tutorial');
+    // Paint frame 0 synchronously so { alpha: false } never flashes #000 on paper-ground tracks
+    paintStage(from, false);
     lastFrame = performance.now();
     scheduleFrame();
     loading();
@@ -670,7 +718,15 @@ function effect(event, t, p) {
     lastFeedback = judgementFeedback(event, t);
     $('feedback').textContent = lastFeedback.word + ' · ' + lastFeedback.detail;
     feedbackEnd = t + 0.48;
-    audio.tone(judgementTone(event), undefined, false, sfxRoot(t));
+    if (session?.run?.v2) {
+      const meta = session.song?.rhythmById?.get(event.id);
+      audio.musicalHit(
+        { ...event, midi: meta?.midi, role: meta?.role, intensity: meta?.intensity },
+        { trackId: session.song.id, root: sfxRoot(t) },
+      );
+    } else {
+      audio.tone(judgementTone(event), undefined, false, sfxRoot(t));
+    }
     if (!motion() && event.rating !== 'MISS' && event.rating !== 'RELEASE') {
       arena.burst(p.x, p.y, t, event.rating === 'PERFECT' || event.rating === 'HOLD' || phase ? 'just' : 'good', settings.low);
     }
@@ -702,10 +758,27 @@ function scheduleFrame() {
   if (!raf) raf = requestAnimationFrame(frame);
 }
 
+function paintStage(t, moving) {
+  const { run, song } = session;
+  const choice = settings.low || frameStats.averageMs > 22;
+  const accent = session.flashAt;
+  const hudState = readHUD(run, t);
+  const entry = session.entry, beatNow = entry ? song.tempo.secToBeat(t) : 0;
+  if (entry && beatNow >= entry.to) session.entry = null;
+  arena.draw(t, {
+    entry: session.entry ? (ctx, W, H) => drawEntry(ctx, W, H, (beatNow - entry.from) / (entry.to - entry.from), entry.art, entry) : null,
+    game: true, track: song, low: choice, reduced: motion(), flash: !run.v2 && settings.flash && !motion(),
+    bass: moving && !choice ? audio.bass() : 0, hud: hudState,
+    notes: run.rhythm.visible(t), resolved: run.rhythm.resolved(t), trace:run.v2?run.rhythm.trace:null, goal: session.goal, player: run.player, lastHitT: run.lastHitT, clearT: song.clearAt, mercyUntil: run.keeper.mercyUntil,
+    invertUntil: t >= accent ? accent + 0.055 : -Infinity,
+  });
+  paintHUD(run, t, hudState);
+}
+
 function frame(now) {
   raf = 0;
   if (scene !== 'game' || !session) return;
-  const { run, song, state } = session;
+  const { run, state } = session;
   const c = audio.conductor;
   if (state === 'playing' && c.playing) {
     const wallGap = now - lastFrame;
@@ -728,19 +801,7 @@ function frame(now) {
     session.log.reached = true;
     checkLesson();
   }
-  const choice = settings.low || frameStats.averageMs > 22;
-  const accent = session.flashAt;
-  const hud = readHUD(run, t);
-  const entry = session.entry, beatNow = entry ? song.tempo.secToBeat(t) : 0;
-  if (entry && beatNow >= entry.to) session.entry = null;
-  arena.draw(t, {
-    entry: session.entry ? (ctx, W, H) => drawEntry(ctx, W, H, (beatNow - entry.from) / (entry.to - entry.from), entry.art, entry) : null,
-    game: true, track: song, low: choice, reduced: motion(), flash: !run.v2 && settings.flash && !motion(),
-    bass: moving && !choice ? audio.bass() : 0, hud,
-    notes: run.rhythm.visible(t), resolved: run.rhythm.resolved(t), trace:run.v2?run.rhythm.trace:null, goal: session.goal, player: run.player, lastHitT: run.lastHitT, clearT: song.clearAt, mercyUntil: run.keeper.mercyUntil,
-    invertUntil: t >= accent ? accent + 0.055 : -Infinity,
-  });
-  paintHUD(run, t, hud);
+  paintStage(t, moving);
   if (session.state === 'playing') scheduleFrame();
 }
 
@@ -758,7 +819,7 @@ function readHUD(run, t) {
     combo: r.combo, accuracy: r.liveAccuracy, integrity: keeper.integrityLeft, integrityMax: health.length,
     dash: run.charge(t),
     count: counting ? Math.min(3, Math.ceil(countUntil - count)) : '',
-    mode: run.mode, difficulty: difficulty?.label, feedback: lastFeedback,
+    mode: run.mode, difficulty: session?.activeDiff?.label ?? difficulty?.label, feedback: lastFeedback,
   };
 }
 
@@ -774,7 +835,10 @@ function paintHUD(run, t, state) {
   const progress = Math.floor(run.progress * 1000) / 1000;
   if (progress !== hud.progress) $('progress').value = hud.progress = progress;
   const dash = state.dash;
-  if (dash !== hud.dash) $('dash').value = hud.dash = dash;
+  if (dash !== hud.dash) {
+    $('dash').value = hud.dash = dash;
+    if (run.v2) $('resync-dash').dataset.ready = String(dash >= 1);
+  }
   const position = song.tempo.describe(t);
   const beat = t < 0 ? -1 : position.beat - 1;
   if (beat !== hud.beat) {
@@ -789,17 +853,19 @@ function paintHUD(run, t, state) {
 
 function complete() {
   const { run, mode, song } = session;
+  const activeDiff = session.activeDiff ?? difficulty;
   if (mode === 'tutorial') { session.state = 'over'; nextLesson(); return; }
   const result = run.result;
   session.state = 'over';
   audio.stop();
   resetInput();
-  const { newBest,status:recordStatus } = session.autopilot ? { newBest: false } : run.v2 ? resyncRecords.put(track.id,difficulty.id,result,difficulty.recordIdentity,difficulty) : records.put(track.id, difficulty.id, result, records.chartTag(track));
-  freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: difficulty.id } : null;
+  const skipStore = session.autopilot || !!session.overrideDifficulty;
+  const { newBest,status:recordStatus } = skipStore ? { newBest: false } : run.v2 ? resyncRecords.put(track.id,activeDiff.id,result,activeDiff.recordIdentity,activeDiff) : records.put(track.id, activeDiff.id, result, records.chartTag(track));
+  freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: activeDiff.id } : null;
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');
-  $('result-track').textContent = `${song.title} / ${difficulty.label}`;
-  $('result-title').textContent = mode !== 'stage' ? '연습 종료' : result.cleared ? '스테이지 클리어' : '신호를 잃었습니다';
+  $('result-track').textContent = `${song.title} / ${activeDiff.label}`;
+  $('result-title').textContent = session.overrideDifficulty ? '쇼케이스 완료' : mode !== 'stage' ? '연습 종료' : result.cleared ? '스테이지 클리어' : '신호를 잃었습니다';
   // poster numerals: leading zeros as outlines, the earned digits solid
   const digits = String(result.score).padStart(7, '0'), zeros = Math.min(digits.length - 1, digits.match(/^0*/)[0].length);
   const zeroSpan = document.createElement('span');
@@ -807,10 +873,11 @@ function complete() {
   $('result-score').replaceChildren(zeroSpan, digits.slice(zeros));
   $('result-score').setAttribute('aria-label', `${result.score.toLocaleString('ko-KR')}점`);
   const bar = Math.max(1, Math.min(song.bars, Math.ceil(result.progress * song.bars)));
-  $('result-meta').textContent = `RESULT // TR.${song.no} ${song.title} // ${difficulty.label} // BAR ${String(bar).padStart(2, '0')}/${song.bars} // SYNC ${Math.floor(result.syncRate * 100)}%`;
+  $('result-meta').textContent = `RESULT // TR.${song.no} ${song.title} // ${activeDiff.label} // BAR ${String(bar).padStart(2, '0')}/${song.bars} // SYNC ${Math.floor(result.syncRate * 100)}%`;
   const recordFailed=run.v2&&recordStatus&&!['saved','ineligible'].includes(recordStatus);
-  $('record').hidden = !newBest && !result.noHit && !session.autopilot && !recordFailed;
+  $('record').hidden = !newBest && !result.noHit && !session.autopilot && !session.overrideDifficulty && !recordFailed;
   $('record').textContent = session.autopilot ? 'AUTOPILOT (QA) — 기록하지 않음'
+    : session.overrideDifficulty ? 'PHASE 02 SHOWCASE — 실험 구간(기록 미저장)'
     : [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : '', recordFailed ? '기록을 저장하지 못했습니다' : ''].filter(Boolean).join(' · ');
   const rows = [
     ['RHYTHM COMBO', result.combo], ['MAX COMBO', result.maxCombo],
@@ -846,11 +913,13 @@ function complete() {
     return row;
   }));
   $('next-track').hidden = mode !== 'stage' || !result.cleared || selection >= entries.length - 1;
-  const phases = song.difficulties.find(d => d.id === difficulty.id)?.rhythm?.filter(n => n.type === 'phase').length;
-  resultState = { rank: result.rank, score: result.score, title: song.title, no: song.no, track: song.id, difficulty: difficulty.label, level: difficulty.level,
+  const phases = song.difficulties.find(d => d.id === activeDiff.id)?.rhythm?.filter(n => n.type === 'phase').length;
+  resultState = { rank: result.rank, score: result.score, title: song.title, no: song.no, track: song.id, difficulty: activeDiff.label, level: activeDiff.level,
     newBest: mode === 'stage' && newBest, noHit: mode === 'stage' && result.noHit, practice: mode !== 'stage', progress: result.progress,
     syncRate: result.syncRate, accuracy: result.accuracy, counts: result.counts, early: result.early, late: result.late,
-    rules:result.rules, fc:result.fc, ap:result.ap, maxCombo: result.maxCombo, phaseBreaks: result.phaseBreaks, phases: mode === 'stage' ? phases : undefined, hits: result.hits, accent: song.theme?.accent,
+    rules:result.rules, fc:result.fc, ap:result.ap, nullSync: result.nullSync, maxCombo: result.maxCombo, phaseBreaks: result.phaseBreaks, phases: mode === 'stage' ? phases : undefined, hits: result.hits,
+    accent: song.theme?.accent, accentInk: song.theme?.accentInk, ground: song.theme?.ground, paper: song.theme?.paper, ink: song.theme?.ink,
+    phantom: song.id === 'false-memory' ? isPhantomMode() : undefined,
     date: new Date().toISOString().slice(0, 10).replace(/-/g, '.') };
   posters.result.stop();
   show('result');
@@ -991,6 +1060,17 @@ $('tap-cal').onpointerdown = e => {
 // Practice: the song's sections as a timeline — each at its real position and length.
 $('practice').onclick = () => {
   if (!track) return;
+  const showcaseBox = $('showcase-box');
+  if (showcaseBox) {
+    const hasShowcase = track.id === 'lost-signal';
+    showcaseBox.hidden = !hasShowcase;
+    if (hasShowcase) {
+      $('start-showcase').onclick = () => {
+        const sc = buildLostSignalShowcase(track);
+        start('practice', sc.section, sc.difficulty);
+      };
+    }
+  }
   const end = track.clearAt ?? track.sections.at(-1).end, pct = x => `${(100 * x / end).toFixed(2)}%`;
   $('section-map').replaceChildren(...track.sections.map((section, n) => {
     const cell = document.createElement('i');
@@ -1016,7 +1096,7 @@ $('practice').onclick = () => {
 $('pause').onclick = () => pause();
 $('resume').onclick = resume;
 $('result-back').onclick = $('pause-exit').onclick = () => browse();
-$('retry').onclick = $('pause-retry').onclick = () => start(session.mode, session.section);
+$('retry').onclick = $('pause-retry').onclick = () => start(session.mode, session.section, session.overrideDifficulty);
 $('settings-open').onclick = $('pause-settings').onclick = () => {
   settingsUI();
   $('settings').showModal();

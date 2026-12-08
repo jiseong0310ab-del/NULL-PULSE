@@ -19,7 +19,7 @@
       <canvas id="title-poster" class="poster" aria-hidden="true"></canvas>
       <div class="title-copy">
         <h1 id="title-name" class="sr-only">NULL//PULSE</h1>
-        <p class="lede">박자를 읽고, 위험을 가로지르세요.</p>
+        <p class="lede">음악을 연주하고, 공간을 돌파하세요.</p>
         <button id="enter" class="primary" type="button"><span class="label">플레이</span><span class="code" aria-hidden="true">PLAY →</span></button>
       </div>
     </section>
@@ -39,6 +39,14 @@
       <article id="detail" class="detail" aria-live="polite">
         <p class="detail-no"><span id="track-number"></span><span id="track-meta" class="track-meta"></span></p>
         <h2 id="song" class="song"></h2>
+        <p id="track-mood" class="track-mood"></p>
+        <div id="phantom-pilot" class="phantom-pilot" role="group" aria-label="FALSE MEMORY 비주얼 파일럿" hidden>
+          <span class="pilot-tag">VISUAL PILOT</span>
+          <div class="pilot-switch">
+            <button type="button" data-phantom="0" aria-pressed="true">ABSTRACT</button>
+            <button type="button" data-phantom="1" aria-pressed="false">PHANTOM</button>
+          </div>
+        </div>
         <div id="difficulties" class="difficulties" role="radiogroup" aria-label="난이도"></div>
         <div id="best" class="best"></div>
         <p id="challenge" class="challenge"></p>
@@ -102,7 +110,20 @@
   <dialog id="resync-guide" aria-labelledby="resync-title">
     <div class="dialog-heading"><h2 id="resync-title">RE:SYNC / 01</h2><button data-close class="quiet short" type="button" aria-label="닫기">×</button></div>
     <p class="resync-intro">음악을 연주하며 공간을 돌파하세요.</p>
-    <div class="resync-legend"><div><i class="pulse-mark">○</i><span><b>PULSE</b>링이 닫힐 때 터치해 순간이동.</span></div><div><i class="flow-mark">◇</i><span><b>FLOW</b>빈 곳을 드래그하고 코어로 마름모 통과.</span></div><div><i class="trace-mark">○—○</i><span><b>TRACE</b>시작점을 누른 채 연결선을 박자에 맞춰 따라가기.</span></div></div>
+    <div class="resync-legend">
+      <div>
+        <i class="pulse-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 4"/><circle cx="24" cy="24" r="11" fill="none" stroke="currentColor" stroke-width="2.4"/><line x1="24" y1="7" x2="24" y2="12" stroke="currentColor" stroke-width="2"/><line x1="24" y1="36" x2="24" y2="41" stroke="currentColor" stroke-width="2"/><line x1="7" y1="24" x2="12" y2="24" stroke="currentColor" stroke-width="2"/><line x1="36" y1="24" x2="41" y2="24" stroke="currentColor" stroke-width="2"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg></i>
+        <span><b>PULSE</b>링이 닫힐 때 터치해 순간이동.</span>
+      </div>
+      <div>
+        <i class="flow-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><polygon points="24,6 42,24 24,42 6,24" fill="none" stroke="currentColor" stroke-width="2.2"/><polygon points="24,13 35,24 24,35 13,24" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.4"/><circle cx="24" cy="24" r="2.6" fill="currentColor"/></svg></i>
+        <span><b>FLOW</b>빈 곳을 드래그하고 코어로 마름모 통과.</span>
+      </div>
+      <div>
+        <i class="trace-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><line x1="12" y1="31" x2="36" y2="17" stroke="currentColor" stroke-width="5" stroke-opacity=".24" stroke-linecap="round"/><line x1="12" y1="31" x2="36" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="31" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="31" r="2.2" fill="currentColor"/><polygon points="36,12 41,17 36,22 31,17" fill="currentColor"/></svg></i>
+        <span><b>TRACE</b>시작점을 누른 채 연결선을 박자에 맞춰 따라가기.</span>
+      </div>
+    </div>
     <p class="practice-note">DASH는 회피 보조. 노트 MISS는 체력을 줄이지 않습니다. 피격은 별도입니다.</p>
     <button id="resync-start" class="primary" type="button">플레이 시작 →</button>
   </dialog>
@@ -135,6 +156,11 @@
       <button id="tutorial" class="secondary" type="button">조작 튜토리얼 다시 보기</button>
       <button id="calibrate" class="secondary" type="button">싱크 보정 연습</button>
     </div>
+    <div id="showcase-box" class="showcase-box" hidden>
+      <div class="showcase-head"><span class="showcase-badge">PHASE 02 · EXPERIMENTAL</span><small>BAR 13–28 · 29.5s</small></div>
+      <p class="showcase-copy">수작업 대표 구간 쇼케이스 — PULSE 순간이동, 게이트 통과 FLOW, 회전빔 TRACE. 연습 전용(기록 미저장).</p>
+      <button id="start-showcase" class="primary" type="button"><span class="label">리마스터 쇼케이스</span><span class="code" aria-hidden="true">BAR 13–28 →</span></button>
+    </div>
     <h3 class="sections-title">구간 <small>곡 전체에서의 위치와 길이</small></h3>
     <div id="section-map" class="section-map" aria-hidden="true"></div>
     <ol id="sections" class="sections"></ol>
@@ -142,6 +168,14 @@
 
   <dialog id="index" class="index-dialog" aria-labelledby="index-title">
     <div class="dialog-heading"><h2 id="index-title">INDEX</h2><button data-close class="quiet short" type="button" aria-label="닫기">×</button></div>
+    <div id="index-acts" class="index-acts" role="group" aria-label="앨범 막별 필터">
+      <button type="button" data-act="ALL" aria-pressed="true">ALL</button>
+      <button type="button" data-act="I" aria-pressed="false">ACT I</button>
+      <button type="button" data-act="II" aria-pressed="false">ACT II</button>
+      <button type="button" data-act="III" aria-pressed="false">ACT III</button>
+      <button type="button" data-act="IV" aria-pressed="false">ACT IV</button>
+      <button type="button" data-act="CODA" aria-pressed="false">CODA</button>
+    </div>
     <section aria-labelledby="index-playable-title">
       <h3 id="index-playable-title" class="index-head">PLAYABLE <b id="index-playable-count"></b></h3>
       <ol id="index-playable" class="index-list"></ol>
