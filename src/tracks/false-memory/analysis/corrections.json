@@ -1,0 +1,93 @@
+{
+  "about": "Manual corrections applied by tools/audio-intel/analyze.py on top of the automatic analysis. Every entry says why. Values here were decided from the evidence listed in beat-map.json / section-map.json; none of them was invented to make the chart easier.",
+  "bars": {
+    "firstDownbeatIndex": 0,
+    "beatsPerBar": 4,
+    "count": 80,
+    "meters": [
+      {
+        "bar": 36,
+        "beats": 2,
+        "reason": "Pre-drop pickup bar (beats 140–141): the vocal ends exactly on beat 140, the keys stop over beats 137–139 and re-enter on 140, a drum fill plays on 140.8 and 141.6. madmom's downbeat activation moves from phase 0 to phase 2 for every 16-beat window from beat 144 to 288, and the drop's kick/snare groove (kick on 1 and 2-and, snare on 3) only matches the verse's groove if the drop's bar 1 is beat 142. madmom's DBN keeps one meter for the whole song and cannot show this bar."
+      },
+      {
+        "bar": 37,
+        "beats": 4,
+        "reason": "Drop downbeat on beat 142: first kick of the drop (142.03), bass entry (142.16)."
+      }
+    ]
+  },
+  "tempo": {
+    "note": "left to the automatic rule (constant: every kick/snare region within ±1 ms of one 135.9997 BPM line); set \"local\" here to force a beat-by-beat map"
+  },
+  "sections": [
+    {
+      "id": "rewind",
+      "name": "REWIND",
+      "fromBar": 1,
+      "toBar": 8,
+      "kind": "intro",
+      "reason": "keys + first vocal phrases (vocal from bar 2), no drums or bass, −20 LUFS; drum pickup at the end of bar 8"
+    },
+    {
+      "id": "room",
+      "name": "ROOM",
+      "fromBar": 9,
+      "toBar": 16,
+      "kind": "verse",
+      "reason": "drums enter on bar 9 (first kick 14.19 s) with the half-time groove (kick 1 · 2& · 4&, snare 3); chord cycle Db–Fm–Ab–C–Ab–Eb"
+    },
+    {
+      "id": "deja-vu",
+      "name": "DÉJÀ VU",
+      "fromBar": 17,
+      "toBar": 24,
+      "kind": "verse-repeat",
+      "reason": "the intro chord cycle returns; drums stop for bars 17–20 (fill in 20) and come back 21–24 — the same room, slightly wrong"
+    },
+    {
+      "id": "latent",
+      "name": "LATENT IMAGE",
+      "fromBar": 25,
+      "toBar": 35,
+      "kind": "pre-chorus",
+      "reason": "new 8-bar cycle (Db–Db–Fm–Eb–Db–Ab–Fm–Fm) from bar 25 (last drum fill), drums out from 26, vocal at its fullest, keys swell 27–28 and 33–34, turnaround Bbm–Eb–Eb 33–35, keys stop over beats 137–139"
+    },
+    {
+      "id": "exposure",
+      "name": "EXPOSURE",
+      "fromBar": 36,
+      "toBar": 52,
+      "kind": "instrumental-drop",
+      "reason": "2/4 pickup bar 36 (vocal ends on its downbeat, drum fill), then 16 bars of drums + bass + keys with no vocal (bars 37–52, −9 LUFS); kick/snare stop at beat 201, hats to 204"
+    },
+    {
+      "id": "fade",
+      "name": "FADE",
+      "fromBar": 53,
+      "toBar": 61,
+      "kind": "break",
+      "reason": "drums and bass out (bass out at 90.2 s), vocal returns in bar 54, −19 to −21 LUFS; vocal rises in 60–61 and the keys drop out in 61 (the breath before the climax)"
+    },
+    {
+      "id": "false-memory",
+      "name": "FALSE MEMORY",
+      "fromBar": 62,
+      "toBar": 75,
+      "kind": "climax",
+      "reason": "keys back and drum fill in bar 62 (−9.9 LUFS), full band from bar 63 (bass in 108.68 s), loudest bars of the song (−7.4 LUFS) and the highest vocal notes (to MIDI 80); drums and vocal end inside bar 75"
+    },
+    {
+      "id": "stop",
+      "name": "STOP",
+      "fromBar": 76,
+      "toBar": 80,
+      "kind": "outro",
+      "reason": "drums out after beat 298, keys fade (out by beat 310), two last vocal phrases; audio below −60 dB from 139.71 s"
+    }
+  ],
+  "game": {
+    "playbackGainDb": -1.5,
+    "reason": "the original peaks at +0.8 dBTP (+0.68 dBFS sample peak, 158 decoded samples ≥ 0 dBFS) at −11.7 LUFS. −1.5 dB after decoding gives −0.7 dBTP and −13.2 LUFS (inside the album target −12.5 ± 1). Smallest correction that removes the overs; no compression, no EQ, dynamics untouched. Applied at runtime because the file is shipped byte-identical (its C2PA credential binds the bytes)."
+  }
+}

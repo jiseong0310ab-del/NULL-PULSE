@@ -1,6 +1,6 @@
 # TRACK 04 — ZERO DIVISION
 
-> 상태: **production · stage P1** (P0 음악 완료 — 자동 게이트 ✓, **사람 청취 승인은 미수행**). 채보·연출이 없어서 곡 선택에는 IN PRODUCTION으로만 보이고 플레이할 수 없다. 실제 제작 내용과 측정값은 §6 제작 기록.
+> 상태: **playable · done** (소유자 요청으로 활성화, Phase VIII에서 남은 P4 검수 수행 — §7). **사람 청취·실기기 플레이는 미수행.**
 > ID `zero-division`(기존 ID 유지). 매니페스트: `src/tracks/zero-division/manifest.js`. 2막 FRACTURE의 첫 곡.
 > 공통 기준: [ALBUM_MASTER_PLAN](../ALBUM_MASTER_PLAN.md) · [TRACK_PRODUCTION_STANDARD](../TRACK_PRODUCTION_STANDARD.md) · [ENGINE_EXTENSIONS](../ENGINE_EXTENSIONS.md)
 
@@ -165,3 +165,20 @@
 
 - 음악 감독(또는 사용자)의 **직접 청취 승인**, S·03→04 이음·7/8·5/8 그루브의 청감 확인: **미수행**(이 환경에서 소리를 들을 수 없다). 위 판단은 측정과 악보 분석뿐이다.
 - 다양한 재생 장치(이어폰·폰 스피커)에서의 고역 피로도: 미수행.
+
+## 7. P4 검수 기록 (Phase VIII에서 수행)
+
+활성화(소유자 요청) 때 다시 돌리지 않았던 검수를 TRACK 05 작업 중에 수행했다. 채보·음원은 바꾸지 않았다.
+
+| 검사 | 결과 |
+|---|---|
+| `npm test` | 297개 중 296 통과 · 0 실패 · 1 건너뜀(기존). `npm run validate:all`은 PR 시점에 실행 중이라 **결과 미확인** |
+| `node tools/build-rhythm.mjs zero-division` 재생성 | `rhythm-data.js` 바이트 동일 |
+| 실제 앱 완주 `?autopilot` (Chromium, 390×844) | NORMAL / HARD / EXPERT 모두 스테이지 클리어 **S 1,000,000**, BAR 96/96, 결과 후 남은 음성 0, 프레임 p95 16.7–16.8 ms(헤드리스) |
+| 광과민 `tools/luminance.html` | NORMAL 1 · HARD 1.5 · EXPERT 1 · EXPERT 플래시 켬 1 · EXPERT 304×390 **3**(기준 3 이하 — 통과지만 여유 없음) |
+| 앱 화면 매트릭스 (title·library·settings·stage·뒤로·백그라운드·회전) | 390×844 · 844×390 · 375×667(동작 줄이기) · 1280×720 통과 |
+
+**발견(고치지 않음 — 기존 채보, 소유자·다음 단계 결정):**
+- 큰 화면 필드(Chromium 측정: 데스크톱 1280×720 → 필드 562×720, iPad 1024×768 → 599×768, 768×1024 → 669×1024, 820×1180 → 669×1180)에서 기준 플레이어가 NORMAL 669×1024 GOOD 1 · 669×1180 MISS 1, HARD 669×1180 피격 1·MISS 1, EXPERT 562×720 피격 1·MISS 1 · 599×768 피격 1·MISS 2 · 669×1024 피격 1·MISS 3 · 669×1180 피격 2·MISS 5. 공용 `TEST_FIELDS`(폭 480 px까지)에는 없는 크기다. 이동 속도가 px/s 고정이라 큰 필드일수록 이동이 길다 — GAME DESIGN OVERHAUL 과제.
+- EXPERT 304×390(가로 폰)의 4분면 점멸이 초당 3회로 기준선에 있다. 원인은 PERFECT마다 반전되는 60 px 사각형(공용). TR05처럼 `presentation.impact()`로 바꿀 수 있지만 기존 곡의 연출 변경이라 하지 않았다.
+- 사람의 직접 청취·실기기 플레이: 여전히 미수행.

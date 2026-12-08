@@ -29,8 +29,10 @@ import { THEMES } from '../src/render/theme.js';
 
 await Promise.all([document.fonts.load('700 10px "NP Mono"'), document.fonts.load('400 10px "NP Mono"')]).catch(() => {});
 const q = new URLSearchParams(location.search);
-const entry = TRACKS.find(t => t.id === (q.get('track') ?? 'lost-signal'));
-const TRACK = await entry.load();
+const id = q.get('track') ?? 'lost-signal', entry = TRACKS.find(t => t.id === id);
+// QA only: a track still in production has no library loader yet, so load its bundle directly.
+// The library keeps refusing it until the manifest says 'playable'.
+const TRACK = entry?.load ? await entry.load() : (await import(`../src/tracks/${id}/track.js`)).TRACK;
 const W = Number(q.get('w')) || 390, H = Number(q.get('h')) || 700, dpr = Number(q.get('dpr')) || 1;
 const variant = TRACK.difficulties.find(d => d.id === q.get('difficulty')) ?? TRACK.difficulties[0];
 const track = { ...TRACK, chart: variant.chart, rhythm: variant.rhythm, theme: THEMES[q.get('theme')] ?? TRACK.theme };

@@ -148,9 +148,23 @@ export const records = {
   /** v2 (graze-scored) best, kept read-only: never rewritten, never compared with v3 scores. */
   legacyKey: (id, difficulty) => `nullpulse.stage.best.${id}.${difficulty}`,
   legacy(id, difficulty) { try { return JSON.parse(localStorage.getItem(this.legacyKey(id, difficulty))) || null; } catch { return null; } },
-  put(id, difficulty, result) {
+  /**
+   * Chart stamp of a track bundle: `chart/audio/tempo` of its CHART_VERSION (TRACK.chartVersion),
+   * or null for a track that does not version its charts (TRACK 01–03).
+   */
+  chartTag: track => (track?.chartVersion ? `${track.chartVersion.chart}/${track.chartVersion.audio}/${track.chartVersion.tempo}` : null),
+  /** A record made on another chart generation of the track (re-chart / re-sync / new audio). */
+  stale: (record, chart) => !!(record?.chart && chart && record.chart !== chart),
+  /**
+   * `chart` (records.chartTag(track), optional) stamps the record with the chart it was played on.
+   * A best from a different chart generation is not compared with the new one: the new result starts
+   * a fresh best and the old one is kept read-only under `previous` (as the v2 legacy best is). A
+   * record without a stamp (played before stamping existed) is not assumed stale.
+   */
+  put(id, difficulty, result, chart = null) {
     if (result.mode !== 'stage') return { record: this.get(id, difficulty), newBest: false };
-    const prev = this.get(id, difficulty);
+    const stored = this.get(id, difficulty);
+    const prev = this.stale(stored, chart) ? null : stored;
     const order = ['F', 'C', 'B', 'A', 'S'];
     const better = !prev || result.score > prev.score;
     // Phase IV fields (accuracy, maxCombo, noHit) come only from stage results played since they
@@ -160,6 +174,9 @@ export const records = {
       cleared: result.cleared || !!prev?.cleared, progress: Math.max(result.progress || 0, prev?.progress || 0), at: Date.now(),
       accuracy: best('accuracy', result.accuracy), maxCombo: best('maxCombo', result.maxCombo),
       noHit: typeof result.noHit === 'boolean' ? result.noHit || prev?.noHit === true : prev?.noHit };
+    if (chart) next.chart = chart; else if (prev?.chart) next.chart = prev.chart;
+    if (!prev && stored) next.previous = { chart: stored.chart, score: stored.score, rank: stored.rank, at: stored.at };
+    else if (prev?.previous) next.previous = prev.previous;
     for (const key of ['accuracy', 'maxCombo', 'noHit']) if (next[key] === undefined) delete next[key];
     try { localStorage.setItem(this.key(id, difficulty), JSON.stringify(next)); } catch { /* private mode */ }
     return { record: next, newBest: better };

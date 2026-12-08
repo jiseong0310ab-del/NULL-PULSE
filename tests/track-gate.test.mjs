@@ -24,7 +24,10 @@ test('playable tracks pass P0–P4; no other track claims a stage its gates have
 });
 
 test('a concept track switched to playable without production fails its gate', async () => {
-  const fake = { ...MANIFESTS.find(m => m.id === 'false-memory'), status: 'playable', stage: 'done' };
+  // any track still at concept (was false-memory until Phase VIII made it a production track)
+  const concept = MANIFESTS.find(m => m.status === 'concept');
+  assert.ok(concept, 'at least one concept track remains');
+  const fake = { ...concept, status: 'playable', stage: 'done' };
   const r = await gateTrack(fake);
   assert.ok(violates(r));
   assert.equal(r.reached, 'P0');

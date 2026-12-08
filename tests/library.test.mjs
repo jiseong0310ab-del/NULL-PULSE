@@ -16,10 +16,12 @@ function withStorage(entries, fn) {
 }
 
 test('the shelf holds only playable tracks; the rest is IN PRODUCTION', () => {
-  const m = libraryModel(TRACKS);
-  assert.deepEqual(m.shelf.map(t => t.id), ['lost-signal', 'synaptic-error', 'afterlight']);
-  assert.deepEqual(m.production.map(t => t.no), ['04', '05', '06', '07', '08', '09', '10', '11', '12', '13']);
-  assert.equal(m.countLabel, '03');
+  // expectations follow the manifests, so activating a track (status 'playable') never breaks this test
+  const m = libraryModel(TRACKS), playable = TRACKS.filter(t => t.status === 'playable');
+  assert.deepEqual(m.shelf.map(t => t.id), playable.map(t => t.id));
+  assert.deepEqual(m.shelf.slice(0, 3).map(t => t.id), ['lost-signal', 'synaptic-error', 'afterlight']);
+  assert.deepEqual(m.production.map(t => t.no), TRACKS.filter(t => t.status !== 'playable').map(t => t.no));
+  assert.equal(m.countLabel, String(playable.length).padStart(2, '0'));
   assert.equal(m.total, 13);
   assert.ok(m.production.every(t => typeof t.load !== 'function'), 'nothing in production can be loaded');
 });
@@ -64,6 +66,36 @@ test('records.put keeps best accuracy / max combo / no-hit from stage results on
   });
 });
 
+test('records are stamped with the chart generation; a re-charted track starts a fresh best and keeps the old one', () => {
+  const key = 'nullpulse.stage.v3.best.false-memory.hard';
+  const v1 = records.chartTag({ chartVersion: { chart: 1, audio: '2f800e4dfaee2bb7', tempo: 'anchor-1' } });
+  const v2 = records.chartTag({ chartVersion: { chart: 2, audio: '2f800e4dfaee2bb7', tempo: 'anchor-1' } });
+  assert.equal(v1, '1/2f800e4dfaee2bb7/anchor-1');
+  assert.equal(records.chartTag({}), null, 'TRACK 01–03 do not version charts: nothing is stamped');
+  withStorage([], data => {
+    records.put('false-memory', 'hard', { mode: 'stage', score: 900000, rank: 'A', cleared: true, progress: 1 }, v1);
+    assert.equal(records.get('false-memory', 'hard').chart, v1);
+    assert.equal(records.stale(records.get('false-memory', 'hard'), v1), false);
+    assert.equal(records.stale(records.get('false-memory', 'hard'), v2), true);
+    // the chart changed: a lower score is still the new chart's best, the old best is kept apart
+    const { newBest } = records.put('false-memory', 'hard', { mode: 'stage', score: 610000, rank: 'C', cleared: true, progress: 1 }, v2);
+    const r = JSON.parse(data.get(key));
+    assert.equal(newBest, true);
+    assert.deepEqual([r.score, r.rank, r.chart], [610000, 'C', v2]);
+    assert.deepEqual([r.previous.score, r.previous.rank, r.previous.chart], [900000, 'A', v1]);
+    records.put('false-memory', 'hard', { mode: 'stage', score: 500000, rank: 'C', cleared: true, progress: 1 }, v2);
+    assert.equal(records.get('false-memory', 'hard').score, 610000, 'same chart: compared as before');
+    assert.equal(records.get('false-memory', 'hard').previous.score, 900000);
+  });
+  // a record written before stamping is not assumed stale and adopts the current stamp
+  withStorage([[key, JSON.stringify({ score: 700000, rank: 'B', cleared: true, progress: 1, at: 1 })]], () => {
+    assert.equal(records.stale(records.get('false-memory', 'hard'), v1), false);
+    records.put('false-memory', 'hard', { mode: 'stage', score: 650000, rank: 'C', cleared: true, progress: 1 }, v1);
+    const r = records.get('false-memory', 'hard');
+    assert.deepEqual([r.score, r.chart, r.previous], [700000, v1, undefined]);
+  });
+});
+
 test('preview loops are whole bars from bar 17, close to the authored length', async () => {
   for (const entry of TRACKS.filter(t => t.status === 'playable')) {
     const track = await entry.load();
@@ -101,8 +133,9 @@ test('13+ albums: sort and filter are pure and stable; acts group the album', ()
   assert.equal(sortTracks(TRACKS, { by: 'length' }).at(-1).id, 'after-the-end');
   assert.throws(() => sortTracks(TRACKS, { by: 'mood' }));
   const before = ids(TRACKS); sortTracks(TRACKS, { by: 'title' }); assert.equal(ids(TRACKS), before, 'no mutation');
-  assert.equal(ids(filterTracks(TRACKS, { status: 'playable' })), '01 02 03');
-  assert.equal(filterTracks(TRACKS, { status: 'production' }).length, 10);
+  const playable = TRACKS.filter(t => t.status === 'playable');
+  assert.equal(ids(filterTracks(TRACKS, { status: 'playable' })), ids(playable));
+  assert.equal(filterTracks(TRACKS, { status: 'production' }).length, TRACKS.length - playable.length, 'production = everything not yet playable');
   assert.equal(ids(filterTracks(TRACKS, { act: 'II' })), '04 05 06');
   assert.equal(ids(filterTracks(TRACKS, { ground: 'paper' })), '03 05 10 11 13');
   assert.equal(ids(filterTracks(TRACKS, { bpm: [200, 230] })), '10 11 12');
@@ -114,9 +147,14 @@ test('13+ albums: sort and filter are pure and stable; acts group the album', ()
 test('title roster lines come from the registry and stay short with 13 tracks', () => {
   assert.equal(numberSpan(TRACKS.slice(3)), 'TR.04–13');
   assert.equal(numberSpan([TRACKS[3], TRACKS[5]]), 'TR.04 06');
-  const r = rosterLines(TRACKS);
+  // the format is checked on fixed album states (the live state changes whenever a track is activated)
+  const state = n => TRACKS.map((t, i) => ({ ...t, status: i < n ? 'playable' : 'production' }));
+  const r = rosterLines(state(3));
   assert.equal(r.playable, 'TR.01 LOST SIGNAL 130  /  TR.02 SYNAPTIC ERROR 155  /  TR.03 AFTERLIGHT 146  ·  PLAYABLE');
   assert.equal(r.production, 'TR.04–13 · 10 TRACKS — IN PRODUCTION');
+  const r4 = rosterLines(state(4));
+  assert.equal(r4.playable, 'TR.01–04 · 04 TRACKS  ·  PLAYABLE');
+  assert.equal(r4.production, 'TR.05–13 · 09 TRACKS — IN PRODUCTION');
   const all = TRACKS.map(t => ({ ...t, status: 'playable' }));
   assert.deepEqual(rosterLines(all), { playable: 'TR.01–13 · 13 TRACKS  ·  PLAYABLE', production: '' });
 });

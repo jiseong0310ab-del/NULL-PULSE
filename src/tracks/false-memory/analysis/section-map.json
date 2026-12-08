@@ -1,0 +1,1038 @@
+{
+ "method": {
+  "features": "per bar: chroma (CQT, other+bass), MFCC 2–13 (mix), stem levels",
+  "novelty": "Foote checkerboard kernel, 4 + 4 bars, cosine SSM",
+  "stemActivity": "stem RMS ≥ −20 dB re its loud level"
+ },
+ "novelty": [
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.127,
+  0.191,
+  0.3,
+  0.38,
+  0.448,
+  0.296,
+  0.242,
+  0.23,
+  0.165,
+  0.197,
+  0.269,
+  0.41,
+  0.557,
+  0.294,
+  0.207,
+  0.188,
+  0.302,
+  0.254,
+  0.272,
+  0.34,
+  0.482,
+  0.277,
+  0.147,
+  0.113,
+  0.171,
+  0.129,
+  0.119,
+  0.211,
+  0.443,
+  0.393,
+  0.478,
+  0.611,
+  0.554,
+  0.292,
+  0.255,
+  0.152,
+  0.128,
+  0.128,
+  0.1,
+  0.107,
+  0.14,
+  0.12,
+  0.136,
+  0.109,
+  0.103,
+  0.165,
+  0.462,
+  0.689,
+  1.0,
+  0.695,
+  0.441,
+  0.165,
+  0.106,
+  0.164,
+  0.165,
+  0.253,
+  0.505,
+  0.49,
+  0.704,
+  0.439,
+  0.274,
+  0.223,
+  0.146,
+  0.135,
+  0.16,
+  0.157,
+  0.168,
+  0.219,
+  0.241,
+  0.38,
+  0.665,
+  0.683,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "stemActivity": {
+  "drums": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "bass": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "other": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0
+  ],
+  "vocals": [
+   0,
+   1,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   1,
+   1
+  ]
+ },
+ "candidates": [
+  {
+   "bar": 2,
+   "novelty": 0.0,
+   "stemChanges": [
+    "vocals in"
+   ]
+  },
+  {
+   "bar": 3,
+   "novelty": 0.0,
+   "stemChanges": [
+    "vocals out"
+   ]
+  },
+  {
+   "bar": 4,
+   "novelty": 0.0,
+   "stemChanges": [
+    "vocals in"
+   ]
+  },
+  {
+   "bar": 9,
+   "novelty": 0.448,
+   "stemChanges": [
+    "drums in"
+   ]
+  },
+  {
+   "bar": 17,
+   "novelty": 0.557,
+   "stemChanges": [
+    "drums out"
+   ]
+  },
+  {
+   "bar": 19,
+   "novelty": 0.207,
+   "stemChanges": [
+    "vocals out"
+   ]
+  },
+  {
+   "bar": 20,
+   "novelty": 0.188,
+   "stemChanges": [
+    "vocals in"
+   ]
+  },
+  {
+   "bar": 21,
+   "novelty": 0.302,
+   "stemChanges": [
+    "drums in"
+   ]
+  },
+  {
+   "bar": 25,
+   "novelty": 0.482,
+   "stemChanges": []
+  },
+  {
+   "bar": 26,
+   "novelty": 0.277,
+   "stemChanges": [
+    "drums out"
+   ]
+  },
+  {
+   "bar": 33,
+   "novelty": 0.443,
+   "stemChanges": []
+  },
+  {
+   "bar": 36,
+   "novelty": 0.611,
+   "stemChanges": [
+    "drums in",
+    "vocals out"
+   ]
+  },
+  {
+   "bar": 37,
+   "novelty": 0.554,
+   "stemChanges": [
+    "bass in"
+   ]
+  },
+  {
+   "bar": 52,
+   "novelty": 0.689,
+   "stemChanges": [
+    "drums out"
+   ]
+  },
+  {
+   "bar": 53,
+   "novelty": 1.0,
+   "stemChanges": [
+    "bass out"
+   ]
+  },
+  {
+   "bar": 54,
+   "novelty": 0.695,
+   "stemChanges": [
+    "vocals in"
+   ]
+  },
+  {
+   "bar": 59,
+   "novelty": 0.165,
+   "stemChanges": [
+    "vocals out"
+   ]
+  },
+  {
+   "bar": 60,
+   "novelty": 0.253,
+   "stemChanges": [
+    "vocals in"
+   ]
+  },
+  {
+   "bar": 61,
+   "novelty": 0.505,
+   "stemChanges": [
+    "other out"
+   ]
+  },
+  {
+   "bar": 62,
+   "novelty": 0.49,
+   "stemChanges": [
+    "drums in",
+    "other in"
+   ]
+  },
+  {
+   "bar": 63,
+   "novelty": 0.704,
+   "stemChanges": [
+    "bass in"
+   ]
+  },
+  {
+   "bar": 76,
+   "novelty": 0.683,
+   "stemChanges": [
+    "drums out",
+    "bass out"
+   ]
+  },
+  {
+   "bar": 78,
+   "novelty": 0.0,
+   "stemChanges": [
+    "vocals out"
+   ]
+  },
+  {
+   "bar": 79,
+   "novelty": 0.0,
+   "stemChanges": [
+    "other out",
+    "vocals in"
+   ]
+  }
+ ],
+ "auto": [
+  {
+   "fromBar": 1,
+   "toBar": 1,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "loudnessLUFS": -21.6,
+   "vocalActivity": 0.0
+  },
+  {
+   "fromBar": 2,
+   "toBar": 2,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -19.0,
+   "vocalActivity": 0.77
+  },
+  {
+   "fromBar": 3,
+   "toBar": 3,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "loudnessLUFS": -20.8,
+   "vocalActivity": 0.49
+  },
+  {
+   "fromBar": 4,
+   "toBar": 8,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -19.5,
+   "vocalActivity": 0.77
+  },
+  {
+   "fromBar": 9,
+   "toBar": 16,
+   "stems": {
+    "drums": 1.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -13.5,
+   "vocalActivity": 0.96
+  },
+  {
+   "fromBar": 17,
+   "toBar": 18,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -15.4,
+   "vocalActivity": 1.0
+  },
+  {
+   "fromBar": 19,
+   "toBar": 19,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "loudnessLUFS": -20.1,
+   "vocalActivity": 0.69
+  },
+  {
+   "fromBar": 20,
+   "toBar": 20,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -20.9,
+   "vocalActivity": 0.51
+  },
+  {
+   "fromBar": 21,
+   "toBar": 24,
+   "stems": {
+    "drums": 1.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -14.8,
+   "vocalActivity": 1.0
+  },
+  {
+   "fromBar": 25,
+   "toBar": 25,
+   "stems": {
+    "drums": 1.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -16.0,
+   "vocalActivity": 1.0
+  },
+  {
+   "fromBar": 26,
+   "toBar": 32,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -15.2,
+   "vocalActivity": 1.0
+  },
+  {
+   "fromBar": 33,
+   "toBar": 35,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -14.0,
+   "vocalActivity": 1.0
+  },
+  {
+   "fromBar": 36,
+   "toBar": 36,
+   "stems": {
+    "drums": 1.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "loudnessLUFS": -12.5,
+   "vocalActivity": 0.12
+  },
+  {
+   "fromBar": 37,
+   "toBar": 51,
+   "stems": {
+    "drums": 1.0,
+    "bass": 1.0,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "loudnessLUFS": -9.4,
+   "vocalActivity": 0.0
+  },
+  {
+   "fromBar": 52,
+   "toBar": 52,
+   "stems": {
+    "drums": 0.0,
+    "bass": 1.0,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "loudnessLUFS": -13.7,
+   "vocalActivity": 0.0
+  },
+  {
+   "fromBar": 53,
+   "toBar": 53,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "loudnessLUFS": -21.5,
+   "vocalActivity": 0.0
+  },
+  {
+   "fromBar": 54,
+   "toBar": 58,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -19.3,
+   "vocalActivity": 0.88
+  },
+  {
+   "fromBar": 59,
+   "toBar": 59,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "loudnessLUFS": -21.4,
+   "vocalActivity": 0.31
+  },
+  {
+   "fromBar": 60,
+   "toBar": 60,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -15.4,
+   "vocalActivity": 0.97
+  },
+  {
+   "fromBar": 61,
+   "toBar": 61,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 0.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -15.6,
+   "vocalActivity": 1.0
+  },
+  {
+   "fromBar": 62,
+   "toBar": 62,
+   "stems": {
+    "drums": 1.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -9.9,
+   "vocalActivity": 1.0
+  },
+  {
+   "fromBar": 63,
+   "toBar": 75,
+   "stems": {
+    "drums": 1.0,
+    "bass": 1.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -8.6,
+   "vocalActivity": 0.97
+  },
+  {
+   "fromBar": 76,
+   "toBar": 77,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -19.0,
+   "vocalActivity": 0.64
+  },
+  {
+   "fromBar": 78,
+   "toBar": 78,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "loudnessLUFS": -23.5,
+   "vocalActivity": 0.0
+  },
+  {
+   "fromBar": 79,
+   "toBar": 80,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 0.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -27.6,
+   "vocalActivity": 0.62
+  }
+ ],
+ "sections": [
+  {
+   "id": "rewind",
+   "name": "REWIND",
+   "fromBar": 1,
+   "toBar": 8,
+   "kind": "intro",
+   "reason": "keys + first vocal phrases (vocal from bar 2), no drums or bass, −20 LUFS; drum pickup at the end of bar 8",
+   "start": -0.0,
+   "end": 14.1179,
+   "loudnessLUFS": -19.9,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 0.75
+   },
+   "vocalActivity": 0.64
+  },
+  {
+   "id": "room",
+   "name": "ROOM",
+   "fromBar": 9,
+   "toBar": 16,
+   "kind": "verse",
+   "reason": "drums enter on bar 9 (first kick 14.19 s) with the half-time groove (kick 1 · 2& · 4&, snare 3); chord cycle Db–Fm–Ab–C–Ab–Eb",
+   "start": 14.1179,
+   "end": 28.2357,
+   "loudnessLUFS": -13.5,
+   "stems": {
+    "drums": 1.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "vocalActivity": 0.96
+  },
+  {
+   "id": "deja-vu",
+   "name": "DÉJÀ VU",
+   "fromBar": 17,
+   "toBar": 24,
+   "kind": "verse-repeat",
+   "reason": "the intro chord cycle returns; drums stop for bars 17–20 (fill in 20) and come back 21–24 — the same room, slightly wrong",
+   "start": 28.2358,
+   "end": 42.3536,
+   "loudnessLUFS": -16.4,
+   "stems": {
+    "drums": 0.5,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 0.88
+   },
+   "vocalActivity": 0.9
+  },
+  {
+   "id": "latent",
+   "name": "LATENT IMAGE",
+   "fromBar": 25,
+   "toBar": 35,
+   "kind": "pre-chorus",
+   "reason": "new 8-bar cycle (Db–Db–Fm–Eb–Db–Ab–Fm–Fm) from bar 25 (last drum fill), drums out from 26, vocal at its fullest, keys swell 27–28 and 33–34, turnaround Bbm–Eb–Eb 33–35, keys stop over beats 137–139",
+   "start": 42.3536,
+   "end": 61.7656,
+   "loudnessLUFS": -15.0,
+   "stems": {
+    "drums": 0.09,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "vocalActivity": 1.0
+  },
+  {
+   "id": "exposure",
+   "name": "EXPOSURE",
+   "fromBar": 36,
+   "toBar": 52,
+   "kind": "instrumental-drop",
+   "reason": "2/4 pickup bar 36 (vocal ends on its downbeat, drum fill), then 16 bars of drums + bass + keys with no vocal (bars 37–52, −9 LUFS); kick/snare stop at beat 201, hats to 204",
+   "start": 61.7657,
+   "end": 90.8837,
+   "loudnessLUFS": -9.8,
+   "stems": {
+    "drums": 0.94,
+    "bass": 0.94,
+    "other": 1.0,
+    "vocals": 0.0
+   },
+   "vocalActivity": 0.01
+  },
+  {
+   "id": "fade",
+   "name": "FADE",
+   "fromBar": 53,
+   "toBar": 61,
+   "kind": "break",
+   "reason": "drums and bass out (bass out at 90.2 s), vocal returns in bar 54, −19 to −21 LUFS; vocal rises in 60–61 and the keys drop out in 61 (the breath before the climax)",
+   "start": 90.8838,
+   "end": 106.7663,
+   "loudnessLUFS": -19.0,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 0.89,
+    "vocals": 0.78
+   },
+   "vocalActivity": 0.74
+  },
+  {
+   "id": "false-memory",
+   "name": "FALSE MEMORY",
+   "fromBar": 62,
+   "toBar": 75,
+   "kind": "climax",
+   "reason": "keys back and drum fill in bar 62 (−9.9 LUFS), full band from bar 63 (bass in 108.68 s), loudest bars of the song (−7.4 LUFS) and the highest vocal notes (to MIDI 80); drums and vocal end inside bar 75",
+   "start": 106.7664,
+   "end": 131.4726,
+   "loudnessLUFS": -8.7,
+   "stems": {
+    "drums": 1.0,
+    "bass": 0.93,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "vocalActivity": 0.97
+  },
+  {
+   "id": "stop",
+   "name": "STOP",
+   "fromBar": 76,
+   "toBar": 80,
+   "kind": "outro",
+   "reason": "drums out after beat 298, keys fade (out by beat 310), two last vocal phrases; audio below −60 dB from 139.71 s",
+   "start": 131.4726,
+   "end": 140.2962,
+   "loudnessLUFS": -23.3,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 0.6,
+    "vocals": 0.8
+   },
+   "vocalActivity": 0.5
+  }
+ ],
+ "sectionsSource": "corrected (labels and bar ranges chosen by listening against the candidates above)"
+}

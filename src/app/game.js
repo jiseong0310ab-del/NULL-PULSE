@@ -253,8 +253,12 @@ function pick(entry, list, id) {
 
 /** What the record store knows for this chart — unknown fields stay "—", never invented. */
 function renderBest(entry, id) {
-  const r = recordSummary(records.get(entry.id, id), records.legacy(entry.id, id));
+  const stored = records.get(entry.id, id);
+  const r = recordSummary(stored, records.legacy(entry.id, id));
   const box = $('best');
+  // a best played on an earlier chart generation of this track (re-chart / re-sync): shown, marked
+  const stale = track?.id === entry.id && records.stale(stored, records.chartTag(track));
+  const prior = stored?.previous ? `<span class="legacy" title="이전 채보 버전의 기록 · 보존됨">이전 채보 ${stored.previous.rank} · ${Number(stored.previous.score).toLocaleString('ko-KR')}</span>` : '';
   // a v2 (graze-scored) best is kept read-only and shown apart: it is never compared with v3 scores
   const legacy = r.legacy ? `<span class="legacy" title="이전 채점 방식(v2)의 기록 · 보존됨">v2 ${r.legacy.rank} · ${r.legacy.score.toLocaleString('ko-KR')}</span>` : '';
   if (!r.played) {
@@ -266,7 +270,7 @@ function renderBest(entry, id) {
   const unknown = r.accuracy == null || r.maxCombo == null || r.noHit == null;
   box.innerHTML = `<dl>${cell('BEST', String(r.score).padStart(7, '0'), 'b-score')}${cell('RANK', r.rank, 'b-rank')}` +
     `${cell('ACC', r.accuracy == null ? null : (r.accuracy * 100).toFixed(1) + '%')}${cell('COMBO', r.maxCombo)}</dl>` +
-    `<p class="flags">${flag('CLEAR', r.cleared)}${flag('NO HIT', r.noHit)}${legacy}${unknown ? '<small>— 이전 기록에 없는 항목</small>' : ''}</p>`;
+    `<p class="flags">${flag('CLEAR', r.cleared)}${flag('NO HIT', r.noHit)}${legacy}${prior}${stale ? '<small>— 이전 채보 버전의 기록</small>' : ''}${unknown ? '<small>— 이전 기록에 없는 항목</small>' : ''}</p>`;
 }
 
 function choose(chart) {
@@ -747,7 +751,7 @@ function complete() {
   session.state = 'over';
   audio.stop();
   resetInput();
-  const { newBest } = session.autopilot ? { newBest: false } : records.put(track.id, difficulty.id, result);
+  const { newBest } = session.autopilot ? { newBest: false } : records.put(track.id, difficulty.id, result, records.chartTag(track));
   freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: difficulty.id } : null;
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');

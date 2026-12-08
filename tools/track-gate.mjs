@@ -3,6 +3,8 @@
 // checks the five production stages in order and reports the first one that is not done:
 //
 //   P0 music    score.js, audio-meta.js and the committed audio match each other and the manifest
+//               (E8 EXTERNAL AUDIO: an external recording has analysis.js — the adapter over the
+//               detected events — instead of score.js, and its length comes from its beat anchors)
 //   P1 engine   every shared engine extension the manifest needs is implemented; track.js loads
 //                and agrees with the manifest
 //   P2 art      presentation, theme and art painters exist (built-in or the track's art.js plug-in)
@@ -36,11 +38,20 @@ const exists = rel => existsSync(file(rel));
 export const MAX_AUDIO_BYTES = 3.5e6;
 export const STAGE_NAMES = { P0: 'music', P1: 'engine', P2: 'art', P3: 'charts', P4: 'release' };
 
+/** The module that provides buildScore(): the composition, or for an external recording the analysis adapter. */
+async function scoreModule(m) {
+  const dir = `src/tracks/${m.id}`;
+  if (exists(`${dir}/score.js`)) return import(file(`${dir}/score.js`).href);
+  return import(file(`${dir}/analysis.js`).href);
+}
+
 async function p0(m) {
   const dir = `src/tracks/${m.id}`, out = [];
-  if (!exists(`${dir}/score.js`)) return [`${dir}/score.js missing (composition)`];
-  if (!exists(`${dir}/audio-meta.js`)) return [`${dir}/audio-meta.js missing (render the audio)`];
+  if (!exists(`${dir}/audio-meta.js`)) return [`${dir}/${exists(`${dir}/score.js`) ? 'audio-meta.js missing (render the audio)' : 'score.js missing (composition) — or, for an external recording, audio-meta.js + analysis.js (tools/audio-intel)'}`];
   const { AUDIO_META: a } = await import(file(`${dir}/audio-meta.js`).href);
+  const external = a.source === 'external';
+  if (!external && !exists(`${dir}/score.js`)) return [`${dir}/score.js missing (composition)`];
+  if (external && !exists(`${dir}/analysis.js`)) return [`${dir}/analysis.js missing (external audio needs the analysis adapter)`];
   if (a.id !== m.id) out.push(`audio-meta id "${a.id}" ≠ "${m.id}"`);
   if (!a.file || !exists(a.file)) return [...out, `audio file ${a.file} missing`];
   const buf = readFileSync(file(a.file));
@@ -48,7 +59,13 @@ async function p0(m) {
   if (createHash('sha256').update(buf).digest('hex').slice(0, 16) !== a.mp3Sha256_16) out.push('audio hash ≠ audio-meta (re-render or regenerate the metadata)');
   if (buf.length > MAX_AUDIO_BYTES) out.push(`audio ${(buf.length / 1e6).toFixed(2)} MB > ${MAX_AUDIO_BYTES / 1e6} MB mobile budget`);
   const song = beatsOf(m) * 60 / m.bpm;
-  if (!(Math.abs(a.songSec - song) < 0.01)) out.push(`songSec ${a.songSec} ≠ ${beatsOf(m)} beats @ ${m.bpm} (${song.toFixed(3)})`);
+  if (external) {
+    // the beat anchors are the clock; the manifest's BPM is nominal (± 0.1 s over the song, as lengthSec)
+    const { TEMPO } = await scoreModule(m);
+    const anchored = TEMPO.beatToSec(beatsOf(m));
+    if (!(Math.abs(a.songSec - anchored) < 0.01)) out.push(`songSec ${a.songSec} ≠ ${beatsOf(m)} anchored beats (${anchored.toFixed(3)})`);
+    if (!(Math.abs(a.songSec - song) < 0.1)) out.push(`songSec ${a.songSec} is not ${beatsOf(m)} beats at the nominal ${m.bpm} BPM (${song.toFixed(3)} ± 0.1)`);
+  } else if (!(Math.abs(a.songSec - song) < 0.01)) out.push(`songSec ${a.songSec} ≠ ${beatsOf(m)} beats @ ${m.bpm} (${song.toFixed(3)})`);
   if (!(a.leadInSec >= 0 && a.fileSec >= a.leadInSec + a.songSec)) out.push('fileSec must cover leadInSec + songSec');
   const s = a.sections ?? [];
   if (!s.length || s[0].fromBar !== 1 || s.at(-1).toBar !== m.bars || s.some((x, i) => i && x.fromBar !== s[i - 1].toBar + 1)) {
@@ -94,7 +111,7 @@ async function p3(m) {
   if (ids.join() !== 'normal,hard,expert') return [`difficulties must be normal, hard, expert (got ${ids.join(', ') || 'none'})`];
   const levels = T.difficulties.map(d => d.level);
   if (levels.join() !== m.levels.join()) out.push(`levels ${levels.join('/')} ≠ manifest ${m.levels.join('/')}`);
-  const { buildScore } = await import(file(`src/tracks/${m.id}/score.js`).href);
+  const { buildScore } = await scoreModule(m);
   const score = buildScore();
   for (const d of T.difficulties) {
     if (!d.chart?.some(e => e.hazard)) out.push(`${d.label}: no attacks`);

@@ -78,7 +78,8 @@ test('timing: length = beats × 60 / BPM, and the album runs 25–30 minutes', (
 });
 
 test('BPM order is fixed by the plan, but BPM is not difficulty', () => {
-  assert.deepEqual(TRACKS.map(t => t.bpm), [130, 155, 146, 180, 138, 165, 174, 190, 110, 200, 210, 222, 145]);
+  // 05 FALSE MEMORY is an external recording measured at 136 (the plan's target was 138; ALBUM_MASTER_PLAN §3)
+  assert.deepEqual(TRACKS.map(t => t.bpm), [130, 155, 146, 180, 136, 165, 174, 190, 110, 200, 210, 222, 145]);
   const expert = t => t.levels[2];
   // the slowest track still has a hard EXPERT; the fastest is not the hardest
   assert.ok(expert(trackById('silent-blue')) >= 11);
@@ -106,8 +107,9 @@ test('each track can be told apart from every other at a glance (ground, accent 
   assert.notEqual(trackById('lost-signal').theme.ground, trackById('after-the-end').theme.ground);
 });
 
-test('engine extensions: each is declared by the tracks that need it; only E1 and E2 are implemented', () => {
-  assert.deepEqual(Object.keys(IMPLEMENTED_EXTENSIONS), ['E1', 'E2']);
+test('engine extensions: each is declared by the tracks that need it; E1, E2, E3 and E8 are implemented', () => {
+  // the list grows only in the PR that implements an extension (docs/ENGINE_EXTENSIONS.md §2)
+  assert.deepEqual(Object.keys(IMPLEMENTED_EXTENSIONS), ['E1', 'E2', 'E3', 'E8']);
   for (const t of TRACKS.slice(0, 3)) assert.deepEqual(t.engine, [], `${t.id} ships on the current engine`);
   assert.deepEqual(trackById('zero-division').engine, ['E1', 'E2']);
   assert.ok(trackById('null-pulse').engine.length >= 5, 'NULL//PULSE recombines earlier mechanics');

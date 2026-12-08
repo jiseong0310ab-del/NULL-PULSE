@@ -6,8 +6,8 @@
 // 1. src/chart/rhythm-voicing.js places every note (pitch → height, phrase → travel) while
 //    steering around attacks on four reference fields.
 // 2. The reference player (src/engine/autopilot.js) then plays every difficulty on all seven
-//    test fields with unlimited integrity; any attack that still hits it is rested, and the
-//    loop repeats until a no-hit route exists everywhere.
+//    test fields (plus any `FIELDS` the track's stage-source adds) with unlimited integrity; any
+//    attack that still hits it is rested, and the loop repeats until a no-hit route exists everywhere.
 // 3. The result is written to src/tracks/<id>/rhythm-data.js (generated, committed).
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,6 +21,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const id = process.argv[2] || 'lost-signal';
 const src = await import(`../src/tracks/${id}/stage-source.js`);
 const out = { track: id, generatedBy: 'tools/build-rhythm.mjs', difficulties: {} };
+const FIELDS = src.FIELDS ?? TEST_FIELDS;
 const t0 = Date.now();
 
 for (const s of src.sources()) {
@@ -41,7 +42,7 @@ for (const s of src.sources()) {
     for (let pass = 1; pass <= 16; pass++) {
       const hits = new Map();
       report = [];
-      for (const [w, h] of TEST_FIELDS) {
+      for (const [w, h] of FIELDS) {
         const track = { tempo: src.tempo, clearAt: src.clearAt, endAt: src.endAt, chart, rhythm: notes };
         const run = perform(track, arenaRect(w, h), (e, t) => { if (e.kind === 'hit' && !hits.has(e.id)) hits.set(e.id, t); }, { integrity: 1e6 });
         const off = [...run.rhythm.events.values()].filter(e => e.rating !== 'PERFECT');

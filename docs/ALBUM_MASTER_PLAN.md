@@ -33,8 +33,8 @@ TRACK 01의 4음 모티프 **S = F–A♭–C–(B♭)** 는 마지막 음 B♭�
 | 01 | LOST SIGNAL | `lost-signal` | 130 | 48 | 1:28.6 | F minor | Piano Glitch / Emotional Electronic | 4 / 7 / 10 | playable |
 | 02 | SYNAPTIC ERROR | `synaptic-error` | 155 | 68 | 1:45.3 | C♯ minor → D minor | Melodic Drum & Bass | 5 / 8 / 11 | playable |
 | 03 | AFTERLIGHT | `afterlight` | 146 | 64 | 1:45.2 | B♭ major | Emotional Artcore | 5 / 8 / 11 | playable (Phase VI QA) |
-| 04 | ZERO DIVISION | `zero-division` | 180 | 96 (368박) | 2:02.7 | D minor | Glitch Hardcore | 7 / 10 / 12 | concept |
-| 05 | FALSE MEMORY | `false-memory` | 138 | 72 | 2:05.2 | F major (Lydian) | Dreamcore | 5 / 9 / 12 | concept |
+| 04 | ZERO DIVISION | `zero-division` | 180 | 96 (368박) | 2:02.7 | D minor | Glitch Hardcore | 7 / 10 / 12 | playable |
+| 05 | FALSE MEMORY | `false-memory` | 136 | 80 (318박) | 2:20.3 | F minor | Vocal Dream Pop (외부 음원, 라이선스 미확인) | 5 / 9 / 12 | playable |
 | 06 | GRAVITY WELL | `gravity-well` | 165 | 88 | 2:08.0 | C minor | Dark Electronic | 6 / 10 / 13 | concept |
 | 07 | CHROMATIC VEIL | `chromatic-veil` | 174 | 92 | 2:06.9 | E major | Jazz Artcore | 6 / 9 / 12 | concept |
 | 08 | PARADOX | `paradox` | 190 | 100 | 2:06.3 | G♯ minor | Neurofunk | 8 / 11 / 13 | concept |
@@ -44,7 +44,7 @@ TRACK 01의 4음 모티프 **S = F–A♭–C–(B♭)** 는 마지막 음 B♭�
 | 12 | NULL//PULSE | `null-pulse` | 222 | 140 | 2:31.4 | F minor (으뜸음 유보) | Experimental Artcore | 10 / 13 / 14 | concept |
 | 13 | AFTER THE END | `after-the-end` | 145 | 104 | 2:52.1 | F minor → A♭ major | Cinematic Artcore | 7 / 10 / 13 | concept |
 
-**총 재생 시간 ≈ 27분 3초** (01–03 실측 4:59.1 + 04–13 목표 22:04.3). 목표 범위 25–30분 안이다. 곡이 길어지거나 줄어도 앨범 합계가 25–30분을 벗어나면 이 표를 먼저 고친다.
+**총 재생 시간 ≈ 27분 18초** (01–03 실측 4:59.1 + 04 실측 2:02.7 + 05 실측 2:20.3 + 06–13 목표 17:56.4). 05는 외부 음원이라 BPM·마디·조성이 실측값으로 바뀌었다(Phase VIII, `src/tracks/false-memory/analysis/`). 목표 범위 25–30분 안이다. 곡이 길어지거나 줄어도 앨범 합계가 25–30분을 벗어나면 이 표를 먼저 고친다.
 
 **ID 호환성**: `after-the-end`는 05번에서 13번으로 옮겼지만 ID는 그대로다. 기록 키(`nullpulse.stage.v3.best.<id>.<difficulty>`)와 마지막 선택(`nullpulse.v4.library`)은 번호가 아니라 ID로 저장되므로 이동해도 기존 데이터가 그대로 읽힌다. `zero-division`도 기존 ID를 유지한다.
 
@@ -82,7 +82,7 @@ S = **F–A♭–C–B♭** (1–♭3–5–4). 각 곡은 S에 하나의 "연�
 | 02 | 축소(16분) | C♯–E–G♯–F♯ → D–F–A–G | 과부하되는 신경망 |
 | 03 | 확대 + 장조화 | B♭–D–F–E♭ (2분음표) | 잔상, HOLD |
 | 04 | **분할** — 옥타브와 박자로 쪼갬 | D4 · F5 · A3 · G6 (각 음이 다른 옥타브, 7/8·5/8 위에서 재배치) | 아레나가 2·4·8로 분할 |
-| 05 | **잘못된 3도** — 기억이 단3도를 장3도로 바꾼다 | F–**A**–C–B♭ (원형은 A♭) | 예고와 다른 공격(기억 vs 실제) |
+| 05 | **잘못된 3도** — 기억이 단3도를 장3도로 바꾼다 (원안) | 원안 F–**A**–C–B♭. **외부 음원으로 대체됨**: 실측 조성 F minor, 이 곡에는 작곡된 S 인용이 없다 — 있다고 주장하지 않는다 | 예고와 다른 공격(기억 vs 실제) — RECALL로 유지 |
 | 06 | **하강** — 끝없이 떨어지는 셰퍼드 음형 위의 S | C–E♭–G–F, 매 반복 반음씩 아래로 | 중력장·궤도 |
 | 07 | **반음계 재화성** — 같은 선율, 매 마디 다른 화음 | G♯–B–D♯–C♯ 위 Emaj9 / C7♯11 / Am6 | 같은 공간의 색·구성이 바뀜 |
 | 08 | **역행-전위 회문** — 앞에서 읽어도 뒤에서 읽어도 S | G♯–B–D♯–C♯ ‖ C♯–D♯–B–G♯ | 시간차 공격과 되감기 |
@@ -103,8 +103,8 @@ S는 모든 곡에서 **알아들을 수 있어야 한다**. 변형이 너무 �
 | 01 → 02 | F 한 음 | C♯ minor 피아노 S | (기존) 신호가 반음 위에서 과열된다 |
 | 02 → 03 | D5 한 음 | D5가 B♭maj9의 장3도로 | (기존) 같은 음이 빛이 된다 |
 | 03 → 04 | 해결 안 된 E♭5 + 먼 D6 | **D6 → D minor의 으뜸음** | 잔광의 마지막 점이 쪼개짐의 시작점 |
-| 04 → 05 | 모든 소리가 한 샘플(D)로 붕괴 | **D가 F major의 6음**으로, 늘어진 테이프 | 무너진 세계가 거짓 기억으로 덮인다 |
-| 05 → 06 | 테이프가 멈추며 F가 온음 아래 E♭까지 휨 | **E♭ → C minor의 ♭3** | 기억이 무게를 얻어 아래로 끌린다 |
+| 04 → 05 | 모든 소리가 한 샘플(D)로 붕괴 | 원안: D가 F major의 6음으로. **외부 음원(F minor, 피아노·보컬로 시작)에는 작곡된 이음이 없다** — 연결은 연출(테이프 되감기)로만 | 무너진 세계가 거짓 기억으로 덮인다 |
+| 05 → 06 | 테이프가 멈추며 F가 온음 아래 E♭까지 휨 (원안) | **E♭ → C minor의 ♭3** — 05의 실측 종지는 Fm(마지막 마디 F), 06 작곡 시 F에서 출발하면 이음이 성립 | 기억이 무게를 얻어 아래로 끌린다 |
 | 06 → 07 | 셰퍼드 하강이 C에서 멈춤 | **C → E major로 반음계적 중음 전조** (C→E) | 바닥에 닿자 색이 들어온다 |
 | 07 → 08 | Emaj9의 D♯ | **D♯ = G♯ minor의 5음** | 색이 시간의 모순으로 갈라진다 |
 | 08 → 09 | 회문의 중심 G♯ 하나 | **G♯ = A♭ = D♭ major의 5음** (딸림 → 으뜸) | 모순이 침묵 속에서 해결된다 |

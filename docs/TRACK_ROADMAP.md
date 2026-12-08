@@ -9,8 +9,8 @@
 | 01 | LOST SIGNAL | `lost-signal` | 130 | 1:28.6 | Piano Glitch | 4/7/10 | 잉크 + HOT PINK | — | playable | [작곡](LOST_SIGNAL_COMPOSITION.md) |
 | 02 | SYNAPTIC ERROR | `synaptic-error` | 155 | 1:45.3 | Melodic D&B | 5/8/11 | 잉크 + ACID GREEN | — | playable | [작곡](SYNAPTIC_ERROR_COMPOSITION.md) |
 | 03 | AFTERLIGHT | `afterlight` | 146 | 1:45.2 | Emotional Artcore | 5/8/11 | 종이 + FADED GOLD / PALE BLUE | — | playable | [콘셉트](AFTERLIGHT_CONCEPT.md) · [작곡](AFTERLIGHT_COMPOSITION.md) |
-| 04 | ZERO DIVISION | `zero-division` | 180 | 2:02.7 | Glitch Hardcore | 7/10/12 | 잉크 + ELECTRIC BLUE | E1 E2 | concept | [04](tracks/04-zero-division.md) |
-| 05 | FALSE MEMORY | `false-memory` | 138 | 2:05.2 | Dreamcore | 5/9/12 | 인화지 + PERIWINKLE / MINT | E3 | concept | [05](tracks/05-false-memory.md) |
+| 04 | ZERO DIVISION | `zero-division` | 180 | 2:02.7 | Glitch Hardcore | 7/10/12 | 잉크 + ELECTRIC BLUE | E1 E2 | playable | [04](tracks/04-zero-division.md) |
+| 05 | FALSE MEMORY | `false-memory` | 136 | 2:20.3 | Vocal Dream Pop (외부 음원) | 5/9/12 | 인화지 + PERIWINKLE / MINT | E3 E8 | playable | [05](tracks/05-false-memory.md) |
 | 06 | GRAVITY WELL | `gravity-well` | 165 | 2:08.0 | Dark Electronic | 6/10/13 | 심흑 + SODIUM / GRAPHITE | E4 | concept | [06](tracks/06-gravity-well.md) |
 | 07 | CHROMATIC VEIL | `chromatic-veil` | 174 | 2:06.9 | Jazz Artcore | 6/9/12 | 벨벳 + TEAL / SAFFRON | E5 | concept | [07](tracks/07-chromatic-veil.md) |
 | 08 | PARADOX | `paradox` | 190 | 2:06.3 | Neurofunk | 8/11/13 | 잉크·종이 반분 + ULTRAVIOLET | E3 | concept | [08](tracks/08-paradox.md) |

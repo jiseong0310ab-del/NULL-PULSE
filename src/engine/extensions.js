@@ -5,4 +5,6 @@
 export const IMPLEMENTED_EXTENSIONS = Object.freeze({
   E1: 'METER MAP — branch claude/engine-e1-e2-6rrigm (tests/meter-map.test.mjs)',
   E2: 'ZONE — branch claude/engine-e1-e2-6rrigm (tests/zone.test.mjs)',
+  E3: 'CHART MACROS — Phase VIII, src/chart/macros.js (tests/chart-macros.test.mjs)',
+  E8: 'EXTERNAL AUDIO — Phase VIII, anchor-tempo-map.js · audio-loader playbackGainDb · gate (tests/external-audio.test.mjs)',
 });

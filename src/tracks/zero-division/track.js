@@ -70,8 +70,8 @@ export const TRACK = {
   chart: difficulties[0].chart,
   rhythm: difficulties[0].rhythm,
   difficulties,
-  // DIVIDE (drop A) from its first downbeat
-  sample: { at: tempo.posToSec(33), duration: 12 },
+  // QUOTIENT bar 17: the division lead's first call (the library's preview rule: whole bars from bar 17)
+  sample: { at: tempo.posToSec(17), duration: 12 },
   clearAt,
   endAt,
 };
