@@ -1,8 +1,7 @@
 // Pure experimental tap judge. Does not move the core, control audio, or write records.
-import { grade, WEIGHT, WINDOW } from '../src/engine/pulse-sync.js';
 import { toPx } from '../src/chart/geometry.js';
 import { WORLD, WORLD_RECT } from './world.js';
-import { MISS_GRACE } from './rules.js';
+import { MISS_GRACE, TAP_POLICIES } from './rules.js';
 
 const EPS = 1e-9;
 const cmpId = (a,b) => a < b ? -1 : a > b ? 1 : 0;
@@ -11,28 +10,31 @@ const withinWorld = (x,y) => Number.isFinite(x) && Number.isFinite(y) &&
 const clamp01 = x => Math.max(0,Math.min(1,x));
 
 /** Return the best eligible unresolved tap; ties use timing, distance, then stable ID. */
-export function selectTap(notes, settled, {x,y,audioTime}, radius, rect = WORLD_RECT) {
+export function selectTap(notes, settled, {x,y,audioTime}, radius, rect = WORLD_RECT, policy = TAP_POLICIES.B) {
   if (!withinWorld(x,y) || !Number.isFinite(audioTime) ||
       !Number.isFinite(radius) || radius <= 0) return null;
   let best = null;
   for (const n of notes) {
     if (settled.has(n.id) || audioTime < n.warnAt-EPS) continue;
     const error = audioTime-n.at;
-    if (grade(error)==='MISS') continue;
+    if (policy.grade(error)==='MISS') continue;
     const [cx,cy] = toPx(rect,n.x,n.y), dist = Math.hypot(cx-x,cy-y);
     if (dist > radius+EPS) continue;
     const abs = Math.abs(error);
-    if (!best || abs < best.abs-EPS ||
+    // B2: direct center touches beat fringe overlaps; inside the same band,
+    // preserve timing priority, distance, stable ID (including same-position streams).
+    const band=policy.centerPriority && dist>radius*.5?1:0;
+    if (!best || band<best.band || (band===best.band && (abs < best.abs-EPS ||
         (Math.abs(abs-best.abs)<=EPS && (dist < best.dist-EPS ||
-          (Math.abs(dist-best.dist)<=EPS && cmpId(n.id,best.note.id)<0)))) {
-      best = {note:n,error,abs,dist};
+          (Math.abs(dist-best.dist)<=EPS && cmpId(n.id,best.note.id)<0)))))) {
+      best = {note:n,error,abs,dist,band};
     }
   }
   return best;
 }
 
 export class TapJudge {
-  constructor(notes, {grace=MISS_GRACE}={}) {
+  constructor(notes, {grace=MISS_GRACE,mode='B'}={}) {
     if (!Array.isArray(notes) || !notes.length || !Number.isFinite(grace) || grace<0 || grace>0.1) {
       throw new RangeError('Invalid tap fixture/grace');
     }
@@ -44,10 +46,12 @@ export class TapJudge {
       ids.add(n.id);
       return Object.freeze({...n});
     }).sort((a,b)=>a.at-b.at || cmpId(a.id,b.id)));
+    this.policy=TAP_POLICIES[mode];
+    if(!this.policy)throw new RangeError('Invalid tap policy');
     this.grace=grace;
     this.events=new Map();
     this.sequences=new Set();
-    this.counts={PERFECT:0,GREAT:0,GOOD:0,MISS:0};
+    this.counts=Object.fromEntries(Object.keys(this.policy.weight).map(k=>[k,0]));
     this.earned=0;
     this.combo=0;
     this.maxCombo=0;
@@ -71,15 +75,15 @@ export class TapJudge {
     }
     if(this.sequences.has(event.seq)){this.duplicates++;return {status:'duplicate'};}
     this.sequences.add(event.seq);
-    const chosen=selectTap(this.notes,this.events,event,radius,rect);
+    const chosen=selectTap(this.notes,this.events,event,radius,rect,this.policy);
     // Early / late / empty-space input does not settle a note or force a MISS.
     if(!chosen){this.ignored++;return {status:'ignored'};}
-    return {status:'hit',event:this._settle(chosen.note,grade(chosen.error),chosen.error,event.audioTime,'TAP')};
+    return {status:'hit',event:this._settle(chosen.note,this.policy.grade(chosen.error),chosen.error,event.audioTime,'TAP')};
   }
   _settle(n,rating,error,t,reason){
     if(this.events.has(n.id))return this.events.get(n.id);
     this.counts[rating]++;
-    this.earned+=WEIGHT[rating];
+    this.earned+=this.policy.weight[rating];
     // Delivery can be late: recompute streaks in musical order, not callback order.
     // Pending notes provisionally separate streaks; late success may reconnect them.
     const base={kind:'rhythm',id:n.id,action:'node',rating,
@@ -90,7 +94,7 @@ export class TapJudge {
     for(const note of this.notes){
       const resolved=this.events.get(note.id);
       if(!resolved){streak=0;continue;}
-      streak=resolved.rating==='MISS'?0:streak+1;
+      streak=['MISS','BAD'].includes(resolved.rating)?0:streak+1;
       last=streak;longest=Math.max(longest,streak);
     }
     this.combo=last;this.maxCombo=longest;
@@ -105,14 +109,14 @@ export class TapJudge {
     this.clock=Math.max(this.clock,now);
     const out=[];
     for(const n of this.notes){
-      if(n.at+WINDOW+this.grace>=this.clock-EPS)break;
+      if(n.at+this.policy.window+this.grace>=this.clock-EPS)break;
       if(!this.events.has(n.id))out.push(this._settle(n,'MISS',null,this.clock,'TIMEOUT'));
     }
     return out;
   }
   visible(t){
     if(!Number.isFinite(t)||this.finished)return [];
-    return this.notes.filter(n=>!this.events.has(n.id)&&t>=n.warnAt&&t<=n.at+WINDOW+EPS)
+    return this.notes.filter(n=>!this.events.has(n.id)&&t>=n.warnAt&&t<=n.at+this.policy.window+EPS)
       .map(n=>({...n,progress:clamp01((t-n.warnAt)/Math.max(1e-6,n.at-n.warnAt)),late:Math.max(0,t-n.at)}));
   }
   finish(now){

@@ -11,16 +11,16 @@ const NO_FAIL_INTEGRITY=1_000_000;
 
 export class LabRun {
   constructor(fixture,mode,{feedback=()=>{}}={}){
-    if(!['A','B'].includes(mode))throw new RangeError('Unknown lab mode');
+    if(!['A','B','B2'].includes(mode))throw new RangeError('Unknown lab mode');
     this.fixture=fixture;this.mode=mode;this.feedback=feedback;
     this.clock=fixture.countIn;this.ended=false;this.warps=0;this.deniedWarps=0;
     this.lastWarp=null;this.lastFeedback=null;
     // B must never let the old core-entry judge consume the tap notes.
-    const song=mode==='B'?{...fixture.song,rhythm:[]}:fixture.song;
+    const song=mode!=='A'?{...fixture.song,rhythm:[]}:fixture.song;
     this.stage=new StageRun({track:song,rect:WORLD_RECT,from:fixture.countIn,
       mode:'practice',startAt:fixture.start,endAt:fixture.end,
       integrity:NO_FAIL_INTEGRITY,feedback:(e,t,p)=>this.emit(e,t,p)});
-    this.rhythm=mode==='B'?new TapJudge(fixture.notes):this.stage.rhythm;
+    this.rhythm=mode!=='A'?new TapJudge(fixture.notes,{mode}):this.stage.rhythm;
   }
   get player(){return this.stage.player;}
   get active(){return !this.ended && this.clock>=this.fixture.start && this.clock<this.fixture.end;}
@@ -36,7 +36,7 @@ export class LabRun {
     const target=Math.min(this.fixture.end,Math.max(now,this.clock));
     if(target-this.stage.t>MAX_CLOCK_GAP+EPS || !this.stage.advance(target))return false;
     this.clock=target;
-    if(this.mode==='B')for(const e of this.rhythm.expire(target))this.emit(e,target);
+    if(this.mode!=='A')for(const e of this.rhythm.expire(target))this.emit(e,target);
     if(this.stage.result || target>=this.fixture.end-EPS)this.finish();
     return true;
   }
@@ -49,18 +49,23 @@ export class LabRun {
     return this.stage.dash(0,0,t);
   }
   tap(input,radius){
-    if(this.mode!=='B'||!this.active||!Number.isFinite(input?.audioTime)||
+    if(this.mode==='A'||!this.active||!Number.isFinite(input?.audioTime)||
        input.audioTime<this.fixture.start||input.audioTime>this.clock+.002||
        this.clock-input.audioTime>MISS_GRACE+EPS)return {status:'inactive'};
     const result=this.rhythm.down(input,radius,WORLD_RECT);
     if(result.status!=='hit')return result;
     const p=this.player,e=result.event;
-    // A valid tap still scores while a dash is active, but cannot grant a free extra warp
-    // or change the dash trajectory. The separate action outcome is explicit.
+    // B preserves the original dash-active rule; B2 interrupts dash on a hit.
     if(this.stage.t>=p.dashAt && this.stage.t<p.dashUntil){
-      this.deniedWarps++;
-      this.emit(e,this.clock,p);
-      return {...result,action:'dash-active'};
+      if(this.mode==='B'){
+        this.deniedWarps++;
+        this.emit(e,this.clock,p);
+        return {...result,action:'dash-active'};
+      }
+      // B2: a successful rhythm tap always lands. End dash motion/immunity
+      // immediately but retain the spent cooldown and existing hit mercy.
+      p.dashUntil=this.stage.t;
+      this.stage.dashJudged=true;
     }
     const [x,y]=toPx(WORLD_RECT,e.x,e.y);
     this.lastWarp={fromX:p.x,fromY:p.y,x,y,at:this.clock};
@@ -79,7 +84,7 @@ export class LabRun {
   finish(){
     if(this.ended)return this.summary();
     if(!this.stage.result)this.stage.finish(true);
-    if(this.mode==='B')this.rhythm.finish(this.clock);
+    if(this.mode!=='A')this.rhythm.finish(this.clock);
     this.ended=true;this.release();
     return this.summary();
   }

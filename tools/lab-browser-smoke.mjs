@@ -37,7 +37,7 @@ try{
   assert.match(await page.locator('#status').textContent(),/중단/);
   assert.equal(await page.locator('#start').isEnabled(),true);
   assert.equal(await records(),initial);
-  await start('B');
+  await start('B2');
   const target=await page.evaluate(async()=>{
     const {makeFixture}=await import('/lab/fixture.js');
     const {WORLD_RECT}=await import('/lab/world.js');
@@ -50,7 +50,7 @@ try{
   await page.waitForFunction(()=>Number(document.querySelector('#time').textContent)>3,{},{timeout:6000});
   await page.waitForFunction(()=>document.querySelector('#overlay').textContent==='COMPLETE',{},{timeout:30000});
   const report=await page.locator('#report').textContent();
-  assert.match(report,/NORMAL \/ B/);
+  assert.match(report,/NORMAL \/ B2/);
   assert.match(report,/WARP [1-9]/,'direct tap should trigger at least one warp');
   assert.equal(await records(),initial);
   assert.deepEqual(errors,[]);
@@ -60,7 +60,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('화면 크기 변경'),{},{timeout:5000});
   assert.equal(await page.locator('#start').isEnabled(),true);
   assert.deepEqual(errors,[]);
-  console.log('Browser smoke: real audio, A start/stop, B tap/warp/complete, resize interruption, no record writes, no page errors.');
+  console.log('Browser smoke: real audio, A start/stop, B2 tap/warp/complete, resize interruption, no record writes, no page errors.');
 }catch(e){
   console.error(e);process.exitCode=1;
 }finally{

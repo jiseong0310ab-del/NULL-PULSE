@@ -1,7 +1,8 @@
 import { GameAudio } from '../src/app/audio.js';
 import { ArenaRenderer } from '../src/render/arena-renderer.js';
 import { toPx } from '../src/chart/geometry.js';
-import { NODE_RADIUS, WINDOW } from '../src/engine/pulse-sync.js';
+import { WINDOW } from '../src/engine/pulse-sync.js';
+import { B2_WINDOWS, touchRadius } from './rules.js';
 import { makeFixture } from './fixture.js';
 import { WORLD, WORLD_RECT, fitWorld, toWorld } from './world.js';
 import { LabRun } from './run.js';
@@ -45,12 +46,12 @@ function updateStats(){
 }
 function report(){
   const lines=[];
-  for(const diff of ['normal','hard'])for(const mode of ['A','B']){
+  for(const diff of ['normal','hard'])for(const mode of ['A','B','B2']){
     const s=history.get(diff+mode);if(!s)continue;
     lines.push(diff.toUpperCase()+' / '+mode+'  '+pct(s.accuracy)+'  HIT '+s.hits+'  COMBO '+s.maxCombo,
-      'P '+s.counts.PERFECT+' · G '+s.counts.GREAT+' · GOOD '+s.counts.GOOD+' · MISS '+s.counts.MISS,
+      'P '+s.counts.PERFECT+' · G '+s.counts.GREAT+' · GOOD '+s.counts.GOOD+(mode==='B2'?' · BAD '+s.counts.BAD:'')+' · MISS '+s.counts.MISS,
       '평균오차 '+(s.meanMs==null?'—':s.meanMs.toFixed(1)+'ms')+' / 편차 '+(s.sdMs==null?'—':s.sdMs.toFixed(1)+'ms')+
-      (mode==='B'?' / WARP '+s.warps+' · 대시중 보류 '+s.deniedWarps:' / HELD '+s.held),'');
+      (mode!=='A'?' / WARP '+s.warps+' · 대시중 보류 '+s.deniedWarps:' / HELD '+s.held),'');
   }
   el('report').textContent=lines.join('\n')||'완주 기록 없음';
 }
@@ -73,17 +74,32 @@ function layout(){
   if(!active)paint();
 }
 new ResizeObserver(layout).observe(field);
-function radius(){return Math.max(NODE_RADIUS*1.6,26/(fit?.scale||1));}
+function radius(){return touchRadius(run?.mode||'B2',fit?.scale||1);}
 function paint(){
   if(!renderTrack||!run)return;
   const t=run.clock,notes=run.visible(t);
-  renderer.draw(t,{track:renderTrack,notes,resolved:[],player:run.player,low:true,reduced:true,flash:false,bass:0,
+  renderer.draw(t,{track:renderTrack,notes:run.mode==='B2'?[]:notes,resolved:[],player:run.player,low:true,reduced:true,flash:false,bass:0,
     lastHitT:-Infinity,mercyUntil:-Infinity,labDash:run.stage.charge(t),clearT:fixture.end});
   const c=renderer.ctx;c.save();
   c.setTransform(renderer.dpr,0,0,renderer.dpr,0,0);
-  if(run.mode==='B'){
+  if(run.mode==='B2'){
+    // Stable, nonflashing mobile target. The shrinking ring meets the disc at t=at.
+    const r=radius(),body=Math.min(21,r*.56);
+    for(const n of [...notes].reverse()){
+      const [x,y]=toPx(WORLD_RECT,n.x,n.y);
+      const remaining=n.at-t, eligible=Math.abs(remaining)<=B2_WINDOWS.BAD+1e-9;
+      const approach=body+Math.max(0,remaining)*32;
+      c.globalAlpha=eligible?1:.62;
+      c.fillStyle='#10151f';c.strokeStyle=eligible?'#e4edff':'#a8badb';c.lineWidth=2;
+      c.beginPath();c.arc(x,y,body,0,Math.PI*2);c.fill();c.stroke();
+      c.lineWidth=1.8;c.beginPath();c.arc(x,y,Math.min(body+38,approach),0,Math.PI*2);c.stroke();
+      if(eligible){c.globalAlpha=.58;c.setLineDash([3,4]);c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();c.setLineDash([]);}
+      c.globalAlpha=1;c.fillStyle='#e4edff';c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.fill();
+    }
+  }
+  if(run.mode!=='A'){
     c.strokeStyle='#b6cdf7';c.lineWidth=1.25;c.setLineDash([3,4]);
-    for(const n of notes)if(Math.abs(t-n.at)<=WINDOW){
+    for(const n of notes)if(run.mode==='B'&&Math.abs(t-n.at)<=WINDOW){
       const [x,y]=toPx(WORLD_RECT,n.x,n.y);c.beginPath();c.arc(x,y,radius(),0,Math.PI*2);c.stroke();
     }
     c.setLineDash([]);
@@ -102,8 +118,8 @@ function feedback(e){
   if(e.kind==='rhythm'){
     const suffix=Number.isFinite(e.errorMs)?' · '+Math.round(e.errorMs)+'ms':'';
     setStatus(e.rating+suffix+(e.reason==='HELD'?' · HELD':''));
-    audio.tone(e.rating);
-  }else if(e.kind==='hit'){setStatus('HIT · 리듬 판정과 별개');audio.tone('hit');}
+    audio.tone(e.rating==='BAD'?'GOOD':e.rating);
+  }else if(e.kind==='hit'){setStatus((run?.mode==='B2'&&/^(PERFECT|GREAT|GOOD|BAD)/.test(el('status').textContent)?el('status').textContent+' / ':'')+'HIT · 리듬 판정과 별개');audio.tone('hit');}
   else if(e.kind==='dash')audio.tone('dash');
   else if(e.kind==='denied')setStatus('DASH 충전 중');
 }
@@ -158,7 +174,7 @@ el('dash').addEventListener('click',e=>{if(e.detail===0)dash(e);});
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body&&active&&!e.repeat){e.preventDefault();dash(e);}});
 el('stop').addEventListener('click',()=>end('중단 · 기록하지 않음'));
 el('mode').addEventListener('change',()=>{
-  el('help').textContent=el('mode').value==='A'?'드래그하여 박자에 맞춰 코어를 노트 안으로 이동. DASH는 별도 버튼.':'박자에 맞춰 노트 터치 → 순간이동. 빈 곳을 드래그하면 이동.';
+  el('help').textContent=el('mode').value==='A'?'드래그하여 박자에 맞춰 코어를 노트 안으로 이동. DASH는 별도 버튼.':el('mode').value==='B2'?'B2 · 링이 맞닿을 때 터치. BAD까지 순간이동, 빈 곳은 드래그.':'박자에 맞춰 노트 터치 → 순간이동. 빈 곳을 드래그하면 이동.';
 });
 el('start').addEventListener('click',async()=>{
   if(active||busy)return;

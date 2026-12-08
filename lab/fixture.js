@@ -1,7 +1,7 @@
 // Isolated A/B fixture: same authored timings and hazard chart, no production edits.
 import { TRACK } from '../src/tracks/lost-signal/track.js';
 import { RHYTHM_DATA } from '../src/tracks/lost-signal/rhythm-data.js';
-import { WINDOW } from '../src/engine/pulse-sync.js';
+import { B2_WINDOWS } from './rules.js';
 
 import { MISS_GRACE } from './rules.js';
 export { WORLD, WORLD_RECT, fitWorld, toWorld } from './world.js';
@@ -18,7 +18,7 @@ export function makeFixture(difficulty = 'normal') {
   const original = source.rhythm.filter(n => n.at >= start && n.at < end);
   const excluded = [], notes = [];
   for (const n of original) {
-    if (!['node', 'chain'].includes(n.type) || n.at + WINDOW + MISS_GRACE >= end) {
+    if (!['node', 'chain'].includes(n.type) || n.at + B2_WINDOWS.BAD + MISS_GRACE >= end) {
       excluded.push(Object.freeze({ id: n.id, type: n.type, at: n.at }));
       continue;
     }

@@ -106,3 +106,27 @@ test('hit radius boundary and not-yet-visible notes',()=>{
   const lateWarn={...n,warnAt:1};
   assert.equal(new TapJudge([lateWarn]).down(event(lateWarn,.96),26).status,'ignored');
 });
+
+test('B2 timing boundaries, BAD points, early retry and timeout',()=>{
+  for(const [ms,r] of [[45,'PERFECT'],[-45,'PERFECT'],[45.1,'GREAT'],[90,'GREAT'],[-90,'GREAT'],[90.1,'GOOD'],[135,'GOOD'],[-135,'GOOD'],[135.1,'BAD'],[180,'BAD'],[-180,'BAD'],[180.1,null],[-180.1,null]]){
+    const n=note('a'),j=new TapJudge([n],{mode:'B2'});
+    assert.equal(j.down(event(n,1+ms/1000),32).event?.rating??null,r,'offset '+ms);
+  }
+  const n=note('a'),j=new TapJudge([n],{mode:'B2'});
+  assert.equal(j.down(event(n,.7),32).status,'ignored');
+  assert.equal(j.down(event(n,.84,2),32).event.rating,'BAD');
+  assert.equal(j.accuracy,.1);assert.equal(j.combo,0);
+  assert.equal(j.down(event(n,1,3),32).status,'ignored');
+  const k=new TapJudge([n],{mode:'B2'});
+  assert.equal(k.visible(1.17).length,1);
+  assert.equal(k.visible(1.181).length,0);
+  assert.deepEqual(k.expire(1.28),[]);
+  assert.equal(k.expire(1.281)[0].rating,'MISS');
+});
+test('B2 center priority avoids a nearby fringe note stealing a direct touch',()=>{
+  const a=note('a',1.16,.5,.5),b=note('b',1,.56,.5);
+  const j=new TapJudge([a,b],{mode:'B2'});
+  assert.equal(j.down(event(a,1),32).event.id,'a');
+  assert.equal(j.events.get('a').rating,'BAD');
+  assert.equal(j.down(event(b,1,2),32).event.id,'b');
+});

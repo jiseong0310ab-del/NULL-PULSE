@@ -75,3 +75,21 @@ test('finish marks unplayed notes, preserves source data, and is idempotent',()=
  }
  assert.equal(JSON.stringify(f.notes),before);
 });
+
+test('B2 BAD still warps, does not damage integrity, and preserves next-note recovery',()=>{
+ const b=new LabRun(fixture(),'B2');advance(b,.84);
+ const r=b.tap(event(.84),32);
+ assert.equal(r.event.rating,'BAD');assert.equal(r.action,'warped');
+ assert.equal(b.summary().hits,0);assert.equal(b.summary().accuracy,.1);
+ assert.equal(b.tap(event(.84,2),32).status,'ignored');
+ advance(b,2);assert.equal(b.summary().complete,true);
+});
+test('B2 valid tap interrupts active dash without refund or inherited immunity',()=>{
+ const hazard={id:'h',type:'block',x:n.x,y:n.y,size:.12,tWarn:.5,tHit:.9,tEnd:1.2,hazard:true};
+ const b=new LabRun(fixture([hazard]),'B2');advance(b,.95);
+ assert.equal(b.dash(.95),true);advance(b,1);
+ const cool=b.player.coolUntil;
+ assert.equal(b.tap(event(),32).action,'warped');
+ assert.equal(b.player.coolUntil,cool);assert.ok(b.player.dashUntil<=b.stage.t);
+ assert.equal(b.summary().hits,1);assert.equal(b.summary().accuracy,1);
+});

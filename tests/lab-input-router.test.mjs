@@ -59,3 +59,10 @@ test('timestamp maps to audible clock without granting synthetic accuracy for st
   assert.ok(Math.abs(eventAudioTime(origin+950,1000,4,{timeOrigin:origin})-3.95)<1e-12);
   assert.equal(eventAudioTime(origin+950,1000,4),null);
 });
+
+test('B2 routes direct taps and free drag independently',()=>{
+ const r=new PointerRouter({mode:'B2',onTap:()=>({status:'hit'})});
+ assert.equal(r.down(p(1)).status,'tap');
+ assert.equal(r.down(p(2)).status,'tap');
+ assert.equal(r.motionOwner,null);
+});

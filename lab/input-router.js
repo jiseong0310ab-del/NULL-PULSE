@@ -23,7 +23,7 @@ export function eventAudioTime(stamp, wallNow, audibleNow, {timeOrigin,maxLag=.1
 
 export class PointerRouter {
   constructor({mode,onTap=noop,onMove=noop,onRelease=noop,dragThreshold=8}){
-    if(!['A','B'].includes(mode)||!Number.isFinite(dragThreshold)||dragThreshold<0)throw new RangeError('Invalid pointer router options');
+    if(!['A','B','B2'].includes(mode)||!Number.isFinite(dragThreshold)||dragThreshold<0)throw new RangeError('Invalid pointer router options');
     Object.assign(this,{mode,onTap,onMove,onRelease,dragThreshold});
     this.pointers=new Map();
     this.motionOwner=null;
@@ -31,7 +31,7 @@ export class PointerRouter {
   down(e){
     if(!validPoint(e)||!Number.isSafeInteger(e.seq)||e.seq<0||!Number.isFinite(e.audioTime))return {status:'invalid'};
     if(this.pointers.has(e.pointerId))return {status:'duplicate-pointer'};
-    const tap=this.mode==='B'?this.onTap(e):null;
+    const tap=this.mode!=='A'?this.onTap(e):null;
     const hit=tap?.status==='hit';
     const role=hit?'tap':this.motionOwner===null?'move':'idle';
     this.pointers.set(e.pointerId,{role,x:e.x,y:e.y,originX:e.x,originY:e.y});
