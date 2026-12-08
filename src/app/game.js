@@ -19,11 +19,16 @@ import { Library } from './library.js';
 import { loadTrackArt } from '../render/track-art.js';
 import { PreviewPlayer } from './preview.js';
 import { libraryModel, recordSummary, levelCells, duration, rosterLines } from './library-model.js';
-import { buildLostSignalShowcase } from '../tracks/lost-signal/resync-showcase.js';
-import { buildAfterlightShowcase } from '../tracks/afterlight/resync-showcase.js';
-import { buildZeroDivisionShowcase } from '../tracks/zero-division/resync-showcase.js';
-import { CANDIDATE_AUDIO_META as TR02_NEURO_AUDIO } from '../tracks/synaptic-error/audio-candidate-meta.js';
-import { isPhantomMode, setPhantomMode, onPhantomReady, preloadPhantomPlates, PHANTOM_WHISPER } from '../tracks/false-memory/phantom.js';
+import {
+  getShowcase,
+  resolveInitialTrackId,
+  createAudioCandidatePilot,
+  visualPilotView,
+  setVisualPilot,
+  onVisualPilotReady,
+  resultVisualPilotFlag,
+  runRecordPolicy,
+} from './experiments.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -74,37 +79,8 @@ const readBest=(id,d)=>{
 const libraryKey = 'nullpulse.v4.library';
 const lastPick = read(libraryKey, {});
 let chosen = typeof lastPick?.difficulty === 'string' ? lastPick.difficulty : 'normal';
-const SHOWCASES = {
-  'lost-signal': {
-    build: buildLostSignalShowcase,
-    badge: 'PHASE 02 · SHOWCASE',
-    span: 'BAR 13–28 · 29.5s',
-    label: '리마스터 쇼케이스',
-    code: 'BAR 13–28 →',
-    copy: '수작업 대표 구간 — PULSE 3+3+2 워프, 게이트 통과 FLOW, 회전빔 서핑 TRACE. 연습 전용(기록 미저장).',
-  },
-  afterlight: {
-    build: buildAfterlightShowcase,
-    badge: 'BATCH 02 · MELODIC',
-    span: 'BAR 45–56 · 19.7s',
-    label: '멜로딕 쇼케이스',
-    code: 'BAR 45–56 →',
-    copy: '48.12 1박 완전 정적 HOLD → LIGHT B 황금 선율 TRACE & 유리 벨 FLOW. 연습 전용(기록 미저장).',
-  },
-  'zero-division': {
-    build: buildZeroDivisionShowcase,
-    badge: 'BATCH 02 · 7/8 + 5/8',
-    span: 'BAR 49–58 · 10.0s',
-    label: '변박 분할 쇼케이스',
-    code: 'BAR 49–58 →',
-    copy: '7/8+5/8 교대 변박 · 8분할 안전 칸 직행 PULSE 워프 & 비대칭 TRACE. 연습 전용(기록 미저장).',
-  },
-};
-const query = new URLSearchParams(location.search);
-const showcaseParam = query.get('showcase');
-const initialTrack = SHOWCASES[showcaseParam] ? showcaseParam
-  : ['1', 'true'].includes(query.get('phantom')) ? 'false-memory'
-  : ['1', 'true'].includes(query.get('audio-candidate')) ? 'synaptic-error' : lastPick?.track;
+const audioPilot = createAudioCandidatePilot({ search: location.search, read, store });
+const initialTrack = resolveInitialTrackId(location.search, lastPick?.track);
 selection = Math.max(0, entries.findIndex(e => e.id === initialTrack));
 let raf = 0, lastFrame = 0, feedbackEnd = -Infinity, paintTime = 0, lastTone = -Infinity, lastFeedback = null;
 const frameStats = { averageMs: 16.7, stalls: 0 };
@@ -202,70 +178,49 @@ $('library-count').setAttribute('aria-label', `플레이 가능한 곡 ${shelfMo
 function syncPhantomUI(entry) {
   const box = $('phantom-pilot');
   if (!box) return;
-  const isTR05 = entry?.id === 'false-memory';
-  box.hidden = !isTR05;
-  if (!isTR05) return;
-  const on = isPhantomMode();
+  const view = visualPilotView(entry);
+  box.hidden = !view.visible;
+  if (!view.visible) return;
   for (const btn of box.querySelectorAll('button[data-phantom]')) {
-    btn.setAttribute('aria-pressed', String((btn.dataset.phantom === '1') === on));
+    btn.setAttribute('aria-pressed', String((btn.dataset.phantom === '1') === view.active));
   }
   const moodEl = $('track-mood');
-  if (moodEl) moodEl.textContent = on ? PHANTOM_WHISPER : (entry.mood ?? '');
-  if (on) preloadPhantomPlates();
+  if (moodEl) moodEl.textContent = view.mood ?? (entry.mood ?? '');
 }
 
 $('phantom-pilot')?.addEventListener('click', e => {
   const btn = e.target.closest('button[data-phantom]');
   if (!btn) return;
-  const on = btn.dataset.phantom === '1';
-  setPhantomMode(on);
-  syncPhantomUI(entries[selection]);
+  const entry = entries[selection];
+  setVisualPilot(entry?.id, btn.dataset.phantom === '1');
+  syncPhantomUI(entry);
   library.repaintFocus();
 });
 
-const TR02_AUDIO_KEY = 'nullpulse.tr02.audioCandidate';
-let tr02AudioOverride = null;
-function isTR02NeuroAudio() {
-  if (tr02AudioOverride !== null) return tr02AudioOverride;
-  const q = query.get('audio-candidate');
-  if (q === '1' || q === 'true') return true;
-  if (q === '0' || q === 'false') return false;
-  return read(TR02_AUDIO_KEY, false) === true;
-}
-function applyAudioVariant(loaded) {
-  if (!loaded || loaded.id !== 'synaptic-error') return loaded;
-  const origAudio = loaded._origAudio ?? loaded.audio;
-  const audioMeta = isTR02NeuroAudio()
-    ? { ...TR02_NEURO_AUDIO, url: new URL(`../../${TR02_NEURO_AUDIO.file}`, import.meta.url).href, cacheKey: 'synaptic-error:neuro-v2' }
-    : { ...origAudio, cacheKey: 'synaptic-error:original' };
-  return { ...loaded, _origAudio: origAudio, audio: audioMeta };
-}
 function syncAudioPilotUI(entry) {
   const box = $('audio-pilot');
   if (!box) return;
-  const isTR02 = entry?.id === 'synaptic-error';
-  box.hidden = !isTR02;
-  if (!isTR02) return;
-  const on = isTR02NeuroAudio();
+  const view = audioPilot.viewForEntry(entry);
+  box.hidden = !view.visible;
+  if (!view.visible) return;
   for (const btn of box.querySelectorAll('button[data-audio-cand]')) {
-    btn.setAttribute('aria-pressed', String((btn.dataset.audioCand === '1') === on));
+    btn.setAttribute('aria-pressed', String((btn.dataset.audioCand === '1') === view.active));
   }
   const moodEl = $('track-mood');
-  if (moodEl) moodEl.textContent = on ? 'AUDIO CANDIDATE // INDEPENDENT NEURO-GLITCH D&B (256 KBPS A/B)' : (entry.mood ?? '');
+  if (moodEl) moodEl.textContent = view.mood ?? (entry.mood ?? '');
 }
+
 $('audio-pilot')?.addEventListener('click', e => {
   const btn = e.target.closest('button[data-audio-cand]');
   if (!btn) return;
-  const on = btn.dataset.audioCand === '1';
-  tr02AudioOverride = on;
-  store(TR02_AUDIO_KEY, on);
-  if (track?.id === 'synaptic-error') track = applyAudioVariant(track);
+  audioPilot.setActive(btn.dataset.audioCand === '1');
+  if (track) track = audioPilot.applyToTrack(track);
   syncAudioPilotUI(entries[selection]);
   stopPreview();
   if (settings.preview) audio.unlock().then(() => { watchContext(); autoPreview(); }, () => {});
 });
 
-onPhantomReady(() => {
+onVisualPilotReady(() => {
   if (entries[selection]?.id === 'false-memory') library.repaintFocus();
   if (scene === 'result' && resultState?.track === 'false-memory' && resultState?.phantom) {
     posters.result.draw(1e9);
@@ -305,7 +260,6 @@ function showEntry(i) {
   if (moodEl) moodEl.textContent = entry.mood ?? '';
   syncPhantomUI(entry);
   syncAudioPilotUI(entry);
-  if (entry.id === 'false-memory') preloadPhantomPlates();
   // records can have changed since the last visit (a stage just ended): always re-read them
   if (track?.id === entry.id) renderDifficulties(entry, track.difficulties.map(difficultyView));
   else {
@@ -323,12 +277,12 @@ function showEntry(i) {
 async function commitEntry(i) {
   const request = ++revision, entry = entries[i];
   store(libraryKey, { track: entry.id, difficulty: chosen });
-  if (track?.id === entry.id) { track = applyAudioVariant(track); autoPreview(); return; }
+  if (track?.id === entry.id) { track = audioPilot.applyToTrack(track); autoPreview(); return; }
   loading('곡 정보를 불러오는 중…', 250);
   try {
     const loaded = await entry.load();
     if (request !== revision) return;
-    track = applyAudioVariant(isResync(loaded.id)?releaseResync(loaded):loaded);
+    track = audioPilot.applyToTrack(isResync(loaded.id)?releaseResync(loaded):loaded);
     if(isResync(loaded.id))identityCache.set(loaded.id,new Map(track.difficulties.map(d=>[d.id,d])));
     choose(track.difficulties.find(d => d.id === chosen) ?? track.difficulties[0]);
     loading();
@@ -933,9 +887,16 @@ function complete() {
   session.state = 'over';
   audio.stop();
   resetInput();
-  const experimentalAudio = song.audio?.cacheKey === 'synaptic-error:neuro-v2';
-  const skipStore = session.autopilot || !!session.overrideDifficulty || experimentalAudio;
-  const { newBest,status:recordStatus } = skipStore ? { newBest: false } : run.v2 ? resyncRecords.put(track.id,activeDiff.id,result,activeDiff.recordIdentity,activeDiff) : records.put(track.id, activeDiff.id, result, records.chartTag(track));
+  const recordPolicy = runRecordPolicy({
+    autopilot: session.autopilot,
+    overrideDifficulty: session.overrideDifficulty,
+    song,
+  });
+  const { newBest, status: recordStatus } = recordPolicy.skipStore
+    ? { newBest: false }
+    : run.v2
+      ? resyncRecords.put(track.id, activeDiff.id, result, activeDiff.recordIdentity, activeDiff)
+      : records.put(track.id, activeDiff.id, result, records.chartTag(track));
   freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: activeDiff.id } : null;
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');
@@ -950,11 +911,9 @@ function complete() {
   const bar = Math.max(1, Math.min(song.bars, Math.ceil(result.progress * song.bars)));
   $('result-meta').textContent = `RESULT // TR.${song.no} ${song.title} // ${activeDiff.label} // BAR ${String(bar).padStart(2, '0')}/${song.bars} // SYNC ${Math.floor(result.syncRate * 100)}%`;
   const recordFailed=run.v2&&recordStatus&&!['saved','ineligible'].includes(recordStatus);
-  $('record').hidden = !newBest && !result.noHit && !session.autopilot && !session.overrideDifficulty && !experimentalAudio && !recordFailed;
-  $('record').textContent = session.autopilot ? 'AUTOPILOT (QA) — 기록하지 않음'
-    : experimentalAudio ? 'NEURO V2 — 실험 음원 (기록 미저장)'
-    : session.overrideDifficulty ? 'SHOWCASE — 실험 구간(기록 미저장)'
-    : [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : '', recordFailed ? '기록을 저장하지 못했습니다' : ''].filter(Boolean).join(' · ');
+  $('record').hidden = !newBest && !result.noHit && !recordPolicy.skipStore && !recordFailed;
+  $('record').textContent = recordPolicy.notice
+    || [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : '', recordFailed ? '기록을 저장하지 못했습니다' : ''].filter(Boolean).join(' · ');
   const rows = [
     ['RHYTHM COMBO', result.combo], ['MAX COMBO', result.maxCombo],
     ['ACCURACY', (100*result.accuracy).toFixed(1)+'%'], ...Object.entries(result.counts),
@@ -995,7 +954,7 @@ function complete() {
     syncRate: result.syncRate, accuracy: result.accuracy, counts: result.counts, early: result.early, late: result.late,
     rules:result.rules, fc:result.fc, ap:result.ap, nullSync: result.nullSync, maxCombo: result.maxCombo, phaseBreaks: result.phaseBreaks, phases: mode === 'stage' ? phases : undefined, hits: result.hits,
     accent: song.theme?.accent, accentInk: song.theme?.accentInk, ground: song.theme?.ground, paper: song.theme?.paper, ink: song.theme?.ink,
-    phantom: song.id === 'false-memory' ? isPhantomMode() : undefined,
+    phantom: resultVisualPilotFlag(song),
     date: new Date().toISOString().slice(0, 10).replace(/-/g, '.') };
   posters.result.stop();
   show('result');
@@ -1138,7 +1097,7 @@ $('practice').onclick = () => {
   if (!track) return;
   const showcaseBox = $('showcase-box');
   if (showcaseBox) {
-    const spec = SHOWCASES[track.id];
+    const spec = getShowcase(track.id);
     showcaseBox.hidden = !spec;
     if (spec) {
       $('showcase-badge').textContent = spec.badge;
