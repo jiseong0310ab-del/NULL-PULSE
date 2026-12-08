@@ -76,8 +76,9 @@ export class StageRun {
   // Timestamp is captured before advance by the input adapter. Spatial commit is now.
   tap(input) {
     if(!this.v2||this.result||this.t<this.startAt||this.t>=this.clearTime||input.audioTime<this.startAt)return null;
-    const e=this.rhythm.down(input,this.rect,this.t);
+    const e=this.rhythm.down(input,this.rect,this.t,{allowRegrab:this.t>=this.player.dashUntil});
     if(!e)return null;
+    if(e.regrab){this.traceMove(input);return e;}
     const p=this.player,[x,y]=toPx(this.rect,e.x,e.y);
     p.warpFromX=p.x;p.warpFromY=p.y;p.warpAt=this.t;
     if(this.t<p.dashUntil){p.dashUntil=this.t;this.dashJudged=true;}
@@ -112,7 +113,7 @@ export class StageRun {
 
   dash(dx = 0, dy = 0, t = this.t) {
     const p = this.player;
-    if (this.result || t < this.startAt || t >= this.clearTime || (this.v2&&this.rhythm.trace)) return false;
+    if (this.result || t < this.startAt || t >= this.clearTime || (this.v2&&this.rhythm.trace?.pointerId!=null)) return false;
     if (t < p.coolUntil) {
       // A refused dash is answered on screen and in sound, never silently dropped.
       if (t - p.deniedAt > 0.12) { p.deniedAt = t; this.feedback({ kind: 'denied', charge: this.charge(t) }, t, p); }

@@ -3,7 +3,7 @@ import {validateRhythmV2} from '../../chart/rhythm-v2-schema.js';
 import {grade,WEIGHT,WINDOWS,GRACE,radius} from './timing.js';
 import {pickPulse} from './pulse.js';
 import {entryFraction} from './flow.js';
-import {TraceCoverage,capTraceGrade} from './trace.js';
+import {TraceCoverage,capTraceGrade,tracePosition} from './trace.js';
 
 export class RhythmV2 {
  constructor(notes){
@@ -37,13 +37,28 @@ export class RhythmV2 {
   while(this.first<this.notes.length&&this.events.has(this.notes[this.first].id))this.first++;
   return e;
  }
- down(input,rect,commitTime){
+ down(input,rect,commitTime,{allowRegrab=true}={}){
   if(this.finished||!Number.isSafeInteger(input?.seq)||!Number.isSafeInteger(input?.pointerId)||
     this.seq.has(input.seq)||!Number.isFinite(input.audioTime)||input.audioTime>commitTime+.006||
     commitTime-input.audioTime>GRACE+.006)return null;
   this.seq.add(input.seq);
-  const choice=pickPulse(this.notes,this.events,input,rect,!!this.trace);
+  // Detachment preserves earned coverage, not contact ownership. Regrab is
+  // movement only, never another scoring event or a warp.
+  const tr=this.trace;
+  if(tr&&tr.pointerId===null&&allowRegrab&&commitTime<=tr.end+WINDOWS['trace-point'][3]&&
+     [input.x,input.y].every(Number.isFinite)&&input.x>=0&&input.y>=0&&input.x<=rect.W&&input.y<=rect.H){
+   const g=tr.points;
+   let i=g.findIndex((n,k)=>k>0&&n.at>=commitTime);if(i<1)i=g.length-1;
+   const [x,y]=tracePosition(g[i-1],g[i],commitTime,rect);
+   if(Math.hypot(input.x-x,input.y-y)<=radius('trace-point',rect)){
+    tr.pointerId=input.pointerId;tr.x=input.x;tr.y=input.y;tr.last=input.audioTime;
+    tr.coverage.last=Math.max(tr.coverage.last,commitTime);
+    return {action:'trace',regrab:true};
+   }
+  }
+  const choice=pickPulse(this.notes,this.events,input,rect,this.trace?.pointerId!=null);
   if(!choice)return null;
+  if(this.trace?.pointerId===null)this.trace=null;
   const {n,error}=choice,e=this.settle(n,error,'TAP',commitTime);
   if(n.type==='trace'){
    const group=this.notes.filter(p=>p.group===n.group);
@@ -56,8 +71,8 @@ export class RhythmV2 {
   if(!tr||tr.pointerId!==input.pointerId||![input.x,input.y,input.audioTime].every(Number.isFinite)||input.audioTime<tr.last)return false;
   tr.x=input.x;tr.y=input.y;tr.last=input.audioTime;return true;
  }
- release(pointerId){if(this.trace?.pointerId===pointerId)this.trace=null;}
- resetInput(){this.trace=null;}
+ release(pointerId){if(this.trace?.pointerId===pointerId)this.trace.pointerId=null;}
+ resetInput(){if(this.trace)this.trace.pointerId=null;}
  visible(t){
   return this.notes.slice(this.first).filter(n=>!this.events.has(n.id)&&t>=n.warnAt&&t<=n.at+WINDOWS[n.type][3])
    .map(n=>({...n,progress:Math.min(1,Math.max(0,(t-n.warnAt)/(n.at-n.warnAt))),late:Math.max(0,t-n.at)}));
@@ -66,7 +81,7 @@ export class RhythmV2 {
  step(t,dt,x,y,p,rect){
   if(this.finished)return [];
   const out=[],dashing=t>=p.dashAt&&t<p.dashUntil;
-  if(this.trace)this.trace.coverage.sample(t,dt,{x,y},p,this.trace,rect,!dashing);
+  if(this.trace)this.trace.coverage.sample(t,dt,{x,y},p,this.trace,rect,!dashing&&this.trace.pointerId!==null);
   const flows=[];
   for(let i=this.first;i<this.notes.length;i++){
    const n=this.notes[i];if(n.at>t+.22)break;if(this.events.has(n.id))continue;
@@ -78,7 +93,7 @@ export class RhythmV2 {
      if(grade('flow',error)!=='MISS')flows.push({n,error,u});
     }
    }
-   if(t>=n.warnAt&&n.type==='trace-point'&&!dashing&&this.trace?.group===n.group){
+   if(t>=n.warnAt&&n.type==='trace-point'&&!dashing&&this.trace?.group===n.group&&this.trace.pointerId!==null){
     // A checkpoint needs both continuous finger ownership and the actual core near it.
     // Use the first in-window arrival at/after the onset, not an early sweep.
     const r=radius(n.type,rect);
@@ -97,6 +112,6 @@ export class RhythmV2 {
  finish(){
   if(this.finished)return;
   for(const n of this.notes)if(!this.events.has(n.id))this.settle(n,null,'UNPLAYED',n.at);
-  this.resetInput();this.finished=true;
+  this.trace=null;this.finished=true;
  }
 }
