@@ -15,3 +15,15 @@ test('TR01 V2 note-only path is reachable on all three charts at reference size'
   assert.ok(a.result.byType.pulse>.95,d.id+' PULSE');
  }
 });
+
+test('TR01 V2 actual hazards: mixed-note route has no misses or hits on four fields',()=>{
+ for(const d of TRACK.difficulties){
+  const v=lostSignalV2(d),song={...TRACK,chart:v.chart,rhythm:v.rhythm,rhythmRules:v.rhythmRules};
+  assert.ok(v.rhythm.some(n=>n.type==='trace'),d.id+' trace family absent');
+  for(const [w,h] of [[320,418],[390,664],[430,900],[669,1180]]){
+   const a=performResync(song,arenaRect(w,h),{hazards:true});
+   assert.equal(a.result.counts.MISS,0,d.id+' '+w+'x'+h+' '+JSON.stringify(a.missed));
+   assert.equal(a.result.hits,0,d.id+' '+w+'x'+h+' '+JSON.stringify(a.hitLog));
+  }
+ }
+});
