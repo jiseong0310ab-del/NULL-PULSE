@@ -39,5 +39,7 @@ jobs:
         run: node --test tests/resync-*.test.mjs
       - name: RE:SYNC route diagnostic (four fields, with and without hazards)
         run: node tools/validate-resync-pilot.mjs
+      - name: RE:SYNC remaining catalog candidates (diagnostic, not release certification)
+        run: node tools/validate-resync-catalog.mjs
       - name: Track metadata and production gates
         run: npm run tracks:status
