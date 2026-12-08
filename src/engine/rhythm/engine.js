@@ -84,7 +84,7 @@ export class RhythmV2 {
      out.push(this.settle(n,t-n.at,'TRACE',t));continue;
     }
    }
-   if(t>n.at+window+(n.type==='pulse'||n.type==='trace'?GRACE:0))out.push(this.settle(n,null,'TIMEOUT',t));
+   if(t>n.at+window+(n.type==='pulse'||n.type==='trace'?GRACE:0)&&flow?.n.id!==n.id)out.push(this.settle(n,null,'TIMEOUT',t));
   }
   if(flow&&!this.events.has(flow.n.id))out.push(this.settle(flow.n,flow.error,'FLOW',t));
   if(this.trace&&(t>this.trace.end+WINDOWS['trace-point'][3]||this.trace.points.every(n=>this.events.has(n.id))))this.trace=null;

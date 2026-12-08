@@ -55,6 +55,7 @@ let trimming = false; // a history.back() of our own is on its way (see the back
 // practice runs in the real app, so a whole chart can be played to its end in a browser. Its runs
 // are never written to the record store and the result says so.
 const qaPilot = new URLSearchParams(location.search).has('autopilot') ? import('../engine/autopilot.js') : null;
+const resyncQA=new URLSearchParams(location.search).has('resync-qa');
 let freshBest = null; // { track, difficulty } of the best the last stage set — marked NEW until the next stage
 let busy = false, listeningContext, previewRevision = 0, previewPending = false;
 const DIFFICULTY_IDS = ['normal', 'hard', 'expert'];
@@ -712,6 +713,7 @@ function frame(now) {
   lastFrame = now;
   const moving = session.state === 'playing' && session.clockReady;
   const t = moving ? paintTime : run.t;
+  if(resyncQA&&run.v2){canvas.dataset.songTime=String(t);canvas.dataset.judged=String(run.rhythm.events.size);canvas.dataset.coreX=String(run.player.x);canvas.dataset.coreY=String(run.player.y);canvas.dataset.grades=JSON.stringify(run.rhythm.counts);}
   if (moving && session.mode === 'tutorial' && session.goal && t >= 0 && !session.passed &&
       LESSONS[lesson].id === 'drag' && run.player.dashAt === -Infinity && insideGoal(session.goal, run.rect, run.player)) {
     session.log.reached = true;

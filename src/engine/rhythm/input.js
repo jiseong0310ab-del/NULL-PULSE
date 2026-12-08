@@ -21,7 +21,7 @@ export function bindResync(canvas,{snapshot,down,traceMove,drag,release,releaseP
  function move(id,e,t){
   const p=contacts.get(id);if(!p)return;
   const pos=point(e),dx=pos.x-p.x,dy=pos.y-p.y;
-  if(p.role==='trace'&&!traceMove({...pos,audioTime:t,pointerId:id}))p.role='drag';
+  if(p.role==='trace'&&!traceMove({...pos,audioTime:t,pointerId:id})){p.role='drag';p.x=pos.x;p.y=pos.y;return;}
   else if(p.role==='trace'){p.x=pos.x;p.y=pos.y;return;}
   if(p.role==='tap'&&owner===null&&Math.hypot(pos.x-p.ox,pos.y-p.oy)>=5){
    p.role='drag';owner=id;p.x=pos.x;p.y=pos.y;return;

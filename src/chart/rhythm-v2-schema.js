@@ -23,6 +23,7 @@ export function validateRhythmV2(notes){
  }
  spans.sort((a,b)=>a[0]-b[0]);
  for(let i=1;i<spans.length;i++)if(spans[i][0]<=spans[i-1][1])throw new Error('Overlapping trace groups');
+ for(const [start,end,id] of spans)if(notes.some(n=>n.at>=start&&n.at<=end&&n.group!==id))throw new Error('Competing input during trace: '+id);
  return notes;
 }
 
