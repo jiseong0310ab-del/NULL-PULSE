@@ -49,9 +49,9 @@ const UNITS = [
   { id: 'sc-16-10', type: 'trace',       beat: 62.50, warnBeats: 2.25, x: 0.24, y: 0.20, group: 'sc-pickup-16', sourceId: 'melody:61', midi: 70, role: 'pickup', intensity: 0.90 },
   { id: 'sc-16-11', type: 'trace-point', beat: 62.75, warnBeats: 2.25, x: 0.42, y: 0.19, group: 'sc-pickup-16', sourceId: 'melody:62', midi: 72, role: 'pickup', intensity: 0.94 },
   { id: 'sc-16-12', type: 'trace-point', beat: 63.00, warnBeats: 2.25, x: 0.60, y: 0.18, group: 'sc-pickup-16', sourceId: 'melody:63', midi: 73, role: 'pickup', intensity: 0.98 },
-  { id: 'sc-16-13', type: 'trace-point', beat: 63.25, warnBeats: 2.25, x: 0.78, y: 0.17, group: 'sc-pickup-16', sourceId: 'melody:64', midi: 76, role: 'pickup', intensity: 1.05 },
+  { id: 'sc-16-13', type: 'trace-point', beat: 63.25, warnBeats: 2.25, x: 0.78, y: 0.17, group: 'sc-pickup-16', sourceId: 'melody:64', midi: 76, role: 'pickup', intensity: 1.08, cadence: true },
 
-  { id: 'sc-17-0',  type: 'pulse', beat: 64.00, warnBeats: 2.5, x: 0.26, y: 0.74, sourceId: 'melody:65', midi: 77, role: 'kick',  intensity: 1.12 },
+  { id: 'sc-17-0',  type: 'pulse', beat: 64.00, warnBeats: 2.5, x: 0.26, y: 0.74, sourceId: 'melody:65', midi: 77, role: 'kick',  intensity: 1.14, cadence: true },
   { id: 'sc-17-3',  type: 'pulse', beat: 64.75, warnBeats: 2.5, x: 0.26, y: 0.28, sourceId: 'melody:66', midi: 80, role: 'lead',  intensity: 0.95 },
   { id: 'sc-17-6',  type: 'pulse', beat: 65.50, warnBeats: 2.5, x: 0.74, y: 0.28, sourceId: 'melody:67', midi: 84, role: 'lead',  intensity: 1.00 },
   { id: 'sc-17-8',  type: 'pulse', beat: 66.00, warnBeats: 2.5, x: 0.74, y: 0.56, sourceId: 'melody:68', midi: 82, role: 'lead',  intensity: 0.92 },
@@ -91,30 +91,30 @@ const UNITS = [
   { id: 'sc-23-11', type: 'pulse', beat: 90.75, warnBeats: 2.5, x: 0.48, y: 0.26, sourceId: 'melody:96', midi: 87, role: 'lead',  intensity: 0.96 },
   { id: 'sc-23-14', type: 'pulse', beat: 91.50, warnBeats: 2.5, x: 0.64, y: 0.22, sourceId: 'melody:97', midi: 89, role: 'lead',  intensity: 1.04 },
 
-  { id: 'sc-24-0',  type: 'trace',       beat: 92.00, warnBeats: 2.5, x: 0.50, y: 0.16, group: 'sc-peak-24', sourceId: 'melody:98',  midi: 92, role: 'lead', intensity: 1.12 },
+  { id: 'sc-24-0',  type: 'trace',       beat: 92.00, warnBeats: 2.5, x: 0.50, y: 0.16, group: 'sc-peak-24', sourceId: 'melody:98',  midi: 92, role: 'lead', intensity: 1.14, cadence: true },
   { id: 'sc-24-6',  type: 'trace-point', beat: 93.50, warnBeats: 2.5, x: 0.66, y: 0.30, group: 'sc-peak-24', sourceId: 'melody:99',  midi: 91, role: 'lead', intensity: 1.00 },
   { id: 'sc-24-8',  type: 'trace-point', beat: 94.00, warnBeats: 2.5, x: 0.50, y: 0.44, group: 'sc-peak-24', sourceId: 'melody:100', midi: 89, role: 'lead', intensity: 1.02 },
   { id: 'sc-24-14', type: 'trace-point', beat: 95.50, warnBeats: 2.5, x: 0.34, y: 0.56, group: 'sc-peak-24', sourceId: 'melody:101', midi: 87, role: 'lead', intensity: 0.98 },
 
-  { id: 'sc-25-0',  type: 'pulse', beat: 96.00, warnBeats: 2.5, x: 0.33, y: 0.28, sourceId: 'melody:102', midi: 85, role: 'kick', intensity: 1.05 },
+  { id: 'sc-25-0',  type: 'pulse', beat: 96.00, warnBeats: 2.5, x: 0.33, y: 0.28, sourceId: 'melody:102', midi: 85, role: 'kick', intensity: 1.06, cadence: true },
   { id: 'sc-25-6',  type: 'flow',  beat: 97.50, warnBeats: 2.5, x: 0.33, y: 0.68, sourceId: 'melody:103', midi: 84, role: 'arp',  intensity: 0.94 },
   { id: 'sc-25-8',  type: 'flow',  beat: 98.00, warnBeats: 2.5, x: 0.33, y: 0.80, sourceId: 'melody:104', midi: 82, role: 'arp',  intensity: 0.96 },
   { id: 'sc-25-12', type: 'pulse', beat: 99.00, warnBeats: 2.5, x: 0.48, y: 0.78, sourceId: 'melody:105', midi: 77, role: 'lead', intensity: 0.94 },
 
-  { id: 'sc-26-0',  type: 'pulse', beat: 100.00, warnBeats: 2.5, x: 0.67, y: 0.74, sourceId: 'melody:106', midi: 87, role: 'kick', intensity: 1.06 },
+  { id: 'sc-26-0',  type: 'pulse', beat: 100.00, warnBeats: 2.5, x: 0.67, y: 0.74, sourceId: 'melody:106', midi: 87, role: 'kick', intensity: 1.06, cadence: true },
   { id: 'sc-26-6',  type: 'flow',  beat: 101.50, warnBeats: 2.5, x: 0.67, y: 0.30, sourceId: 'melody:107', midi: 85, role: 'arp',  intensity: 0.96 },
   { id: 'sc-26-8',  type: 'flow',  beat: 102.00, warnBeats: 2.5, x: 0.67, y: 0.18, sourceId: 'melody:108', midi: 84, role: 'arp',  intensity: 0.98 },
   { id: 'sc-26-12', type: 'pulse', beat: 103.00, warnBeats: 2.5, x: 0.54, y: 0.22, sourceId: 'melody:109', midi: 79, role: 'lead', intensity: 0.96 },
 
-  { id: 'sc-27-0',  type: 'pulse', beat: 104.00, warnBeats: 2.5, x: 0.40, y: 0.24, sourceId: 'melody:110', midi: 89, role: 'kick', intensity: 1.08 },
+  { id: 'sc-27-0',  type: 'pulse', beat: 104.00, warnBeats: 2.5, x: 0.40, y: 0.24, sourceId: 'melody:110', midi: 89, role: 'kick', intensity: 1.08, cadence: true },
   { id: 'sc-27-6',  type: 'flow',  beat: 105.50, warnBeats: 2.5, x: 0.40, y: 0.68, sourceId: 'melody:111', midi: 87, role: 'arp',  intensity: 0.98 },
   { id: 'sc-27-8',  type: 'pulse', beat: 106.00, warnBeats: 2.5, x: 0.26, y: 0.66, sourceId: 'melody:112', midi: 84, role: 'lead', intensity: 1.00 },
   { id: 'sc-27-11', type: 'pulse', beat: 106.75, warnBeats: 2.5, x: 0.30, y: 0.42, sourceId: 'melody:113', midi: 87, role: 'lead', intensity: 1.04 },
   { id: 'sc-27-14', type: 'pulse', beat: 107.50, warnBeats: 2.5, x: 0.36, y: 0.22, sourceId: 'melody:114', midi: 91, role: 'lead', intensity: 1.08 },
 
-  { id: 'sc-28-0h', type: 'trace',       beat: 108.00, warnBeats: 2.5, x: 0.24, y: 0.32, group: 'sc-dom-28', sourceId: 'melody:115', midi: 89, role: 'kick', intensity: 1.12 },
-  { id: 'sc-28-0t', type: 'trace-point', beat: 109.50, warnBeats: 2.5, x: 0.44, y: 0.16, group: 'sc-dom-28', midi: 89, role: 'lead', intensity: 1.05 },
-  { id: 'sc-28-8',  type: 'pulse',       beat: 110.00, warnBeats: 2.5, x: 0.50, y: 0.18, sourceId: 'melody:116', midi: 88, role: 'kick', intensity: 1.15 },
+  { id: 'sc-28-0h', type: 'trace',       beat: 108.00, warnBeats: 2.5, x: 0.24, y: 0.32, group: 'sc-dom-28', sourceId: 'melody:115', midi: 89, role: 'kick', intensity: 1.14, cadence: true },
+  { id: 'sc-28-0t', type: 'trace-point', beat: 109.50, warnBeats: 2.5, x: 0.44, y: 0.16, group: 'sc-dom-28', midi: 89, role: 'lead', intensity: 1.06 },
+  { id: 'sc-28-8',  type: 'pulse',       beat: 110.00, warnBeats: 2.5, x: 0.50, y: 0.18, sourceId: 'melody:116', midi: 88, role: 'kick', intensity: 1.16, cadence: true },
 ];
 
 /** Build the playable showcase difficulty + section window from a loaded LOST SIGNAL track bundle. */

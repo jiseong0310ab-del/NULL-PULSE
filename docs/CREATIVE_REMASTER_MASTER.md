@@ -208,3 +208,32 @@ Mixing & Clarity: Vocal sits clearly above the mix, warm analog highs (no harsh 
    - *기대효과*: 고난도 채보의 표현력 확대 및 상위권 스코어 어택 변별력 상승.
    - *위험*: `rhythm-v2-schema.js`·`score.js`·`record-identity.js` 변경 및 기존 V2 기록 세대 분리 필요.
    - *추천*: P02 대표 구간 사용자(iPhone) 체감 평가가 끝난 뒤 P05 착수 시점에 별도 승인 받아 결정.
+
+---
+
+## 6. BATCH 02 업데이트 — 음원 차별화 실구현, 3곡 대표 쇼케이스 및 고도화 기준
+
+> 작성 기준: BATCH 02 (브랜치 `feature/resync-v2`, 원본 음원·클래식 채보·기존 기록 100% 보존, 고품질 무손실/고비트레이트 우선).
+> 본 환경에서는 오디오를 직접 청취할 수 없으므로 음향 설계와 검증은 DSP 코드·실측 피크/RMS·온셋 계측(`[SOURCE]`/`[EXECUTED]`)을 근거로 하며, 최종 음원 선택은 사용자 직접 청취(`[HUMAN-ONLY]`) 후 확정한다.
+
+### 6.1 TRACK 02 `SYNAPTIC ERROR` 독립 Neuro/Glitch D&B 후보 실구현 (Task C)
+- **비파괴 후보 경로**: `assets/audio/candidates/synaptic-error-neuro-v2.mp3` (256 kbps, 3.51 MB, `src/tracks/synaptic-error/audio-candidate-meta.js`). 기존 `assets/audio/synaptic-error.mp3` 및 `audio-meta.js`는 1바이트도 수정하지 않았다.
+- **독립 DSP 신스 뱅크 (`tools/dsp/synaptic-remaster.mjs`, `tools/render-synaptic-candidate.mjs`)**:
+  - `LOST SIGNAL`과 공유하던 `instruments.mjs`의 어쿠스틱 피아노·슈퍼소우 리드·패드·플럭을 **전면 제거**했다.
+  - 신규 음색: `fmCyberLead`(2-op FM + 웨이브폴더), `neuroBass`(모노 서브 + 이동 노치/밴드패스 스테레오 리스), `formantChop`(3-포먼트 합성 비언어 보컬 찹 스탭), `acidPluck`(공명 303/FM 아르페지오), `rhodesTine`(SWITCH/BREAK/CODA 전용 글래시 로즈), `glassHollowPad`, `neuroHat`.
+  - **편곡 차별화**: 마디 1–8의 `LOST SIGNAL`식 단독 피아노 인트로를 폐지하고 **필터드 브레이크비트 + FM 애시드 펄스 + 포먼트 찹**으로 1마디부터 즉시 고밀도 뉴로 D&B 정체성을 각인시킨다. 155 BPM · 68마디 · C#m→Dm 타임라인은 1:1 유지해 앱 내 라이브러리 TR02 A/B 토글(`ORIGINAL` / `NEURO V2`) 또는 `?audio-candidate=1`으로 즉시 비교 청취·플레이가 가능하다.
+  - **실측 계측 (`[EXECUTED]`)**: `peak -1.80 dBFS`, `syncOnsetSec 0.5018s` (리드인 `0.500s` 대비 1.8ms 오차), 구간 RMS `INTRO -18.4 | BUILD -14.0 | DROP A -13.4 | SWITCH -13.1 | BREAK -16.7 | DROP B -13.2 | OUTRO -16.7`.
+
+### 6.2 고도화된 외부 생성 음원 후보 프롬프트 (TR04 인더스트리얼 리마스터 후보 추가)
+- 기존 §2.4의 후보 A(TR02), 후보 B(TR03), 후보 C(TR05)를 유지하되, TR04 `ZERO DIVISION`의 자체 변박 DSP(7/8 + 5/8)를 외부 생성 음원과 비교할 필요가 있을 경우를 위한 참고 명세:
+  - **TR04 권장 전략**: 7/8 + 5/8 교대 변박과 16분 분할 동기화는 외부 생성 모델보다 자체 DSP(`tools/dsp/zero-division.mjs`)의 결정적 제어가 압도적으로 유리하다. 따라서 TR04는 **원곡 보존 + 추후 믹스 리마스터(피아노 비중 축소·모듈러 릴레이/인더스트리얼 서브 강화)** 를 최우선으로 권장한다.
+
+### 6.3 3곡 대표 게임성 실험 쇼케이스 매트릭스 (Task D & Task F — 전원 연습 전용·기록 미저장)
+
+| 곡 | 쇼케이스 구간 | 핵심 독자 문법 | 검증 상태 (`[EXECUTED]`) |
+|---|---|---|---|
+| **01 `LOST SIGNAL`** | Bars 13–28 (29.5s · 73유닛) | 3+3+2 PULSE 워프 삼각측량 · 게이트 통과 FLOW · 회전빔 서핑 TRACE | `cli.mjs validate --strict` **73/73 PERFECT, 0 hits, 0 misses (8/8 라우트)** |
+| **03 `AFTERLIGHT`** | Bars 45–56 (19.7s · 53유닛) | 펠트 피아노 긴 선율 TRACE · 유리 벨 상공 FLOW 아치 · **48.12 1박 완전 정적 HOLD → LIGHT B 개방** | `cli.mjs validate --strict` **53/53 PERFECT, 0 hits, 0 misses (8/8 라우트)** |
+| **04 `ZERO DIVISION`** | Bars 49–58 (10.0s · 35유닛 · **7/8+5/8**) | 매 7/8 다운비트 8분할 오픈 셀 직행 PULSE 워프 · 오픈 셀 간 대각 순간이동 · 5/8 수직 절단선 회피 FLOW/TRACE | Bars 49–58 구간 **35/35 PERFECT, 0 in-window hits, 0 misses (8/8 라우트)** *(참고: `cli.mjs` 전곡 시뮬레이션은 `t=0` 시작 특성상 구간 외 Bar 13/21에서 2회 접촉)* |
+
+> 위 3종 쇼케이스는 모두 **사용자 iPhone 실기기 평가 전 실험 후보**이며, 최종 채보 기준이나 정규 난이도로 확정되지 않았다. 기존 `lostSignalV2` 파일럿과 전곡 클래식 채보는 100% 보존된다.
