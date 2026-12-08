@@ -9,11 +9,11 @@ Status: preview candidate, NOT final production art. Baseline main 191053b4. Own
 - Preserve the existing opt-in PHANTOM toggle, original abstract mode, chart and audio, score/record behavior and note/hazard legibility. Hot-pink danger graphics remain distinct. Do not change other tracks' common graphics or scoring as part of the art pass.
 
 ## Initial preview candidates
-These five files are genuine raster replacements from generated contact sheets, with only approximate 500 px source resolution; review in game, do not call them final high-resolution art.
+Four files remain contact-sheet preview candidates. The keyart has been replaced by an independently generated native 1254×1254 illustration (not upscaled); all await in-game review.
 
 | Path under assets/art | Candidate dimensions | Final target |
 |---|---:|---:|
-| phantom-keyart.jpg | 507×507 | 2048×2048 |
+| phantom-keyart.jpg | 1254×1254 (independent) | 2048×2048 |
 | phantom-stage.jpg | 379×507 | 1536×2048 |
 | phantom-echo.png | 491×505 RGBA | 1536×2048 true alpha |
 | phantom-poster.jpg | 401×501 | 1600×2000 |
@@ -21,3 +21,7 @@ These five files are genuine raster replacements from generated contact sheets, 
 
 ## Next production pass
 Independently render key art, full-body stage, divergent eyes-closed transparent echo, vocal close-up, reconstruction/climax and poster. Add dedicated room, recall room, station, and memory fragment scenes only after defining their section usage in the current renderer. Test texture boundaries, alpha, mobile load/memory, visibility and reduced-motion behavior. Existing light-paper stage palette may clash with the new dark atmospheric plates; tune scene compositing only after screenshot and playtest review. Preserve old artwork via Git history. No production merge until owner review.
+
+## Independent art pass 01
+- Keyart: original 1254×1254 RGB artwork, encoded as JPEG quality 93, 4:4:4, 671570 bytes. Same character, dusk rail platform, moon, film-grain palette; no baked-in title/UI. The 2048 target has not been achieved natively.
+- The attempted stage generation returned another contact sheet, so it was rejected. Stage, echo, poster and climax remain the prior preview assets.
