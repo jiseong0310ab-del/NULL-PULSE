@@ -27,14 +27,14 @@ export function duration(sec) {
 export function recordSummary(record, legacy = null) {
   if (!record) return { played: false, rank: null, score: null, accuracy: null, maxCombo: null, noHit: null, cleared: null, legacy: legacy ? { rank: legacy.rank, score: Number(legacy.score) } : null };
   const known = v => (Number.isFinite(v) ? v : null);
-  const s = record.rank === 'S';
+  const s = record.rank === 'S' && record.rules !== 'resync-1';
   return {
     played: true,
     rank: record.rank ?? null,
     score: known(record.score),
     accuracy: known(record.accuracy),
     maxCombo: known(record.maxCombo),
-    noHit: typeof record.noHit === 'boolean' ? record.noHit || s : s ? true : null,
+    noHit: typeof record.noHit === 'boolean' ? record.noHit || record.medals?.noHit === true || s : s ? true : null,
     cleared: typeof record.cleared === 'boolean' ? record.cleared || s : s ? true : null,
     legacy: legacy ? { rank: legacy.rank, score: Number(legacy.score) } : null,
   };

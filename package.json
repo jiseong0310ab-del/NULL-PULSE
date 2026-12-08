@@ -16,6 +16,10 @@
     "serve": "python3 -m http.server 3000",
     "validate:all": "for t in $(node tools/track-gate.mjs --playable); do node tools/validate-chart.mjs $t || exit 1; done",
     "tracks:status": "node tools/track-gate.mjs",
-    "track:gate": "node tools/track-gate.mjs"
+    "track:gate": "node tools/track-gate.mjs",
+    "chart:inspect": "node tools/chart/cli.mjs inspect",
+    "chart:events": "node tools/chart/cli.mjs events",
+    "chart:compile": "node tools/chart/cli.mjs compile",
+    "chart:validate": "node tools/chart/cli.mjs validate"
   }
 }

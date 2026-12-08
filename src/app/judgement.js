@@ -24,7 +24,8 @@ export function judgementFeedback(event, t) {
 
 /** Which SFX a rhythm judgement plays (pitched to the track's key by audio.tone). */
 export const judgementTone = event =>
-  event.rating === 'HOLD' ? 'hold'
+  event.rating === 'BAD' ? 'GOOD'
+    : event.rating === 'HOLD' ? 'hold'
     : event.rating === 'RELEASE' ? 'release'
     : event.action === 'phase' && event.rating !== 'MISS' ? 'phase'
     : event.link && event.rating !== 'MISS' ? 'link'

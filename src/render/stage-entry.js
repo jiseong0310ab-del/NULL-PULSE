@@ -86,8 +86,8 @@ function snap(ctx, W, H, k, art, o) {
 
 function drift(ctx, W, H, k, art, o) {
   const { S, x0, y0 } = frame(W, H, art), px = art.width, n = 9, bandH = S / n, srcH = px / n;
-  const bg = o.ground === 'paper' ? '#F7F8F6' : INK;
-  const fg = o.ground === 'paper' ? '#101418' : PAPER;
+  const bg = o.ground === 'paper' ? (o.paper ?? '#F7F8F6') : INK;
+  const fg = o.ground === 'paper' ? (o.ink ?? '#101418') : PAPER;
   const sky = o.second ?? '#BCD3E6';
   const e = V.smooth(k);
   // Smooth daylight paper ground veil fading out (never dark flash on paper tracks)

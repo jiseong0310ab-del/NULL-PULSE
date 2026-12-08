@@ -8,6 +8,7 @@
 import { SIM_STEP, WALK_SPEED, StageRun } from './stage.js';
 import { toPx, hazardDistance, CORE, isZone, openCells } from '../chart/geometry.js';
 import { NODE_RADIUS, HOLD_RADIUS } from './pulse-sync.js';
+import {worldDistance,WALK_WORLD} from './rhythm/world.js';
 
 export const PHASE_STAND = 24;          // px from the beam centre line where the pilot waits
 /** +1 / -1: which side of a beam (angle in radians, through the origin) a point lies on. */
@@ -112,7 +113,7 @@ export class Autopilot {
    * (`noteAt` = Infinity when there is no note to take).
    */
   zoneRefuge(p, tx, ty, noteAt) {
-    const run = this.run, t = run.t, rect = run.rect, beat = run.track.tempo.spb(0);
+    const run = this.run, t = run.t, rect = run.rect, beat = run.v2?run.track.tempo:run.track.tempo.spb(0);
     const zones = run.timeline.visible(t).filter(e => isZone(e) && t >= e.tWarn && t < e.tEnd);
     if (!zones.length) return null;
     const pad = CORE + 5;
@@ -146,7 +147,7 @@ export class Autopilot {
     }
     if (!best) return null;
     // Enough time to take the note where it is and still walk out before the division fires?
-    const out = Math.hypot(best[0] - tx, best[1] - ty) / WALK_SPEED + 0.06;
+    const out = (run.v2?worldDistance(rect,best[0]-tx,best[1]-ty)/WALK_WORLD:Math.hypot(best[0]-tx,best[1]-ty)/WALK_SPEED) + 0.06;
     if (there === Infinity || noteAt + out < there) return null;
     return [best[0], best[1]];
   }
@@ -183,7 +184,7 @@ export class Autopilot {
 
   /** Would the core touch a lethal surface here within the next ~60 ms? */
   blocked(x, y, ticks = 4) {
-    const run = this.run, beat = run.track.tempo.spb(0);
+    const run = this.run, beat = run.v2?run.track.tempo:run.track.tempo.spb(0);
     for (let k = 1; k <= ticks; k++) {
       const t = run.t + k * 0.015;
       for (const e of run.timeline.active(t)) {

@@ -20,10 +20,17 @@ export function phaseOf(e, t) {
   return 'done';
 }
 
+/** Elapsed quarter-note beats. Numeric clocks preserve the classic geometry exactly.
+ * V2 uses a TempoMap (including anchored/variable tempo), not the first beat's duration. */
+export function elapsedBeats(clock,from,to){
+ if(to<=from)return 0;
+ return typeof clock==='number'?(to-from)/clock:Math.max(0,clock.secToBeat(to)-clock.secToBeat(from));
+}
+
 /** Block centre at time t (blocks may move; motion starts with the telegraph). */
 export function blockCentre(e, rect, t, beatSec) {
   let { x, y } = e;
-  if (e.move) { const beats = Math.max(0, t - e.tWarn) / beatSec; x += e.move.dx * beats; y += e.move.dy * beats; }
+  if (e.move) { const beats = elapsedBeats(beatSec,e.tWarn,t); x += e.move.dx * beats; y += e.move.dy * beats; }
   return toPx(rect, x, y);
 }
 
@@ -38,7 +45,7 @@ export const isZone = e => e.type === 'block' && e.w != null;
 /** Normalised rectangle [x0, y0, x1, y1] of a zone at time t (zones move like blocks). */
 export function zoneRect(e, t, beatSec) {
   let { x, y } = e;
-  if (e.move) { const beats = Math.max(0, t - e.tWarn) / beatSec; x += e.move.dx * beats; y += e.move.dy * beats; }
+  if (e.move) { const beats = elapsedBeats(beatSec,e.tWarn,t); x += e.move.dx * beats; y += e.move.dy * beats; }
   return [x - e.w / 2, y - e.h / 2, x + e.w / 2, y + e.h / 2];
 }
 

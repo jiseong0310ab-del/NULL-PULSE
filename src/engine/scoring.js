@@ -33,11 +33,11 @@ export function rankFor(syncRate, hits, cleared) {
 
 export class ScoreKeeper {
   /** @param {{hazardCount:number, beatSec:number}} o */
-  constructor({ hazardCount, beatSec, rhythm, integrity = SCORING.integrity }) {
+  constructor({ hazardCount, beatSec, geometryClock = beatSec, rhythm, integrity = SCORING.integrity }) {
     this.rhythm = rhythm;
     this.integrity = integrity;
     this.phaseAttacks = new Set(rhythm?.notes.filter(n => n.type === 'phase').map(n => n.attackId));
-    this.hazardCount = hazardCount; this.beatSec = beatSec;
+    this.hazardCount = hazardCount; this.beatSec = beatSec; this.geometryClock=geometryClock;
     this.score = 0; this.combo = 0; this.maxCombo = 0; this.hits = 0;
     this.grazed = new Set(); this.just = 0; this.good = 0; this.lastGrazeT = -1e9; this.mercyUntil = -1;
     this.timed = new Set(); this.dashes = 0; this.final = null;
@@ -58,7 +58,7 @@ export class ScoreKeeper {
     const vulnerable = !dashing && t >= this.mercyUntil;
     if (vulnerable) {
       for (const e of hazardsActive) {
-        if (t < e.tHit || t >= e.tEnd || hazardDistance(e, rect, px, py, t, this.beatSec) > CORE) continue;
+        if (t < e.tHit || t >= e.tEnd || hazardDistance(e, rect, px, py, t, this.geometryClock) > CORE) continue;
         this.hits++;
         this.combo = 0;
         this.mercyUntil = t + SCORING.invulnAfterHit;
@@ -71,7 +71,7 @@ export class ScoreKeeper {
       if (!dashing && !vulnerable) continue;
       const key = e.group ?? e.id;
       if (this.grazed.has(key) || (dashing && this.phaseAttacks.has(e.id))) continue;
-      const d = hazardDistance(e, rect, px, py, t, this.beatSec);
+      const d = hazardDistance(e, rect, px, py, t, this.geometryClock);
       if (d <= CORE + GRAZE) {
         this.grazed.add(key);
         if (this.rhythm) {
@@ -96,7 +96,7 @@ export class ScoreKeeper {
     for (const e of hazards) {
       if (t < e.tHit || t >= e.tEnd || this.timed.has(e.group ?? e.id)) continue;
       const dt = Math.abs(e.tHit - startedAt);
-      if (dt > best || hazardDistance(e, rect, px, py, t, this.beatSec) > CORE) continue;
+      if (dt > best || hazardDistance(e, rect, px, py, t, this.geometryClock) > CORE) continue;
       best = dt;
       target = e;
     }

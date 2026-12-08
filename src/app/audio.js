@@ -1,6 +1,7 @@
 import { Conductor, AudioScheduler } from '../engine/conductor.js';
 import { createAudioContext, loadTrackAudio } from '../engine/audio-loader.js';
 import { AudioCache, AUDIO_BUDGET, decodedBytes } from './audio-cache.js';
+import { playMusicalHit } from './musical-sfx.js';
 
 export class GameAudio {
   constructor(settings, { cacheSize = 3 } = {}) {
@@ -34,15 +35,16 @@ export class GameAudio {
 
   /** Decoded audio for a track bundle (cached, LRU). Concurrent calls share one download. */
   load(track) {
-    const hit = this.cache.get(track.id);
+    const key = track.audio?.cacheKey ?? track.id;
+    const hit = this.cache.get(key);
     if (hit) return hit.promise;
     const controller = new AbortController();
     const entry = { controller };
     entry.promise = loadTrackAudio(this.ctx, track.audio.url, track.audio, { signal: controller.signal }).catch(error => {
-      this.cache.delete(track.id, entry);
+      this.cache.delete(key, entry);
       throw error;
     });
-    this.cache.put(track.id, entry, decodedBytes(track.audio, this.ctx?.sampleRate));
+    this.cache.put(key, entry, decodedBytes(track.audio, this.ctx?.sampleRate));
     return entry.promise;
   }
 
@@ -140,9 +142,17 @@ export class GameAudio {
     o.stop(when + duration + 0.01);
   }
 
+  /** Track- and pitch-aware RE:SYNC hit feedback (falls back to tone() when unhandled). */
+  musicalHit(event, options = {}) {
+    if (!playMusicalHit(this, event, options)) {
+      this.tone(event.rating, undefined, false, options.root ?? 65);
+    }
+  }
+
   disconnectTone(node) {
     node.o.onended = null;
     node.o.disconnect();
+    node.f?.disconnect();
     node.g.disconnect();
     this.tones.delete(node);
   }
@@ -151,7 +161,7 @@ export class GameAudio {
     this.scheduler?.stop();
     this.scheduler = null;
     for (const node of this.tones) {
-      node.o.stop();
+      try { node.o.stop(); } catch { /* already stopped */ }
       this.disconnectTone(node);
     }
   }
