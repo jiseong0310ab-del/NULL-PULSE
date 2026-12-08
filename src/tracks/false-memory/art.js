@@ -19,7 +19,7 @@ import { clamp, hash } from '../../render/motifs.js';
 import * as V from '../../render/motion.js';
 import { MANIFEST } from './manifest.js';
 import { ROOM } from './room.js';
-import { isPhantomMode, drawPhantomPrint, phantomPlate } from './phantom.js';
+import { isPhantomMode, drawPhantomPrint, phantomPlate, phantomMemoryPlate } from './phantom.js';
 
 const { ink: INK, paper: PAPER, accent: PERI, second: MINT } = MANIFEST.theme;
 const LAVENDER = '#9C8FCB';
@@ -160,11 +160,14 @@ function backdrop(p, W, H, t, o = {}) {
   room(p, 0, 0, W, H, { stroke: INK, width: 1, alpha: (phantom ? 0.08 : 0.12) + 0.05 * live });
   p.group({ translate: [drift, -drift * 0.4] }, q => room(q, 0, 0, W, H, { stroke: LAVENDER, width: 1.2, alpha: (0.18 + 0.1 * live) * k }));
   windowPane(p, 0, 0, W, H, { fill: MINT, alpha: (0.18 + 0.2 * live) * (1 - (beat % 1)) * k });
-  // a strip of empty frames on the right
+  // The PHANTOM contact strip develops three prints; classic keeps the empty frames.
   const fw = Math.min(W, H) * 0.16, fh = fw * 0.72;
   for (let i = 0; i < 6; i++) {
     const y = H * 0.12 + i * (fh + 14);
-    p.rect(W * 0.86 - fw / 2, y, fw, fh, { stroke: INK, width: 1, alpha: 0.18 });
+    const x = W * 0.86 - fw / 2;
+    const memory = phantom && i < 3 && W >= 300 ? phantomMemoryPlate(i) : null;
+    if (memory) p.photo(memory, x + 1, y + 1, fw - 2, fh - 2, { alpha: 0.62 * k });
+    p.rect(x, y, fw, fh, { stroke: INK, width: 1, alpha: 0.18 });
     p.micro(`${String(i + 1).padStart(2, '0')}`, W * 0.86 - fw / 2, y + fh + 10, { size: 8, fill: INK, alpha: 0.3 });
   }
 }

@@ -48,3 +48,14 @@ Independently render key art, full-body stage, divergent eyes-closed transparent
 - Poster: independent 1120×1400 (4:5) JPEG, 247359 bytes, blob `1cf8fd2ec3e8a2385e8f7ee9531f1c913fc71c4c`. A quiet train-window composition for the existing result print.
 - Same keyart character reference for both. Exact aspect ratios, JPEG decoding, and Git blob hashes verified; no upscaling. No renderer, gameplay, chart, audio, or other track changes.
 - Additional room, recall room, station, and memory-fragment plates are not part of this replacement; map them to renderer sections before production. Do not merge until visual review.
+
+## Independent location and memory plates
+- `phantom-station.jpg` → REWIND. Empty rain-wet platform, before the remembered room appears.
+- `phantom-room.jpg` → ROOM. Empty chair, curtained window, and late light.
+- `phantom-room-recall.jpg` → DÉJÀ VU. Same camera, chair, frame and window, with paler light and a doubled reflection.
+- `phantom-memory-01.jpg` to `phantom-memory-03.jpg` → the three existing library contact-strip cells and the LATENT IMAGE vocal-phrase prints. Bench, chair, and a reflection in a wet carriage window.
+- Six standalone originals, downsampled to 1280×720 (locations) and 720×480 (memory prints) for mobile. Existing keyart, stage, echo, vocal, climax and poster untouched.
+- Behind existing scene drawing only. Location fill caps at 13% alpha and fits without stretching; memory prints reuse existing frames. Additional gameplay images are opt-in PHANTOM only, omitted in low-quality mode and retain the existing motion settings. Audio, timing, notes, hazards, scoring, other tracks and shared graphics are unchanged.
+- Fixed the standalone preview's assumption that every track supplies an inversion point; FALSE MEMORY intentionally has none.
+- Actual iPhone visual approval and the external audio rights check remain release gates. No main merge.
+- Local 390×844 Chromium smoke: main library renders all three new prints. Standalone preview draws REWIND, ROOM, DÉJÀ VU, LATENT IMAGE and climax on the Canvas; classic preview draws no PHANTOM plates. No uncaught page errors in the tested paths. This was not physical iPhone Safari.

@@ -37,6 +37,12 @@ const PLATE_FILES = Object.freeze({
   echo: 'phantom-echo.png',
   poster: 'phantom-poster.jpg',
   climax: 'phantom-climax.jpg',
+  room: 'phantom-room.jpg',
+  recall: 'phantom-room-recall.jpg',
+  station: 'phantom-station.jpg',
+  memory01: 'phantom-memory-01.jpg',
+  memory02: 'phantom-memory-02.jpg',
+  memory03: 'phantom-memory-03.jpg',
 });
 
 const plates = {};
@@ -64,7 +70,8 @@ export function onPhantomReady(fn) {
 
 export function preloadPhantomPlates() {
   if (typeof Image === 'undefined') return;
-  for (const name of Object.keys(PLATE_FILES)) loadPlate(name);
+  // The core set drives the cover and result screen. Scene plates load on demand.
+  for (const name of ['keyart', 'stage', 'vocal', 'echo', 'poster', 'climax']) loadPlate(name);
 }
 
 export function phantomPlate(name) {
@@ -176,6 +183,35 @@ function vocalState(m, t) {
     envelope = Math.max(envelope, attack * release);
   }
   return { pulse, pitch, inPhrase, envelope };
+}
+
+const MEMORY_PLATES = ['memory01', 'memory02', 'memory03'];
+
+export function phantomMemoryPlate(index) {
+  return phantomPlate(MEMORY_PLATES[index % MEMORY_PLATES.length]);
+}
+
+const SCENE_PLATES = Object.freeze({ rewind: 'station', room: 'room', 'deja-vu': 'recall' });
+
+/** Quiet location plate underneath the scene furniture; nothing reads or writes gameplay state. */
+export function drawPhantomLocation({ ctx, rect, t, sec, m, calm, motion, low }) {
+  if (!isPhantomMode() || low || t < 0 || !Object.hasOwn(SCENE_PLATES, sec?.id)) return false;
+  const img = phantomPlate(SCENE_PLATES[sec.id]);
+  if (!img || rect.w <= 0 || rect.h <= 0) return false;
+  const start = m.at(sec.from), end = m.at(sec.to + 1);
+  const fade = motion ? ease(clamp(Math.min(t - start, end - t) / 0.85, 0, 1)) : 1;
+  const alpha = 0.13 * clamp(calm, 0, 1) * fade;
+  if (alpha < 0.008) return false;
+
+  // Cover without stretching. Cap the luminance change on both orientations.
+  const scale = Math.max(rect.w / img.naturalWidth, rect.h / img.naturalHeight);
+  const sw = rect.w / scale, sh = rect.h / scale;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh,
+    rect.l, rect.t, rect.w, rect.h);
+  ctx.restore();
+  return true;
 }
 
 /**

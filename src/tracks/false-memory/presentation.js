@@ -42,7 +42,7 @@ import { blockHalf } from '../../chart/geometry.js';
 import { buildScore, PHRASES, BAR_INFO } from './analysis.js';
 import { MANIFEST } from './manifest.js';
 import { ROOM } from './room.js';
-import { drawPhantomStage } from './phantom.js';
+import { drawPhantomLocation, drawPhantomStage, isPhantomMode, phantomMemoryPlate } from './phantom.js';
 
 const { TAU, clamp, ease, lerp } = M;
 const TH = MANIFEST.theme;
@@ -309,6 +309,7 @@ const SCENES = {
   latent(k) {
     const { ctx, rect, t, m, sec } = k, t0 = m.at(sec.from);
     const pinned = m.phrases.filter(p => p.t0 >= t0 - 0.1 && p.t0 <= t);
+    const phantom = !k.low && isPhantomMode();
     pinned.forEach((p, i) => {
       const w = rect.w * (0.22 + 0.06 * hash(i, 5)), h = w * 0.74;
       const x = rect.l + rect.w * (0.08 + 0.62 * hash(i, 1)), y = rect.t + rect.h * (0.1 + 0.55 * hash(i, 2));
@@ -316,7 +317,13 @@ const SCENES = {
       ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(k.motion ? rot : 0); ctx.translate(-w / 2, -h / 2);
       box(ctx, 0, 0, w, h, { fill: k.bg, alpha: 0.9 });
       box(ctx, 4, 4, w - 8, h - 14, { fill: k.fg, alpha: 0.03 + 0.09 * dev });
-      if (!k.low) {
+      const photo = phantom && i >= pinned.length - 3 ? phantomMemoryPlate(i) : null;
+      if (photo) {
+        ctx.save();
+        ctx.globalAlpha *= 0.24 * (k.motion ? dev : 1) * k.calm;
+        ctx.drawImage(photo, 4, 4, w - 8, h - 14);
+        ctx.restore();
+      } else if (!k.low) {
         hair(ctx, 4, h * 0.55, w - 4, h * 0.55, { alpha: 0.25 * dev, color: k.fg }); // a horizon
         S.disc(ctx, w * (0.3 + 0.4 * hash(i, 4)), h * 0.32, 3 + 3 * hash(i, 6), MINT, 0.8 * dev);
       }
@@ -472,6 +479,7 @@ export const presentation = {
       finalPoster(k);
       drawPhantomStage(k);
     } else {
+      drawPhantomLocation(k);
       (SCENES[sec.id] ?? SCENES.rewind)(k);
       drawPhantomStage(k);
       drawMemories(k);
