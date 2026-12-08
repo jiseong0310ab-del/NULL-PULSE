@@ -35,7 +35,8 @@ import { checkSync, checkTelegraphs } from '../src/chart/validate.js';
 const ROOT = new URL('../', import.meta.url);
 const file = rel => new URL(rel, ROOT);
 const exists = rel => existsSync(file(rel));
-export const MAX_AUDIO_BYTES = 3.5e6;
+export const AUDIO_WARN_BYTES = Math.round(4.5 * 1024 * 1024);
+export const AUDIO_HARD_CEILING_BYTES = 12 * 1024 * 1024;
 export const STAGE_NAMES = { P0: 'music', P1: 'engine', P2: 'art', P3: 'charts', P4: 'release' };
 
 /** The module that provides buildScore(): the composition, or for an external recording the analysis adapter. */
@@ -45,7 +46,7 @@ async function scoreModule(m) {
   return import(file(`${dir}/analysis.js`).href);
 }
 
-async function p0(m) {
+async function p0(m, warnings = []) {
   const dir = `src/tracks/${m.id}`, out = [];
   if (!exists(`${dir}/audio-meta.js`)) return [`${dir}/${exists(`${dir}/score.js`) ? 'audio-meta.js missing (render the audio)' : 'score.js missing (composition) — or, for an external recording, audio-meta.js + analysis.js (tools/audio-intel)'}`];
   const { AUDIO_META: a } = await import(file(`${dir}/audio-meta.js`).href);
@@ -57,7 +58,11 @@ async function p0(m) {
   const buf = readFileSync(file(a.file));
   if (buf.length !== a.mp3Bytes) out.push(`audio is ${buf.length} bytes, audio-meta says ${a.mp3Bytes}`);
   if (createHash('sha256').update(buf).digest('hex').slice(0, 16) !== a.mp3Sha256_16) out.push('audio hash ≠ audio-meta (re-render or regenerate the metadata)');
-  if (buf.length > MAX_AUDIO_BYTES) out.push(`audio ${(buf.length / 1e6).toFixed(2)} MB > ${MAX_AUDIO_BYTES / 1e6} MB mobile budget`);
+  if (buf.length > AUDIO_HARD_CEILING_BYTES) {
+    out.push(`audio ${(buf.length / (1024 * 1024)).toFixed(2)} MB > ${(AUDIO_HARD_CEILING_BYTES / (1024 * 1024)).toFixed(0)} MB mobile OOM ceiling`);
+  } else if (buf.length > AUDIO_WARN_BYTES) {
+    warnings.push(`P0: audio ${(buf.length / (1024 * 1024)).toFixed(2)} MB > ${(AUDIO_WARN_BYTES / (1024 * 1024)).toFixed(1)} MB recommended mobile budget`);
+  }
   const song = beatsOf(m) * 60 / m.bpm;
   if (external) {
     // the beat anchors are the clock; the manifest's BPM is nominal (± 0.1 s over the song, as lengthSec)
@@ -142,12 +147,12 @@ const GATES = { P0: p0, P1: p1, P2: p2, P3: p3, P4: p4 };
 
 /** Gate report for one manifest: { id, no, title, status, schema[], stages: {P0: [] | null…}, reached, ok }. */
 export async function gateTrack(m) {
-  const report = { id: m.id, no: m.no, title: m.title, status: m.status, schema: manifestProblems(m), stages: {}, reached: 'P0' };
+  const report = { id: m.id, no: m.no, title: m.title, status: m.status, schema: manifestProblems(m), stages: {}, warnings: [], reached: 'P0' };
   let blocked = false;
   for (const [stage, check] of Object.entries(GATES)) {
     if (blocked) { report.stages[stage] = null; continue; } // not reached: an earlier stage is open
     let problems;
-    try { problems = await check(m); } catch (error) { problems = [`${stage} check crashed: ${error.message}`]; }
+    try { problems = await check(m, report.warnings); } catch (error) { problems = [`${stage} check crashed: ${error.message}`]; }
     report.stages[stage] = problems;
     if (problems.length) { blocked = true; report.reached = stage; }
   }
@@ -173,6 +178,7 @@ function printBoard(reports, details) {
       for (const s of r.schema) console.log(`      schema: ${s}`);
       for (const [stage, problems] of Object.entries(r.stages)) for (const p of problems ?? []) console.log(`      ${stage}: ${p}`);
     }
+    for (const w of r.warnings ?? []) console.log(`      warn: ${w}`);
   }
 }
 

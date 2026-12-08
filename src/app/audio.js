@@ -1,12 +1,21 @@
 import { Conductor, AudioScheduler } from '../engine/conductor.js';
 import { createAudioContext, loadTrackAudio } from '../engine/audio-loader.js';
 import { AudioCache, AUDIO_BUDGET, decodedBytes } from './audio-cache.js';
-import { playMusicalHit } from './musical-sfx.js';
+import {
+  playMusicalHit,
+  releaseSustain as releaseMusicalSustain,
+  resetSustains as resetMusicalSustains,
+  stopAll as stopAllMusicalSfx,
+  computeStereoPan,
+} from './musical-sfx.js';
 
 export class GameAudio {
   constructor(settings, { cacheSize = 3 } = {}) {
     this.settings = settings;
     this.tones = new Set();
+    this.sustains = new Map();
+    this._activeTrack = null;
+    this._onCtxStateChange = null;
     // decoded tracks, least recently used first: the library preview and the stage share them, so
     // moving between albums (or from the preview into the stage) never decodes twice. Bounded by an
     // estimated memory budget (smaller in low-spec mode) as well as a count: 13 albums of up to
@@ -20,7 +29,7 @@ export class GameAudio {
 
   async unlock() {
     if (!this.ctx) {
-      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* optional on Safari */ }
+      try { if (typeof navigator !== 'undefined' && navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* optional on Safari */ }
       this.ctx = createAudioContext();
       this.sfx = this.ctx.createGain();
       if (typeof this.ctx.createDynamicsCompressor === 'function') {
@@ -40,6 +49,12 @@ export class GameAudio {
       this.analyser.fftSize = 256;
       this.analyser.smoothingTimeConstant = 0.65;
       this.bands = new Uint8Array(this.analyser.frequencyBinCount);
+      this._onCtxStateChange = () => {
+        if (this.ctx && this.ctx.state !== 'running') {
+          this.resetSustains();
+        }
+      };
+      this.ctx.addEventListener?.('statechange', this._onCtxStateChange);
       this.volume();
     }
     if (this.ctx.state !== 'running') await this.ctx.resume();
@@ -65,6 +80,7 @@ export class GameAudio {
 
   attach(track, decoded, options) {
     this.stop();
+    this._activeTrack = track ?? null;
     const { ctx } = this;
     const c = this.conductor = new Conductor({
       ctx, buffer: decoded.buffer, leadInSec: track.audio.leadInSec, songSec: track.endAt,
@@ -79,10 +95,10 @@ export class GameAudio {
 
   volume() {
     if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    this.sfx.gain.setTargetAtTime(this.settings.sfx / 100, now, 0.02);
-    this.conductor?.out.gain.setTargetAtTime(this.settings.music / 100, now, 0.02);
-    this.previewBus?.gain.setTargetAtTime(this.settings.music / 100, now, 0.02);
+    const now = this.ctx.currentTime ?? 0;
+    this.sfx?.gain?.setTargetAtTime?.(this.settings.sfx / 100, now, 0.02);
+    this.conductor?.out?.gain?.setTargetAtTime?.(this.settings.music / 100, now, 0.02);
+    this.previewBus?.gain?.setTargetAtTime?.(this.settings.music / 100, now, 0.02);
   }
 
   /** Music bus for library previews: follows the music volume, feeds the analyser for the art. */
@@ -97,6 +113,7 @@ export class GameAudio {
   }
 
   bass() {
+    if (!this.analyser || !this.bands) return 0;
     this.analyser.getByteFrequencyData(this.bands);
     // 0–550Hz at 44.1 or 48kHz. This band drives the backdrop only.
     return (this.bands[0] + this.bands[1] + this.bands[2]) / 765;
@@ -116,8 +133,8 @@ export class GameAudio {
    * Short judgement tones. Pitches are intervals above the song's tonic (`root`, MIDI), so a
    * PERFECT is always the tonic's octave rising to its fifth — consonant with the track's key.
    */
-  tone(kind, when = this.ctx.currentTime, downbeat = false, root = 65) {
-    if (this.settings.sfx === 0 || this.tones.size >= 14) return;
+  tone(kind, when = this.ctx?.currentTime ?? 0, downbeat = false, root = 65) {
+    if (!this.ctx || !this.sfx || this.settings?.sfx === 0 || this.tones.size >= 14) return;
     const hz = semis => 440 * 2 ** ((root + semis - 69) / 12);
     const spec = {
       PERFECT: [hz(12), hz(19), 0.085, 0.052],
@@ -154,34 +171,110 @@ export class GameAudio {
     o.stop(when + duration + 0.01);
   }
 
+  /** Optional safe StereoPannerNode helper (returns null if unsupported by AudioContext). */
+  createPanner(pan = 0, when = this.ctx?.currentTime ?? 0) {
+    if (!this.ctx || typeof this.ctx.createStereoPanner !== 'function') return null;
+    const p = this.ctx.createStereoPanner();
+    const clamped = Math.max(-1, Math.min(1, Number.isFinite(pan) ? pan : 0));
+    if (p.pan) {
+      if (typeof p.pan.setValueAtTime === 'function') p.pan.setValueAtTime(clamped, when);
+      else p.pan.value = clamped;
+    }
+    return p;
+  }
+
+  /** Optional safe StereoPannerNode helper mapped from normalized arena coordinate x. */
+  createPannerForX(x = 0.5, when = this.ctx?.currentTime ?? 0) {
+    return this.createPanner(computeStereoPan(x), when);
+  }
+
+  /** Optional safe BiquadFilterNode helper (returns null if unsupported by AudioContext). */
+  createFilter({ type = 'lowpass', frequency = 5000, Q = 1, gain = 0 } = {}, when = this.ctx?.currentTime ?? 0) {
+    if (!this.ctx || typeof this.ctx.createBiquadFilter !== 'function') return null;
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    if (f.frequency) {
+      if (typeof f.frequency.setValueAtTime === 'function') f.frequency.setValueAtTime(frequency, when);
+      else f.frequency.value = frequency;
+    }
+    if (f.Q) {
+      if (typeof f.Q.setValueAtTime === 'function') f.Q.setValueAtTime(Q, when);
+      else f.Q.value = Q;
+    }
+    if (f.gain && gain !== 0) {
+      if (typeof f.gain.setValueAtTime === 'function') f.gain.setValueAtTime(gain, when);
+      else f.gain.value = gain;
+    }
+    return f;
+  }
+
   /** Track- and pitch-aware RE:SYNC hit feedback (falls back to tone() when unhandled). */
   musicalHit(event, options = {}) {
-    if (!playMusicalHit(this, event, options)) {
-      this.tone(event.rating, undefined, false, options.root ?? 65);
+    const opts = this._activeTrack?.id && options.trackId === undefined
+      ? { trackId: this._activeTrack.id, ...options }
+      : options;
+    if (!playMusicalHit(this, event, opts)) {
+      this.tone(event?.rating, undefined, false, opts.root ?? event?.root ?? 65);
     }
   }
 
+  releaseSustain(id, when = this.ctx?.currentTime) {
+    return releaseMusicalSustain(this, id, when);
+  }
+
+  resetSustains(when = this.ctx?.currentTime) {
+    return resetMusicalSustains(this, when);
+  }
+
   disconnectTone(node) {
-    node.o.onended = null;
-    node.o.disconnect();
-    node.f?.disconnect();
-    node.g.disconnect();
+    if (!node) return;
+    if (node.o) {
+      node.o.onended = null;
+      try { node.o.disconnect(); } catch { /* already disconnected */ }
+    }
+    try { node.f?.disconnect(); } catch { /* already disconnected */ }
+    try { node.carveFilter?.disconnect(); } catch { /* already disconnected */ }
+    try { node.p?.disconnect(); } catch { /* already disconnected */ }
+    try { node.g?.disconnect(); } catch { /* already disconnected */ }
     this.tones.delete(node);
   }
 
   silence() {
     this.scheduler?.stop();
     this.scheduler = null;
-    for (const node of this.tones) {
-      try { node.o.stop(); } catch { /* already stopped */ }
+    resetMusicalSustains(this);
+    for (const node of [...this.tones]) {
+      if (node.isReleasing && this.ctx?.state === 'running') {
+        this.tones.delete(node);
+        continue;
+      }
+      if (!node.stopped) {
+        node.stopped = true;
+        try { node.o?.stop(); } catch { /* already stopped */ }
+      }
       this.disconnectTone(node);
+    }
+    this.sustains.clear();
+  }
+
+  pause(at) {
+    this.conductor?.pause(at);
+    this.silence();
+  }
+
+  async suspend() {
+    this.silence();
+    if (typeof this.ctx?.suspend === 'function' && this.ctx.state === 'running') {
+      await this.ctx.suspend();
     }
   }
 
   stop() {
+    stopAllMusicalSfx(this);
     this.silence();
     this.conductor?.dispose();
     this.conductor = null;
+    this._activeTrack = null;
   }
 }
 

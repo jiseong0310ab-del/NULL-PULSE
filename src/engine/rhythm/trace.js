@@ -20,6 +20,11 @@ export function tracePosition(a,b,t,rect){
 export class TraceCoverage {
  constructor(points,started){
   this.points=points;this.last=started;this.covered=new Map();
+  this.indexById=new Map();
+  for(let i=0;i<points.length;i++){
+   const id=points[i].id;
+   if(!this.indexById.has(id))this.indexById.set(id,i);
+  }
  }
  sample(t,dt,previous,core,finger,rect,valid=true){
   if(!Number.isFinite(t)||!Number.isFinite(dt)||dt<=0||t<=this.last)return;
@@ -28,6 +33,7 @@ export class TraceCoverage {
   const r=radius('trace-point',rect);
   for(let i=1;i<this.points.length;i++){
    const a=this.points[i-1],b=this.points[i];
+   if(a.at>=t)break;
    const lo=Math.max(from,a.at),hi=Math.min(t,b.at);
    if(hi<=lo)continue;
    const mid=(lo+hi)/2,[x,y]=tracePosition(a,b,mid,rect);
@@ -38,8 +44,8 @@ export class TraceCoverage {
   }
  }
  fraction(id){
-  const i=this.points.findIndex(n=>n.id===id);
-  if(i<1)return 0;
+  const i=this.indexById.get(id);
+  if(i===undefined||i<1)return 0;
   return clamp((this.covered.get(id)||0)/(this.points[i].at-this.points[i-1].at),0,1);
  }
 }

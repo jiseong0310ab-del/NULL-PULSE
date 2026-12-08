@@ -45,7 +45,11 @@
   - `src/core/contracts.js` (9대 공용 계약) & `src/core/asset-lifecycle.js` (`AssetLifecycleManager`) 구현 완료.
 
 ### 진행 중 / 예정
-- **WAVE 1**: WS-A, WS-B, WS-C, WS-E 병렬 실행 예정.
+- **WAVE 1 완료 (`WS-A / WS-B / WS-C / WS-E`)**:
+  - `WS-A`: `resync-release.js` 역량(`track.resync`) 우선 해석, `src/app/session-controller.js` 추출 및 `game.js` 연동, `preview.html` RE:SYNC V2 + `musical-sfx` 지원, `tools/track-gate.mjs` 모바일 자원 예산(`AUDIO_WARN_BYTES = 4.5 MB`, `AUDIO_HARD_CEILING_BYTES = 12 MB`), `tests/audio.test.mjs` 및 `tests/architecture-contracts.test.mjs` 구축.
+  - `WS-B`: `RhythmV2` (`indexById`, `groups`, `settle()` O(1) 순차/O(N) 역순 폴백, `visible()` 풀), `pickPulse` `startIndex`, `TraceCoverage` `indexById`, `contact-router.js`/`input.js` iOS Safari 지터/캔슬/블러/캡처 복구, `tests/engine-perf-input.test.mjs` 구축.
+  - `WS-C`: `musical-sfx.js` 5종 재질 트랜지언트·스테레오 패닝·`sustains` Map 수명주기(`releaseSustain`/`resetSustains`)·TR05 보컬 커브·클래식 액션 매핑·동시발음 `<= 14` 보이스 스틸링, `audio.js` 정지/블러 정리, `tests/musical-sfx.test.mjs` 구축.
+  - `WS-E`: `src/render/creative-lib.js` 공용 창작 프리미티브 + `ResonanceField`, `arena-renderer.js` `resonate()` + `presentation.onResonance` 훅 연동, `resync-notes.js` FLOW 셰브론·HOLD/TRACE 록 헤일로·테이퍼드 워프 티어 업그레이드, `tests/creative-lib.test.mjs` 구축.
 - **WAVE 2**: TR01–05 병렬 RE:SYNC V2 안무 + 아트/공명 고도화 예정.
 - **WAVE 3–5**: 통합 검증, 실브라우저 QA, 문서 동기화, 최종 단일 PR 제출 예정.
 
@@ -54,6 +58,9 @@
 ## 3. 공통 인터페이스 변경 이력
 - `src/core/contracts.js` 신설 (`createPlayerFeedbackEvent`, `validateTrackCapability`, `ASSET_STATES` 등 9종 계약).
 - `src/core/asset-lifecycle.js` 신설 (`AssetLifecycleManager` — `48 MB` 경고, `128 MB` 상한 LRU).
+- `src/app/session-controller.js` 신설 (`SessionController`, normalized feedback 파이프라인, `AssetLifecycleManager` 통합).
+- `src/render/creative-lib.js` 신설 (`ResonanceField` + 공용 그래픽/배경 합성 프리미티브); `ArenaRenderer.prototype.resonate()` + `presentation.onResonance` 추가.
+- `src/app/musical-sfx.js`: `sustains`, `releaseSustain`, `resetSustains`, `stopAll`, 5종 재질 버퍼, TR05 `vocalCarve` 추가.
 
 ---
 
@@ -64,6 +71,10 @@
   - `synaptic-error`: `normal` 0 hits · `hard` 9 hits (id 304/305/310/311/316/317) · `expert` 5 hits (ring 298, orb 324)
   - `zero-division`: `normal`/`hard` 0 hits · `expert` 5 hits (laser 35 @42.47s, sliding laser 107 @75.80s)
   - `false-memory`: `normal` 4 hits (ring 17, 39) · `hard` 9 hits (ring 10, 71, 72, 77) · `expert` 3 hits (ring 118)
+- Wave 1 통합 게이트 (`task-696`) `[EXECUTED]`:
+  - `node --test tests/architecture-contracts.test.mjs tests/engine-perf-input.test.mjs tests/musical-sfx.test.mjs tests/creative-lib.test.mjs tests/experiments-isolation.test.mjs tests/registry.test.mjs tests/track-gate.test.mjs tests/audio.test.mjs tests/resync-*.test.mjs`: `126` subtests — `123` pass, `0` fail, `3` skipped (`build/*.wav`).
+  - `npm run tracks:status`: exit `0` (`playable 5`, `01`–`05` `done`).
+  - `node tools/validate-resync-pilot.mjs`: `24/24` exit `0` (`0 hits, 0 misses`).
 
 ---
 
