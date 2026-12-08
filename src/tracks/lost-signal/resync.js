@@ -3,7 +3,7 @@
 import {validateRhythmV2} from '../../chart/rhythm-v2-schema.js';
 import {arenaRect,toPx,hazardDistance,CORE} from '../../chart/geometry.js';
 import {tempo} from './stage-source.js';
-export const RESYNC_CHART_VERSION='ls-resync-pilot-5';
+export const RESYNC_CHART_VERSION='ls-resync-pilot-6';
 // Reject a trace if its straight, timed centerline intersects an existing hazard
 // on any of the four initial validation fields. Do not erase the original hazards.
 const fields=[[320,418],[390,664],[430,900],[669,1180]];

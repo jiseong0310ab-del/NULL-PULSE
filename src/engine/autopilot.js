@@ -8,6 +8,7 @@
 import { SIM_STEP, WALK_SPEED, StageRun } from './stage.js';
 import { toPx, hazardDistance, CORE, isZone, openCells } from '../chart/geometry.js';
 import { NODE_RADIUS, HOLD_RADIUS } from './pulse-sync.js';
+import {worldDistance,WALK_WORLD} from './rhythm/world.js';
 
 export const PHASE_STAND = 24;          // px from the beam centre line where the pilot waits
 /** +1 / -1: which side of a beam (angle in radians, through the origin) a point lies on. */
@@ -146,7 +147,7 @@ export class Autopilot {
     }
     if (!best) return null;
     // Enough time to take the note where it is and still walk out before the division fires?
-    const out = Math.hypot(best[0] - tx, best[1] - ty) / WALK_SPEED + 0.06;
+    const out = (run.v2?worldDistance(rect,best[0]-tx,best[1]-ty)/WALK_WORLD:Math.hypot(best[0]-tx,best[1]-ty)/WALK_SPEED) + 0.06;
     if (there === Infinity || noteAt + out < there) return null;
     return [best[0], best[1]];
   }

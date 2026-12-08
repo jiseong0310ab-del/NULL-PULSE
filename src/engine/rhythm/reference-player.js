@@ -1,6 +1,7 @@
 // Reference input driver for RE:SYNC. Uses public StageRun tap, traceMove, drag and release.
 // It is a deterministic probe, not a proof of human reachability. Hazard runs are diagnostic.
-import {StageRun,SIM_STEP,WALK_SPEED} from '../stage.js';
+import {StageRun,SIM_STEP} from '../stage.js';
+import {worldDistance,WALK_WORLD,DRAG_GAIN} from './world.js';
 import {Autopilot} from '../autopilot.js';
 import {toPx,arenaRect} from '../../chart/geometry.js';
 import {radius,WINDOWS} from './timing.js';
@@ -14,11 +15,10 @@ export function performResync(song,rect,{hazards=true,feedback=()=>{}}={}){
  const avoid=hazards?new Autopilot(run):null;
  let seq=0,approach=null;
  function walk(x,y){
-  const p=run.player,dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);
+  const p=run.player,dx=x-p.x,dy=y-p.y,d=worldDistance(rect,dx,dy);
   run.release();if(d<.05)return;
-  const speed=WALK_SPEED*clamp(rect.w/366,.65,1.4);
-  const stride=Math.min(d,speed*SIM_STEP);
-  run.drag(dx/d*stride/GAIN/1.25,dy/d*stride/GAIN/1.25);
+  const stride=Math.min(d,WALK_WORLD*SIM_STEP);
+  run.drag(dx/d*stride/GAIN/DRAG_GAIN,dy/d*stride/GAIN/DRAG_GAIN);
  }
  function target(x,y,noteAt=Infinity){
   const p=run.player;

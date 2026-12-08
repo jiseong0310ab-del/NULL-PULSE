@@ -5,6 +5,7 @@ import { RhythmV2 } from './rhythm/engine.js';
 import { ScoreV2 } from './rhythm/score.js';
 import { toPx } from '../chart/geometry.js';
 import { sliceRhythmV2 } from '../chart/rhythm-v2-schema.js';
+import {worldDistance,worldDirection,scaleX,scaleY,WALK_WORLD,DASH_WORLD,QUEUE_WORLD,DRAG_GAIN} from './rhythm/world.js';
 
 export const SIM_STEP = 1 / 240;
 export const MAX_CLOCK_GAP = 0.12;
@@ -50,6 +51,11 @@ export class StageRun {
       p.fromX = rect.l + (p.fromX-old.l)/Math.max(1,old.w)*rect.w;
       p.fromY = rect.t + (p.fromY-old.t)/Math.max(1,old.h)*rect.h;
     }
+    if(this.v2){
+      const dx=p.dx*scaleX(rect)/scaleX(old),dy=p.dy*scaleY(rect)/scaleY(old),m=Math.hypot(dx,dy);
+      if(m){p.dx=dx/m;p.dy=dy/m;}
+      if(p.warpFromX!=null){p.warpFromX=rect.l+(p.warpFromX-old.l)/Math.max(1,old.w)*rect.w;p.warpFromY=rect.t+(p.warpFromY-old.t)/Math.max(1,old.h)*rect.h;}
+    }
     p.tx = p.x;
     p.ty = p.y;
     this.rect = rect;
@@ -63,8 +69,9 @@ export class StageRun {
     if ((p.tx - p.x) * dx < 0) p.tx = p.x;
     if ((p.ty - p.y) * dy < 0) p.ty = p.y;
     // Keep the virtual target near the core so a fast swipe doesn't queue movement.
-    p.tx = clamp(p.tx + dx * 1.25, Math.max(r.l, p.x - 72), Math.min(r.r, p.x + 72));
-    p.ty = clamp(p.ty + dy * 1.25, Math.max(r.t, p.y - 72), Math.min(r.b, p.y + 72));
+    const qx=this.v2?QUEUE_WORLD*scaleX(r):72,qy=this.v2?QUEUE_WORLD*scaleY(r):72;
+    p.tx = clamp(p.tx + dx * DRAG_GAIN, Math.max(r.l, p.x - qx), Math.min(r.r, p.x + qx));
+    p.ty = clamp(p.ty + dy * DRAG_GAIN, Math.max(r.t, p.y - qy), Math.min(r.b, p.y + qy));
   }
 
   release() {
@@ -155,13 +162,13 @@ export class StageRun {
     const dashing = t >= p.dashAt && t < p.dashUntil;
     const x = p.x, y = p.y;
     if (dashing) {
-      const speed = dashSpeed(r);
-      p.x = clamp(p.x + p.dx * speed * SIM_STEP, r.l, r.r);
-      p.y = clamp(p.y + p.dy * speed * SIM_STEP, r.t, r.b);
+      const [dx,dy]=this.v2?worldDirection(r,p.dx,p.dy,DASH_WORLD*SIM_STEP):[p.dx*dashSpeed(r)*SIM_STEP,p.dy*dashSpeed(r)*SIM_STEP];
+      p.x = clamp(p.x + dx, r.l, r.r);
+      p.y = clamp(p.y + dy, r.t, r.b);
       this.release();
     } else {
-      const dx = p.tx - p.x, dy = p.ty - p.y, distance = Math.hypot(dx, dy);
-      const k = distance ? Math.min(1 - Math.exp(-38 * SIM_STEP), WALK_SPEED * (this.v2?Math.max(.65,Math.min(1.4,r.w/366)):1) * SIM_STEP / distance) : 0;
+      const dx = p.tx - p.x, dy = p.ty - p.y, distance = this.v2?worldDistance(r,dx,dy):Math.hypot(dx,dy);
+      const k = distance ? Math.min(1 - Math.exp(-38 * SIM_STEP), (this.v2?WALK_WORLD:WALK_SPEED) * SIM_STEP / distance) : 0;
       p.x += dx * k;
       p.y += dy * k;
     }
