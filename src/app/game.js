@@ -224,7 +224,9 @@ $('phantom-pilot')?.addEventListener('click', e => {
 });
 
 const TR02_AUDIO_KEY = 'nullpulse.tr02.audioCandidate';
+let tr02AudioOverride = null;
 function isTR02NeuroAudio() {
+  if (tr02AudioOverride !== null) return tr02AudioOverride;
   const q = query.get('audio-candidate');
   if (q === '1' || q === 'true') return true;
   if (q === '0' || q === 'false') return false;
@@ -255,6 +257,7 @@ $('audio-pilot')?.addEventListener('click', e => {
   const btn = e.target.closest('button[data-audio-cand]');
   if (!btn) return;
   const on = btn.dataset.audioCand === '1';
+  tr02AudioOverride = on;
   store(TR02_AUDIO_KEY, on);
   if (track?.id === 'synaptic-error') track = applyAudioVariant(track);
   syncAudioPilotUI(entries[selection]);
@@ -930,7 +933,8 @@ function complete() {
   session.state = 'over';
   audio.stop();
   resetInput();
-  const skipStore = session.autopilot || !!session.overrideDifficulty;
+  const experimentalAudio = song.audio?.cacheKey === 'synaptic-error:neuro-v2';
+  const skipStore = session.autopilot || !!session.overrideDifficulty || experimentalAudio;
   const { newBest,status:recordStatus } = skipStore ? { newBest: false } : run.v2 ? resyncRecords.put(track.id,activeDiff.id,result,activeDiff.recordIdentity,activeDiff) : records.put(track.id, activeDiff.id, result, records.chartTag(track));
   freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: activeDiff.id } : null;
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
@@ -946,9 +950,10 @@ function complete() {
   const bar = Math.max(1, Math.min(song.bars, Math.ceil(result.progress * song.bars)));
   $('result-meta').textContent = `RESULT // TR.${song.no} ${song.title} // ${activeDiff.label} // BAR ${String(bar).padStart(2, '0')}/${song.bars} // SYNC ${Math.floor(result.syncRate * 100)}%`;
   const recordFailed=run.v2&&recordStatus&&!['saved','ineligible'].includes(recordStatus);
-  $('record').hidden = !newBest && !result.noHit && !session.autopilot && !session.overrideDifficulty && !recordFailed;
+  $('record').hidden = !newBest && !result.noHit && !session.autopilot && !session.overrideDifficulty && !experimentalAudio && !recordFailed;
   $('record').textContent = session.autopilot ? 'AUTOPILOT (QA) — 기록하지 않음'
-    : session.overrideDifficulty ? 'PHASE 02 SHOWCASE — 실험 구간(기록 미저장)'
+    : experimentalAudio ? 'NEURO V2 — 실험 음원 (기록 미저장)'
+    : session.overrideDifficulty ? 'SHOWCASE — 실험 구간(기록 미저장)'
     : [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : '', recordFailed ? '기록을 저장하지 못했습니다' : ''].filter(Boolean).join(' · ');
   const rows = [
     ['RHYTHM COMBO', result.combo], ['MAX COMBO', result.maxCombo],

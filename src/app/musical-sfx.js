@@ -359,6 +359,7 @@ function spawnTransient(audio, when, centerHz, q, gain, dur) {
 }
 
 function spawnVoice(audio, { when, type, freqStart, freqEnd, dur, gain, attack = 0.006, filterHz = 5000 }) {
+  if (audio.tones.size >= 14) return;
   const ctx = audio.ctx;
   const o = ctx.createOscillator();
   const f = ctx.createBiquadFilter();

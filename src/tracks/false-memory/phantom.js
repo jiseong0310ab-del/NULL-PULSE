@@ -27,6 +27,7 @@ const { clamp, ease, lerp } = M;
 const { ink: INK, paper: PAPER, accent: PERI, second: MINT } = MANIFEST.theme;
 const LAVENDER = '#9C8FCB';
 const STORAGE_KEY = 'nullpulse.tr05.phantom';
+let modeOverride = null;
 
 const PLATE_FILES = Object.freeze({
   keyart: 'phantom-keyart.jpg',
@@ -71,6 +72,7 @@ export function phantomPlate(name) {
 /** Whether TR05 PHANTOM visual pilot is active (browser opt-in; always false in Node tests). */
 export function isPhantomMode() {
   if (typeof window === 'undefined') return false;
+  if (modeOverride !== null) return modeOverride;
   try {
     const q = new URLSearchParams(window.location.search).get('phantom');
     if (q === '1' || q === 'true') return true;
@@ -83,6 +85,7 @@ export function isPhantomMode() {
 
 export function setPhantomMode(on) {
   if (typeof window === 'undefined') return;
+  modeOverride = Boolean(on);
   try { window.localStorage?.setItem(STORAGE_KEY, on ? '1' : '0'); } catch { /* private mode */ }
   if (on) preloadPhantomPlates();
   for (const fn of listeners) try { fn('mode'); } catch { /* ignore */ }

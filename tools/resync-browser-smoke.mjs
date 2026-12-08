@@ -55,6 +55,23 @@ try{
  await page.click('#start');await page.locator('#resync-dash').waitFor({state:'visible',timeout:25000});
  await page.waitForFunction(()=>Number(document.querySelector('#arena').dataset.songTime)>0,{},{timeout:10000});
  await page.click('#pause');await page.click('#pause-exit');
+ // URL parameters seed the pilot modes; explicit controls must override them.
+ await page.goto(base+'/?audio-candidate=1',{waitUntil:'networkidle'});
+ await page.click('#enter');
+ await page.waitForFunction(()=>document.querySelector('#track-number').textContent==='TR.02'&&!document.querySelector('#start').disabled);
+ assert.equal(await page.locator('#audio-pilot [data-audio-cand="1"]').getAttribute('aria-pressed'),'true');
+ await page.click('#audio-pilot [data-audio-cand="0"]');
+ assert.equal(await page.locator('#audio-pilot [data-audio-cand="0"]').getAttribute('aria-pressed'),'true');
+ await page.click('#audio-pilot [data-audio-cand="1"]');
+ assert.equal(await page.locator('#audio-pilot [data-audio-cand="1"]').getAttribute('aria-pressed'),'true');
+ await page.goto(base+'/?phantom=1',{waitUntil:'networkidle'});
+ await page.click('#enter');
+ await page.waitForFunction(()=>document.querySelector('#track-number').textContent==='TR.05'&&!document.querySelector('#start').disabled);
+ assert.equal(await page.locator('#phantom-pilot [data-phantom="1"]').getAttribute('aria-pressed'),'true');
+ await page.click('#phantom-pilot [data-phantom="0"]');
+ assert.equal(await page.locator('#phantom-pilot [data-phantom="0"]').getAttribute('aria-pressed'),'true');
+ await page.click('#phantom-pilot [data-phantom="1"]');
+ assert.equal(await page.locator('#phantom-pilot [data-phantom="1"]').getAttribute('aria-pressed'),'true');
  assert.deepEqual(errors,[]);
  console.log('Production-page RE:SYNC smoke: actual audio + exact-ID native taps '+accepted.length+'/'+attempts.length+', guide, pause/resume, legacy track, AFTERLIGHT V2 start, classic record preserved.');
 }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.kill();}

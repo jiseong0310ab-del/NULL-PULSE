@@ -161,7 +161,7 @@ export class GameAudio {
     this.scheduler?.stop();
     this.scheduler = null;
     for (const node of this.tones) {
-      node.o.stop();
+      try { node.o.stop(); } catch { /* already stopped */ }
       this.disconnectTone(node);
     }
   }
