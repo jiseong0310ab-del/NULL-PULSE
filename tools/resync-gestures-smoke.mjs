@@ -104,8 +104,43 @@ async function traceTrial(){
  console.log('Practice result and no record write passed');
  await page.close();
 }
+async function regrabTrial(){
+ const ctx=await open('afterlight'),{page,track,d}=ctx,groups=new Map();
+ for(const n of d.rhythm)if(n.group){if(!groups.has(n.group))groups.set(n.group,[]);groups.get(n.group).push(n);}
+ const choices=[...groups.values()].flatMap(g=>{
+  const a=g[0],b=g.at(-1),index=sectionIndex(track,a,b);
+  if(index<0||!b.sustain||b.at-a.at<.65||a.x!==b.x||a.y!==b.y)return [];
+  return [{g,index,offset:a.at-track.sections[index].start}];
+ }).sort((a,b)=>a.offset-b.offset);
+ assert.ok(choices.length,'no recovery HOLD fixture');
+ const {g,index}=choices[0],{rect,send}=await practice(ctx,index);
+ const head=g[0],tail=g.at(-1),[x,y]=toPx(rect,head.x,head.y);
+ await waitAt(page,head.at-.025);await send('touchStart',x,y);
+ const mid=head.at+(tail.at-head.at)*.32;
+ await waitAt(page,mid);
+ await page.click('#pause');await page.locator('#paused').waitFor({state:'visible'});
+ await send('touchEnd');
+ const frozen=await clock(page);
+ assert.ok(frozen<tail.at-.20,'pause happened after useful recovery window');
+ await sleep(150);
+ assert.equal(await clock(page),frozen,'paused song clock advanced');
+ const before=await events(page);
+ assert.equal(before.filter(e=>e.id===head.id&&e.rating!=='MISS').length,1);
+ await page.click('#resume');
+ await page.waitForFunction(()=>!document.querySelector('#paused').open);
+ await waitAt(page,frozen+.025);
+ await send('touchStart',x,y);
+ await waitAt(page,tail.at+.10);
+ await send('touchEnd');
+ const judged=await events(page);
+ assert.equal(judged.filter(e=>e.id===head.id).length,1,'head was judged more than once');
+ assert.ok(judged.some(e=>e.id===tail.id&&e.rating!=='MISS'),'HOLD recovery did not settle tail: '+JSON.stringify(judged));
+ assert.deepEqual(ctx.errors,[]);
+ console.log('Native HOLD pause/regrab passed:',head.id,tail.id);
+ await page.close();
+}
 try{
  for(let i=0;i<100;i++){try{if((await fetch(base)).ok)break;}catch{}if(i===99)throw Error('server unavailable');await sleep(50);}
  browser=await chromium.launch({headless:true,args:['--disable-background-timer-throttling']});
- await flowTrial();await traceTrial();
+ await flowTrial();await traceTrial();await regrabTrial();
 }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.kill();}
