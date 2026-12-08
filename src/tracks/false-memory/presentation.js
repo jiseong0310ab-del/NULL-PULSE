@@ -42,6 +42,7 @@ import { blockHalf } from '../../chart/geometry.js';
 import { buildScore, PHRASES, BAR_INFO } from './analysis.js';
 import { MANIFEST } from './manifest.js';
 import { ROOM } from './room.js';
+import { drawPhantomStage } from './phantom.js';
 
 const { TAU, clamp, ease, lerp } = M;
 const TH = MANIFEST.theme;
@@ -464,10 +465,15 @@ export const presentation = {
       kick: V.hits(m.kicks, t), snare: V.hits(m.snares, t),
     };
     ctx.save();
-    if (t < 0) countIn(k);
-    else if (!sec || t >= s.track.clearAt) finalPoster(k);
-    else {
+    if (t < 0) {
+      countIn(k);
+      drawPhantomStage(k);
+    } else if (!sec || t >= s.track.clearAt) {
+      finalPoster(k);
+      drawPhantomStage(k);
+    } else {
       (SCENES[sec.id] ?? SCENES.rewind)(k);
+      drawPhantomStage(k);
       drawMemories(k);
     }
     ctx.restore();
