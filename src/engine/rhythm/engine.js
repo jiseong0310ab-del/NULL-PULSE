@@ -1,0 +1,98 @@
+import {toPx} from '../../chart/geometry.js';
+import {validateRhythmV2} from '../../chart/rhythm-v2-schema.js';
+import {grade,WEIGHT,WINDOWS,GRACE,radius} from './timing.js';
+import {pickPulse} from './pulse.js';
+import {entryFraction} from './flow.js';
+
+export class RhythmV2 {
+ constructor(notes){
+  validateRhythmV2(notes);
+  this.notes=notes;this.events=new Map();this.settled=[];this.trace=null;
+  this.counts={PERFECT:0,GREAT:0,GOOD:0,BAD:0,MISS:0};
+  this.totalWeight=notes.length;this.earned=0;this.combo=0;this.maxCombo=0;
+  this.early=0;this.late=0;this.phaseBreaks=0;this.holds=0;this.holdTotal=0;this.links=0;
+  this.byType={pulse:{earned:0,total:0},flow:{earned:0,total:0},trace:{earned:0,total:0}};
+  for(const n of notes)this.byType[n.type==='trace-point'?'trace':n.type].total++;
+  this.seq=new Set();this.first=0;this.finished=false;
+ }
+ get accuracy(){return this.earned/Math.max(1,this.totalWeight);}
+ get liveAccuracy(){return this.events.size?this.earned/this.events.size:null;}
+ settle(n,error,reason,t){
+  if(this.events.has(n.id))return null;
+  const rating=grade(n.type,error),w=WEIGHT[rating];
+  this.counts[rating]++;this.earned+=w;this.byType[n.type==='trace-point'?'trace':n.type].earned+=w;
+  if(error!==null&&error< -1e-8)this.early++;if(error!==null&&error>1e-8)this.late++;
+  const e={kind:'rhythm',id:n.id,action:n.type,rating,errorMs:error===null?null:error*1000,reason,x:n.x,y:n.y,at:n.at};
+  this.events.set(n.id,e);
+  let streak=0,peak=0,last=0;
+  for(const unit of this.notes){
+   const hit=this.events.get(unit.id);
+   if(!hit){streak=0;continue;}
+   streak=hit.rating==='MISS'||hit.rating==='BAD'?0:streak+1;
+   last=streak;peak=Math.max(peak,streak);
+  }
+  this.combo=last;this.maxCombo=peak;e.combo=last;
+  this.settled.push({n,event:e,t});if(this.settled.length>32)this.settled.shift();
+  while(this.first<this.notes.length&&this.events.has(this.notes[this.first].id))this.first++;
+  return e;
+ }
+ down(input,rect,commitTime){
+  if(this.finished||!Number.isSafeInteger(input?.seq)||!Number.isSafeInteger(input?.pointerId)||
+    this.seq.has(input.seq)||!Number.isFinite(input.audioTime)||input.audioTime>commitTime+.006||
+    commitTime-input.audioTime>GRACE+.006)return null;
+  this.seq.add(input.seq);
+  const choice=pickPulse(this.notes,this.events,input,rect,!!this.trace);
+  if(!choice)return null;
+  const {n,error}=choice,e=this.settle(n,error,'TAP',commitTime);
+  if(n.type==='trace'){
+   const group=this.notes.filter(p=>p.group===n.group);
+   this.trace={group:n.group,pointerId:input.pointerId,x:input.x,y:input.y,last:input.audioTime,end:group.at(-1).at,points:group};
+  }
+  return e;
+ }
+ traceMove(input){
+  const tr=this.trace;
+  if(!tr||tr.pointerId!==input.pointerId||![input.x,input.y,input.audioTime].every(Number.isFinite)||input.audioTime<tr.last)return false;
+  tr.x=input.x;tr.y=input.y;tr.last=input.audioTime;return true;
+ }
+ release(pointerId){if(this.trace?.pointerId===pointerId)this.trace=null;}
+ resetInput(){this.trace=null;}
+ visible(t){
+  return this.notes.slice(this.first).filter(n=>!this.events.has(n.id)&&t>=n.warnAt&&t<=n.at+WINDOWS[n.type][3])
+   .map(n=>({...n,progress:Math.min(1,Math.max(0,(t-n.warnAt)/(n.at-n.warnAt))),late:Math.max(0,t-n.at)}));
+ }
+ resolved(t){return this.settled.filter(r=>t>=r.t&&t-r.t<.32);}
+ step(t,dt,x,y,p,rect){
+  if(this.finished)return [];
+  const out=[],dashing=t>=p.dashAt&&t<p.dashUntil;
+  let flow=null;
+  for(let i=this.first;i<this.notes.length;i++){
+   const n=this.notes[i];if(n.at>t+.22)break;if(this.events.has(n.id))continue;
+   const window=WINDOWS[n.type][3],[cx,cy]=toPx(rect,n.x,n.y);
+   if(t>=n.warnAt&&n.type==='flow'&&!dashing){
+    const u=entryFraction(x-cx,y-cy,p.x-x,p.y-y,radius('flow',rect));
+    if(u!==null){
+     const error=t-dt+u*dt-n.at;
+     if(grade('flow',error)!=='MISS'&&(!flow||Math.abs(error)<Math.abs(flow.error)))flow={n,error};
+    }
+   }
+   if(t>=n.warnAt&&n.type==='trace-point'&&!dashing&&this.trace?.group===n.group){
+    // A checkpoint needs both continuous finger ownership and the actual core near it.
+    // Use the first in-window arrival at/after the onset, not an early sweep.
+    const r=radius(n.type,rect);
+    if(t>=n.at&&t<=n.at+window&&Math.hypot(this.trace.x-cx,this.trace.y-cy)<=r&&Math.hypot(p.x-cx,p.y-cy)<=r){
+     out.push(this.settle(n,t-n.at,'TRACE',t));continue;
+    }
+   }
+   if(t>n.at+window+(n.type==='pulse'||n.type==='trace'?GRACE:0))out.push(this.settle(n,null,'TIMEOUT',t));
+  }
+  if(flow&&!this.events.has(flow.n.id))out.push(this.settle(flow.n,flow.error,'FLOW',t));
+  if(this.trace&&t>this.trace.end+WINDOWS['trace-point'][3])this.trace=null;
+  return out.filter(Boolean);
+ }
+ finish(){
+  if(this.finished)return;
+  for(const n of this.notes)if(!this.events.has(n.id))this.settle(n,null,'UNPLAYED',n.at);
+  this.resetInput();this.finished=true;
+ }
+}
