@@ -1,17 +1,37 @@
-# NULL//PULSE — 트랙 제작 표준 (P0–P4)
+# NULL//PULSE — 트랙 제작 표준 (RE:FOUNDATION 12단계 + P0–P4 자동 게이트)
 
-> TRACK 04–13을 누가 만들든(사람, Claude, Gemini, Codex …) 같은 순서와 같은 완료 기준으로 만든다. 이 문서는 **단계별 산출물, 완료 기준, 테스트, 인계 형식**을 정한다.
-> 자동 검사 부분은 `tools/track-gate.mjs`(`npm run track:gate -- <id>`)가 실행한다. 자동 검사를 통과해도 "사람이 듣고 보고 플레이한 확인"은 따로 필요하며, 수행하지 않은 확인은 **수행하지 않았다고 기록**한다.
-> 함께 볼 문서: [ALBUM_MASTER_PLAN](ALBUM_MASTER_PLAN.md) · [PARALLEL_DEVELOPMENT](PARALLEL_DEVELOPMENT.md) · [ENGINE_EXTENSIONS](ENGINE_EXTENSIONS.md) · 곡별 명세 `docs/tracks/NN-<id>.md`.
+> 이 문서는 TRACK 01–05 리마스터 및 향후 06–13 제작을 누가 수행하든(사람·에이전트 무관) 동일한 품질 기준과 제작 계약을 따르기 위한 표준이다.
+> 자동 검사 부분은 `tools/track-gate.mjs`(`npm run track:gate -- <id>`)가 실행한다. **자동 게이트 통과(`PLAYABLE`)는 `ARTISTIC_PASS`, `HUMAN_QA_PASSED`, `RELEASE_READY`를 대신하지 않는다** — 상세 기준은 [QUALITY_STANDARD](QUALITY_STANDARD.md)를 따른다.
+> 함께 볼 문서: [DESIGN_BIBLE](DESIGN_BIBLE.md) · [ARCHITECTURE](ARCHITECTURE.md) · [QUALITY_STANDARD](QUALITY_STANDARD.md) · [ALBUM_MASTER_PLAN](ALBUM_MASTER_PLAN.md) · [PARALLEL_DEVELOPMENT](PARALLEL_DEVELOPMENT.md) · [ENGINE_EXTENSIONS](ENGINE_EXTENSIONS.md) · 곡별 명세 `docs/tracks/NN-<id>.md`.
 
 ## 0. 공통 원칙
 
 1. **음악이 먼저다.** 공격·노트는 실제로 들리는 음에 묶인다(`cue` + `checkSync`). 음악과 무관한 공격은 만들 수 없다.
 2. **세 채보는 독립 작품이다.** NORMAL은 HARD에서 노트를 지운 것이 아니다. 각 난이도는 다른 질문을 던진다(곡별 명세 §3 표).
-3. **판정·점수는 건드리지 않는다.** `WINDOWS`(45/85/130 ms), `WEIGHT`, `HOLD_BONUS`, `SCORING`, `RANKS`는 곡 작업의 범위 밖이다.
-4. **미완성은 미완성으로 보인다.** 매니페스트 `status`는 P4 게이트를 통과하기 전까지 `playable`이 될 수 없다. 레지스트리는 스키마가 깨진 `playable`을 `production`으로 강등하고, 게이트는 그것을 실패로 보고한다. 임시 음원·임시 채보·플레이스홀더 그림을 커밋하지 않는다(필요하면 브랜치에만 두고 매니페스트는 `production`).
+3. **판정·점수는 건드리지 않는다.** `WINDOWS`, `WEIGHT`, `SCORING`, `RANKS`와 오디오 클록 기준은 코어 영역(`ARCHITECTURE.md`)이며 곡 작업에서 임의 변경하지 않는다.
+4. **미완성은 미완성으로 보인다.** 매니페스트 `status`는 P4 게이트를 통과하기 전까지 `playable`이 될 수 없으며, 성숙도는 `TECHNICAL_IMPL` · `PLAYABLE` · `ARTISTIC_PASS` · `HUMAN_QA_PASSED` · `RELEASE_READY` 5단계로 분리해 기록한다.
 5. **기존 곡을 깨지 않는다.** 어떤 단계든 `npm test`와 `npm run validate:all`이 그대로 통과해야 병합한다.
-6. **공정성·안전은 모든 단계의 조건이다.** 예고 없는 공격·피할 수 없는 공격 없음, 색만으로 위험 구분 금지(위험 = 핫핑크 면 + 45° 사선 + 이중 외곽선), 불필요한 흔들림·과도한 점멸 금지(초당 3회 미만).
+6. **공정성·안전·권리는 모든 단계의 조건이다.** 예고 없는 공격·피할 수 없는 공격 없음, 색만으로 위험 구분 금지(위험 = 핫핑크 면 + 45° 사선 + 이중 외곽선), 과도한 점멸 금지(초당 3회 미만), 외부 음원/생성 에셋 상업 권리 투명화.
+7. **음원·에셋 예산 정책(RE:FOUNDATION):** 기존 `tools/track-gate.mjs`의 `MAX_AUDIO_BYTES = 3.5e6`은 현재 자동 호환 게이트로 유지 중이나(`RF-02 Phase 2`에서 모바일 실측 로딩/메모리 예산 경고제로 전환 예정), 음질·예술성을 해치는 인위적 압축 대신 실제 모바일 안정성 기준으로 판단한다.
+
+## 0-1. RE:FOUNDATION 12단계 트랙 제작 규격 (12-Stage Production Spec)
+
+아래 12단계는 한 곡이 **예술성(ART)·음악성(MUSIC)·게임성(GAME)** 을 갖추어 출시(`RELEASE_READY`)되기까지의 전체 제작 사양이며, 우측 열은 현행 자동 게이트(`P0–P4`)와의 대응이다.
+
+| 단계 | 영역 | 핵심 질문 및 필수 산출물 | 대응 게이트 / 성숙도 |
+|---|---|---|---|
+| **01 IDENTITY** | 정체성 | `manifest.js` (id·no·BPM·마디·키·장르·테마·모티프), 앨범 내 유일한 위치 | `P-` / `TECHNICAL_IMPL` |
+| **02 CONCEPT & NARRATIVE** | 서사·주제 | 곡별 명세서(`docs/tracks/NN-<id>.md`), 세계관 내 역할, 감정 곡선과 절정 | `P4 doc` / `ARTISTIC_PASS` |
+| **03 MUSIC & AUDIO** | 작곡·음원 | `score.js`+DSP 또는 외부 음원, 타 트랙과 구별되는 음색/편곡, LUFS/트루피크·권리 확인 | `P0` / `ARTISTIC_PASS`·`RELEASE_READY` |
+| **04 AUDIO ANALYSIS** | 음원 분석 | `audio-meta.js` (`syncOnsetSec`, `leadInSec`), 섹션·박자 맵, 외부 음원 `analysis/*.json`+보정 기록 | `P0` / `TECHNICAL_IMPL` |
+| **05 VISUAL DIRECTION** | 시각 방향 | `SIGNAL + ECHO (+ HUMAN)` 전략, Ground/Accent WCAG 대비, 곡 한 화면 식별성 | `P2` / `ARTISTIC_PASS` |
+| **06 KEY VISUAL / ASSETS** | 키 비주얼·자산 | `art.js` (`album`·`backdrop`·`result`), 필요 시 고품질 일러스트/플레이트(임시 크롭 금지) | `P2` / `ARTISTIC_PASS` |
+| **07 STAGE PRESENTATION** | 인게임 연출 | `presentation.js` (BG/MID 레이어, `st.calm` 후퇴, 구간 전환, `low`/`reduced` 호환) | `P2` / `PLAYABLE`·`ARTISTIC_PASS` |
+| **08 GAMEPLAY & MECHANICS** | 기믹·엔진 연동 | `stage-source.js`, `track.js`, 필요한 E1–E8 확장 및 곡 고유 공간 상호작용 | `P1` / `PLAYABLE` |
+| **09 CHART DESIGN** | 채보 설계 | NORMAL / HARD / EXPERT 독립 채보(`PULSE`/`FLOW`/`TRACE`/`HOLD` + 공격), 큰 화면 도달성 | `P3` / `PLAYABLE`·`ARTISTIC_PASS` |
+| **10 FEEDBACK & SFX** | 타격감·공명 | `sfxRoot(t)`, `musical-sfx.js` 트랙 팔레트·악기 역할·음정 연동, 클리핑/보컬 보호 | `RF-02/03` / `ARTISTIC_PASS` |
+| **11 UI & COLLECTIBLES** | UI·포스터 | 라이브러리 슬라이스 타이틀, 결과 포스터(S/A/B/C/F/P), 파일럿 격리(필요 시) | `P2/P4` / `ARTISTIC_PASS` |
+| **12 QA & POLISH** | 종합 검수 | 자동 게이트(`track-gate`, `npm test`, 브라우저 스모크), **실제 청취·iPhone 실기기 플레이**, 광과민, 권리 확정 | `P4` → `HUMAN_QA_PASSED` → `RELEASE_READY` |
 
 ## 1. 곡 디렉터리 규약
 

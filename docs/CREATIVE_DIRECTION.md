@@ -1,3 +1,5 @@
+> **[CONSOLIDATED INTO RE:FOUNDATION DOCS]** 이 문서의 창작 운영 원칙(`M01–M06`)과 주요 결정(`D01–D10`)은 보존되며, RE:FOUNDATION 기준 최상위 규범은 [DESIGN_BIBLE.md](DESIGN_BIBLE.md) · [QUALITY_STANDARD.md](QUALITY_STANDARD.md) · [TRACK_QUALITY_AUDIT.md](TRACK_QUALITY_AUDIT.md)로 통합되었습니다.
+
 # NULL//PULSE — CREATIVE DIRECTION / LIVE BRIEF
 Version 0.9 | 2026-12-08 | Status: owner discussion, NOT final implementation authorization
 Technical baseline: 15a8afbff1f922ab1abc79a08dcd4f452fe1d61a, feature/resync-v2, PR #19

@@ -1,3 +1,5 @@
+> **[HISTORICAL — SUPERSEDED BY RE:FOUNDATION]** 이 문서는 IX-0 초기 감사 시점(`45d8929`)의 계획서로 보존됩니다. 현재 최상위 철학과 실행 로드맵은 [DESIGN_BIBLE.md](DESIGN_BIBLE.md) 및 [CURRENT_STATUS.md](CURRENT_STATUS.md)를 참조하세요.
+
 # NULL//PULSE next-generation plan — working baseline
 
 Baseline main 45d8929 / production dpl_64H6CMNYrUxUQSF7q3PzevG3GbbD. Read AGENTS.md and docs/audit/IX-0.1c_DECISION_LEDGER.md first. This plan intentionally does not lock unresolved gameplay design. The owner chooses the core after playing the comparison.

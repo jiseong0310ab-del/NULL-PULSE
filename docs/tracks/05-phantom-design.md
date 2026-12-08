@@ -1,3 +1,5 @@
+> **[SUPERSEDED ART DIRECTION]** 이 문서의 Batch 02 5종 프리즘/쿠튀르 시안은 PR #20에서 **12종 레퍼런스 일치 리마스터**([05-phantom-reference-remaster.md](05-phantom-reference-remaster.md))로 전면 교체되었습니다. 역사적 설계 비교용으로만 보존합니다.
+
 # TRACK 05 — FALSE MEMORY : PHANTOM CHARACTER PILOT DESIGN SHEET (BATCH 02 REMAKE)
 
 > 상태: **BATCH 02 전면 재제작 완료 (사용자 평가 대기)** · 범위: **TRACK 05 `FALSE MEMORY` 한정** (다른 곡 자동 확대 금지, 능력치/스킬/가챠 금지, 기존 추상형 100% 보존).
