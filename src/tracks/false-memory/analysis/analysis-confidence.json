@@ -63,7 +63,6 @@
    }
   },
   "lowConfidenceBeats": [
-   3,
    21,
    25,
    28,
@@ -71,6 +70,7 @@
    220,
    221,
    222,
+   300,
    301,
    311,
    314,
@@ -80,17 +80,17 @@
    321
   ],
   "evidenceResidualOver20ms": [],
-  "evidenceBeats": 80,
-  "trackerBiasMs": -10.4
+  "evidenceBeats": 94,
+  "trackerBiasMs": -8.4
  },
  "downbeats": {
   "windowsWithPhaseOtherThan0": [
    {
     "fromBeat": 144,
     "best": 2,
-    "margin": 0.487,
+    "margin": 0.485,
     "scores": [
-     0.032,
+     0.034,
      0.011,
      0.519,
      0.016
@@ -101,8 +101,8 @@
     "best": 2,
     "margin": 0.338,
     "scores": [
-     0.035,
-     0.01,
+     0.037,
+     0.013,
      0.378,
      0.04
     ]
@@ -110,34 +110,34 @@
    {
     "fromBeat": 176,
     "best": 2,
-    "margin": 0.259,
+    "margin": 0.528,
     "scores": [
      0.019,
-     0.007,
-     0.278,
+     0.008,
+     0.547,
      0.018
     ]
    },
    {
     "fromBeat": 192,
     "best": 2,
-    "margin": 0.013,
+    "margin": 0.068,
     "scores": [
      0.015,
      0.147,
-     0.16,
+     0.215,
      0.019
     ]
    },
    {
     "fromBeat": 208,
     "best": 2,
-    "margin": 0.089,
+    "margin": 0.079,
     "scores": [
      0.04,
      0.035,
      0.129,
-     0.032
+     0.05
     ]
    },
    {
@@ -146,7 +146,7 @@
     "margin": 0.22,
     "scores": [
      0.05,
-     0.03,
+     0.031,
      0.27,
      0.03
     ]
@@ -154,11 +154,11 @@
    {
     "fromBeat": 256,
     "best": 2,
-    "margin": 0.182,
+    "margin": 0.382,
     "scores": [
      0.156,
      0.015,
-     0.338,
+     0.538,
      0.086
     ]
    },
@@ -200,12 +200,10 @@
    0,
    16,
    128,
-   176,
    192,
    208,
    224,
    240,
-   256,
    288,
    304
   ],
@@ -231,10 +229,10 @@
    "chosen": "constant",
    "source": "auto",
    "globalFit": {
-    "bpm": 135.9997,
-    "offsetSec": 0.0767,
-    "residualSdMs": 6.88,
-    "maxAbsResidualMs": 16.4
+    "bpm": 135.9979,
+    "offsetSec": 0.0749,
+    "residualSdMs": 6.73,
+    "maxAbsResidualMs": 16.2
    },
    "rule": "constant when every drum region sits within ±5 ms of one line (and long regions within ±0.25 BPM of it) and drumless windows agree with it within ±12 ms; otherwise local-linear smoothing of the evidence"
   },
@@ -242,57 +240,57 @@
    {
     "fromBeat": 32,
     "toBeat": 60,
-    "n": 10,
-    "bpm": 136.03,
-    "meanResidualMs": -0.8,
+    "n": 15,
+    "bpm": 136.046,
+    "meanResidualMs": -1.2,
     "sdMs": 5.8,
     "bySlotMs": [
-     1.2,
+     2.7,
      null,
-     -8.8,
+     -5.7,
      null
     ]
    },
    {
     "fromBeat": 80,
     "toBeat": 96,
-    "n": 6,
-    "bpm": 136.093,
-    "meanResidualMs": 0.6,
-    "sdMs": 6.7,
+    "n": 7,
+    "bpm": 136.046,
+    "meanResidualMs": 0.4,
+    "sdMs": 7.2,
     "bySlotMs": [
-     2.9,
+     4.2,
      null,
-     -10.9,
+     -9.3,
      null
     ]
    },
    {
     "fromBeat": 142,
     "toBeat": 201,
-    "n": 36,
-    "bpm": 136.021,
-    "meanResidualMs": 0.1,
+    "n": 37,
+    "bpm": 136.019,
+    "meanResidualMs": 0.8,
     "sdMs": 7.3,
     "bySlotMs": [
-     -5.2,
-     -3.8,
-     6.5,
-     -2.1
+     -4.4,
+     -2.9,
+     7.4,
+     -1.3
     ]
    },
    {
-    "fromBeat": 246,
+    "fromBeat": 245,
     "toBeat": 294,
-    "n": 28,
-    "bpm": 136.002,
-    "meanResidualMs": 0.1,
-    "sdMs": 6.7,
+    "n": 33,
+    "bpm": 135.991,
+    "meanResidualMs": -0.4,
+    "sdMs": 6.4,
     "bySlotMs": [
      -4.4,
-     -6.1,
-     4.0,
-     1.5
+     -4.8,
+     4.3,
+     0.7
     ]
    }
   ],
@@ -300,121 +298,114 @@
    {
     "fromBeat": 0,
     "n": 16,
-    "meanMs": 0.5,
+    "meanMs": 0.3,
     "sdMs": 9.8,
     "consistent": true
    },
    {
     "fromBeat": 16,
     "n": 16,
-    "meanMs": -2.8,
-    "sdMs": 14.2,
+    "meanMs": -3.0,
+    "sdMs": 14.1,
     "consistent": true
    },
    {
     "fromBeat": 32,
-    "n": 11,
-    "meanMs": 1.4,
-    "sdMs": 3.8,
+    "n": 8,
+    "meanMs": 2.4,
+    "sdMs": 3.1,
     "consistent": true
    },
    {
     "fromBeat": 48,
-    "n": 11,
-    "meanMs": 3.9,
-    "sdMs": 5.6,
+    "n": 9,
+    "meanMs": 5.4,
+    "sdMs": 4.2,
     "consistent": true
    },
    {
     "fromBeat": 64,
     "n": 16,
-    "meanMs": 4.5,
+    "meanMs": 3.9,
     "sdMs": 8.7,
     "consistent": true
    },
    {
     "fromBeat": 80,
-    "n": 11,
-    "meanMs": 4.3,
-    "sdMs": 8.2,
+    "n": 10,
+    "meanMs": 3.9,
+    "sdMs": 8.6,
     "consistent": true
    },
    {
     "fromBeat": 96,
     "n": 15,
-    "meanMs": 3.2,
+    "meanMs": 2.5,
     "sdMs": 7.2,
     "consistent": true
    },
    {
     "fromBeat": 112,
-    "n": 16,
-    "meanMs": 3.0,
-    "sdMs": 6.7,
+    "n": 14,
+    "meanMs": 1.5,
+    "sdMs": 6.9,
     "consistent": true
    },
    {
     "fromBeat": 128,
     "n": 15,
-    "meanMs": 3.3,
+    "meanMs": 2.4,
     "sdMs": 5.7,
-    "consistent": true
-   },
-   {
-    "fromBeat": 144,
-    "n": 8,
-    "meanMs": -1.6,
-    "sdMs": 3.1,
     "consistent": true
    },
    {
     "fromBeat": 192,
     "n": 9,
-    "meanMs": -3.4,
+    "meanMs": -4.7,
     "sdMs": 4.5,
     "consistent": true
    },
    {
     "fromBeat": 208,
     "n": 16,
-    "meanMs": 1.2,
+    "meanMs": -0.2,
     "sdMs": 14.7,
     "consistent": true
    },
    {
     "fromBeat": 224,
     "n": 16,
-    "meanMs": -1.4,
+    "meanMs": -2.9,
     "sdMs": 12.0,
     "consistent": true
    },
    {
     "fromBeat": 240,
-    "n": 11,
-    "meanMs": -3.7,
+    "n": 9,
+    "meanMs": -6.2,
     "sdMs": 7.4,
     "consistent": true
    },
    {
     "fromBeat": 288,
     "n": 11,
-    "meanMs": -9.4,
+    "meanMs": -11.2,
     "sdMs": 7.5,
     "consistent": true
    },
    {
     "fromBeat": 304,
     "n": 16,
-    "meanMs": -23.7,
+    "meanMs": -25.7,
     "sdMs": 36.4,
     "consistent": false
    }
   ]
  },
  "drums": {
-  "hits": 647,
-  "offGrid": 72,
-  "offGridShare": 0.111
+  "hits": 593,
+  "offGrid": 75,
+  "offGridShare": 0.126
  },
  "melody": {
   "notes": 384,
@@ -443,11 +434,11 @@
    2,
    3,
    4,
-   8,
    9,
    17,
    19,
    20,
+   21,
    25,
    26,
    33,

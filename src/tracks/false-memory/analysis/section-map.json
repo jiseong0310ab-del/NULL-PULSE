@@ -11,24 +11,24 @@
   0.0,
   0.127,
   0.191,
-  0.302,
-  0.383,
-  0.446,
-  0.295,
-  0.241,
-  0.229,
+  0.3,
+  0.38,
+  0.448,
+  0.296,
+  0.242,
+  0.23,
   0.165,
   0.197,
   0.269,
   0.41,
-  0.556,
-  0.293,
+  0.557,
+  0.294,
   0.207,
-  0.189,
-  0.3,
-  0.253,
+  0.188,
+  0.302,
+  0.254,
   0.272,
-  0.341,
+  0.34,
   0.482,
   0.277,
   0.147,
@@ -53,7 +53,7 @@
   0.12,
   0.136,
   0.109,
-  0.104,
+  0.103,
   0.165,
   0.462,
   0.689,
@@ -68,7 +68,7 @@
   0.505,
   0.49,
   0.704,
-  0.44,
+  0.439,
   0.274,
   0.223,
   0.146,
@@ -95,7 +95,7 @@
    0,
    0,
    0,
-   1,
+   0,
    1,
    1,
    1,
@@ -107,7 +107,7 @@
    0,
    0,
    0,
-   1,
+   0,
    1,
    1,
    1,
@@ -439,20 +439,15 @@
    ]
   },
   {
-   "bar": 8,
-   "novelty": 0.383,
+   "bar": 9,
+   "novelty": 0.448,
    "stemChanges": [
     "drums in"
    ]
   },
   {
-   "bar": 9,
-   "novelty": 0.446,
-   "stemChanges": []
-  },
-  {
    "bar": 17,
-   "novelty": 0.556,
+   "novelty": 0.557,
    "stemChanges": [
     "drums out"
    ]
@@ -466,16 +461,17 @@
   },
   {
    "bar": 20,
-   "novelty": 0.189,
+   "novelty": 0.188,
    "stemChanges": [
-    "drums in",
     "vocals in"
    ]
   },
   {
    "bar": 21,
-   "novelty": 0.3,
-   "stemChanges": []
+   "novelty": 0.302,
+   "stemChanges": [
+    "drums in"
+   ]
   },
   {
    "bar": 25,
@@ -613,7 +609,7 @@
     "vocals": 1.0
    },
    "loudnessLUFS": -19.0,
-   "vocalActivity": 0.78
+   "vocalActivity": 0.77
   },
   {
    "fromBar": 3,
@@ -629,7 +625,7 @@
   },
   {
    "fromBar": 4,
-   "toBar": 7,
+   "toBar": 8,
    "stems": {
     "drums": 0.0,
     "bass": 0.0,
@@ -637,19 +633,7 @@
     "vocals": 1.0
    },
    "loudnessLUFS": -19.5,
-   "vocalActivity": 0.74
-  },
-  {
-   "fromBar": 8,
-   "toBar": 8,
-   "stems": {
-    "drums": 1.0,
-    "bass": 0.0,
-    "other": 1.0,
-    "vocals": 1.0
-   },
-   "loudnessLUFS": -19.1,
-   "vocalActivity": 0.87
+   "vocalActivity": 0.77
   },
   {
    "fromBar": 9,
@@ -689,6 +673,18 @@
   },
   {
    "fromBar": 20,
+   "toBar": 20,
+   "stems": {
+    "drums": 0.0,
+    "bass": 0.0,
+    "other": 1.0,
+    "vocals": 1.0
+   },
+   "loudnessLUFS": -20.9,
+   "vocalActivity": 0.51
+  },
+  {
+   "fromBar": 21,
    "toBar": 24,
    "stems": {
     "drums": 1.0,
@@ -696,8 +692,8 @@
     "other": 1.0,
     "vocals": 1.0
    },
-   "loudnessLUFS": -16.0,
-   "vocalActivity": 0.9
+   "loudnessLUFS": -14.8,
+   "vocalActivity": 1.0
   },
   {
    "fromBar": 25,
@@ -744,7 +740,7 @@
     "other": 1.0,
     "vocals": 0.0
    },
-   "loudnessLUFS": -12.4,
+   "loudnessLUFS": -12.5,
    "vocalActivity": 0.12
   },
   {
@@ -901,10 +897,10 @@
    "kind": "intro",
    "reason": "keys + first vocal phrases (vocal from bar 2), no drums or bass, −20 LUFS; drum pickup at the end of bar 8",
    "start": -0.0,
-   "end": 14.1177,
-   "loudnessLUFS": -19.8,
+   "end": 14.1179,
+   "loudnessLUFS": -19.9,
    "stems": {
-    "drums": 0.12,
+    "drums": 0.0,
     "bass": 0.0,
     "other": 1.0,
     "vocals": 0.75
@@ -918,8 +914,8 @@
    "toBar": 16,
    "kind": "verse",
    "reason": "drums enter on bar 9 (first kick 14.19 s) with the half-time groove (kick 1 · 2& · 4&, snare 3); chord cycle Db–Fm–Ab–C–Ab–Eb",
-   "start": 14.1177,
-   "end": 28.2354,
+   "start": 14.1179,
+   "end": 28.2357,
    "loudnessLUFS": -13.5,
    "stems": {
     "drums": 1.0,
@@ -936,11 +932,11 @@
    "toBar": 24,
    "kind": "verse-repeat",
    "reason": "the intro chord cycle returns; drums stop for bars 17–20 (fill in 20) and come back 21–24 — the same room, slightly wrong",
-   "start": 28.2354,
-   "end": 42.353,
+   "start": 28.2358,
+   "end": 42.3536,
    "loudnessLUFS": -16.4,
    "stems": {
-    "drums": 0.62,
+    "drums": 0.5,
     "bass": 0.0,
     "other": 1.0,
     "vocals": 0.88
@@ -954,8 +950,8 @@
    "toBar": 35,
    "kind": "pre-chorus",
    "reason": "new 8-bar cycle (Db–Db–Fm–Eb–Db–Ab–Fm–Fm) from bar 25 (last drum fill), drums out from 26, vocal at its fullest, keys swell 27–28 and 33–34, turnaround Bbm–Eb–Eb 33–35, keys stop over beats 137–139",
-   "start": 42.3531,
-   "end": 61.7649,
+   "start": 42.3536,
+   "end": 61.7656,
    "loudnessLUFS": -15.0,
    "stems": {
     "drums": 0.09,
@@ -972,8 +968,8 @@
    "toBar": 52,
    "kind": "instrumental-drop",
    "reason": "2/4 pickup bar 36 (vocal ends on its downbeat, drum fill), then 16 bars of drums + bass + keys with no vocal (bars 37–52, −9 LUFS); kick/snare stop at beat 201, hats to 204",
-   "start": 61.7649,
-   "end": 90.8826,
+   "start": 61.7657,
+   "end": 90.8837,
    "loudnessLUFS": -9.8,
    "stems": {
     "drums": 0.94,
@@ -990,8 +986,8 @@
    "toBar": 61,
    "kind": "break",
    "reason": "drums and bass out (bass out at 90.2 s), vocal returns in bar 54, −19 to −21 LUFS; vocal rises in 60–61 and the keys drop out in 61 (the breath before the climax)",
-   "start": 90.8826,
-   "end": 106.7649,
+   "start": 90.8838,
+   "end": 106.7663,
    "loudnessLUFS": -19.0,
    "stems": {
     "drums": 0.0,
@@ -1008,8 +1004,8 @@
    "toBar": 75,
    "kind": "climax",
    "reason": "keys back and drum fill in bar 62 (−9.9 LUFS), full band from bar 63 (bass in 108.68 s), loudest bars of the song (−7.4 LUFS) and the highest vocal notes (to MIDI 80); drums and vocal end inside bar 75",
-   "start": 106.765,
-   "end": 131.4709,
+   "start": 106.7664,
+   "end": 131.4726,
    "loudnessLUFS": -8.7,
    "stems": {
     "drums": 1.0,
@@ -1026,8 +1022,8 @@
    "toBar": 80,
    "kind": "outro",
    "reason": "drums out after beat 298, keys fade (out by beat 310), two last vocal phrases; audio below −60 dB from 139.71 s",
-   "start": 131.4709,
-   "end": 140.2944,
+   "start": 131.4726,
+   "end": 140.2962,
    "loudnessLUFS": -23.3,
    "stems": {
     "drums": 0.0,

@@ -8,10 +8,10 @@
  "refLevelDB": -16.8,
  "phrases": [
   {
-   "start": 2.0633,
-   "end": 4.3533,
-   "startBeat": 4.6767,
-   "endBeat": 9.8674,
+   "start": 2.0651,
+   "end": 4.3551,
+   "startBeat": 4.6807,
+   "endBeat": 9.8713,
    "startBar": 2,
    "endBar": 3,
    "notes": 7,
@@ -23,10 +23,10 @@
    "voicedRatio": 1.0
   },
   {
-   "start": 5.2533,
-   "end": 7.5633,
-   "startBeat": 11.9074,
-   "endBeat": 17.1434,
+   "start": 5.2551,
+   "end": 7.5651,
+   "startBeat": 11.9113,
+   "endBeat": 17.1472,
    "startBar": 4,
    "endBar": 5,
    "notes": 8,
@@ -38,10 +38,10 @@
    "voicedRatio": 0.94
   },
   {
-   "start": 8.8033,
-   "end": 11.2433,
-   "startBeat": 19.954,
-   "endBeat": 25.4847,
+   "start": 8.8051,
+   "end": 11.2451,
+   "startBeat": 19.9579,
+   "endBeat": 25.4884,
    "startBar": 6,
    "endBar": 7,
    "notes": 6,
@@ -53,10 +53,10 @@
    "voicedRatio": 0.99
   },
   {
-   "start": 11.6533,
-   "end": 12.3933,
-   "startBeat": 26.414,
-   "endBeat": 28.0913,
+   "start": 11.6551,
+   "end": 12.3951,
+   "startBeat": 26.4178,
+   "endBeat": 28.0951,
    "startBar": 7,
    "endBar": 8,
    "notes": 3,
@@ -68,10 +68,10 @@
    "voicedRatio": 0.92
   },
   {
-   "start": 12.5533,
-   "end": 13.9233,
-   "startBeat": 28.454,
-   "endBeat": 31.5593,
+   "start": 12.5551,
+   "end": 13.9251,
+   "startBeat": 28.4577,
+   "endBeat": 31.563,
    "startBar": 8,
    "endBar": 8,
    "notes": 4,
@@ -83,10 +83,10 @@
    "voicedRatio": 0.99
   },
   {
-   "start": 14.4933,
-   "end": 18.0733,
-   "startBeat": 32.8513,
-   "endBeat": 40.966,
+   "start": 14.4951,
+   "end": 18.0751,
+   "startBeat": 32.855,
+   "endBeat": 40.9695,
    "startBar": 9,
    "endBar": 11,
    "notes": 13,
@@ -98,10 +98,10 @@
    "voicedRatio": 0.84
   },
   {
-   "start": 18.4733,
-   "end": 32.9833,
-   "startBeat": 41.8726,
-   "endBeat": 74.7619,
+   "start": 18.4751,
+   "end": 32.9851,
+   "startBeat": 41.8762,
+   "endBeat": 74.765,
    "startBar": 11,
    "endBar": 19,
    "notes": 50,
@@ -113,10 +113,10 @@
    "voicedRatio": 0.93
   },
   {
-   "start": 34.3933,
-   "end": 42.4333,
-   "startBeat": 77.9579,
-   "endBeat": 96.1819,
+   "start": 34.3951,
+   "end": 42.4351,
+   "startBeat": 77.961,
+   "endBeat": 96.1847,
    "startBar": 20,
    "endBar": 25,
    "notes": 26,
@@ -128,10 +128,10 @@
    "voicedRatio": 0.97
   },
   {
-   "start": 42.7933,
-   "end": 47.8733,
-   "startBeat": 96.9978,
-   "endBeat": 108.5125,
+   "start": 42.7951,
+   "end": 47.8751,
+   "startBeat": 97.0007,
+   "endBeat": 108.5152,
    "startBar": 25,
    "endBar": 28,
    "notes": 26,
@@ -143,10 +143,10 @@
    "voicedRatio": 0.86
   },
   {
-   "start": 48.0333,
-   "end": 49.8733,
-   "startBeat": 108.8752,
-   "endBeat": 113.0458,
+   "start": 48.0351,
+   "end": 49.8751,
+   "startBeat": 108.8779,
+   "endBeat": 113.0484,
    "startBar": 28,
    "endBar": 29,
    "notes": 8,
@@ -158,10 +158,10 @@
    "voicedRatio": 0.91
   },
   {
-   "start": 50.2433,
-   "end": 61.8733,
-   "startBeat": 113.8845,
-   "endBeat": 140.2458,
+   "start": 50.2451,
+   "end": 61.8751,
+   "startBeat": 113.8871,
+   "endBeat": 140.248,
    "startBar": 29,
    "endBar": 36,
    "notes": 49,
@@ -173,10 +173,10 @@
    "voicedRatio": 0.85
   },
   {
-   "start": 93.0533,
-   "end": 95.6633,
-   "startBeat": 210.9203,
-   "endBeat": 216.8363,
+   "start": 93.0551,
+   "end": 95.6651,
+   "startBeat": 210.9216,
+   "endBeat": 216.8375,
    "startBar": 54,
    "endBar": 55,
    "notes": 10,
@@ -188,10 +188,10 @@
    "voicedRatio": 0.95
   },
   {
-   "start": 96.1633,
-   "end": 98.5933,
-   "startBeat": 217.9696,
-   "endBeat": 223.4776,
+   "start": 96.1651,
+   "end": 98.5951,
+   "startBeat": 217.9709,
+   "endBeat": 223.4788,
    "startBar": 56,
    "endBar": 57,
    "notes": 7,
@@ -203,10 +203,10 @@
    "voicedRatio": 0.85
   },
   {
-   "start": 99.0333,
-   "end": 99.7433,
-   "startBeat": 224.4749,
-   "endBeat": 226.0842,
+   "start": 99.0351,
+   "end": 99.7451,
+   "startBeat": 224.4761,
+   "endBeat": 226.0854,
    "startBar": 57,
    "endBar": 58,
    "notes": 3,
@@ -218,10 +218,10 @@
    "voicedRatio": 0.85
   },
   {
-   "start": 99.8933,
-   "end": 101.9733,
-   "startBeat": 226.4242,
-   "endBeat": 231.1389,
+   "start": 99.8951,
+   "end": 101.9751,
+   "startBeat": 226.4254,
+   "endBeat": 231.14,
    "startBar": 58,
    "endBar": 59,
    "notes": 9,
@@ -233,10 +233,10 @@
    "voicedRatio": 0.89
   },
   {
-   "start": 103.1933,
-   "end": 113.6133,
-   "startBeat": 233.9042,
-   "endBeat": 257.5228,
+   "start": 103.1951,
+   "end": 113.6151,
+   "startBeat": 233.9053,
+   "endBeat": 257.5236,
    "startBar": 60,
    "endBar": 65,
    "notes": 66,
@@ -248,10 +248,10 @@
    "voicedRatio": 0.86
   },
   {
-   "start": 113.7633,
-   "end": 119.9633,
-   "startBeat": 257.8628,
-   "endBeat": 271.9161,
+   "start": 113.7651,
+   "end": 119.9651,
+   "startBeat": 257.8636,
+   "endBeat": 271.9167,
    "startBar": 65,
    "endBar": 69,
    "notes": 34,
@@ -263,10 +263,10 @@
    "voicedRatio": 0.86
   },
   {
-   "start": 120.1333,
-   "end": 123.5033,
-   "startBeat": 272.3014,
-   "endBeat": 279.9401,
+   "start": 120.1351,
+   "end": 123.5051,
+   "startBeat": 272.302,
+   "endBeat": 279.9406,
    "startBar": 69,
    "endBar": 71,
    "notes": 18,
@@ -278,10 +278,10 @@
    "voicedRatio": 0.88
   },
   {
-   "start": 123.6933,
-   "end": 130.6133,
-   "startBeat": 280.3708,
-   "endBeat": 296.0561,
+   "start": 123.6951,
+   "end": 130.6151,
+   "startBeat": 280.3713,
+   "endBeat": 296.0563,
    "startBar": 71,
    "endBar": 75,
    "notes": 29,
@@ -293,10 +293,10 @@
    "voicedRatio": 0.89
   },
   {
-   "start": 131.2833,
-   "end": 131.7033,
-   "startBeat": 297.5747,
-   "endBeat": 298.5267,
+   "start": 131.2851,
+   "end": 131.7051,
+   "startBeat": 297.575,
+   "endBeat": 298.527,
    "startBar": 75,
    "endBar": 76,
    "notes": 1,
@@ -308,10 +308,10 @@
    "voicedRatio": 0.83
   },
   {
-   "start": 132.4233,
-   "end": 134.4333,
-   "startBeat": 300.1587,
-   "endBeat": 304.7147,
+   "start": 132.4251,
+   "end": 134.4351,
+   "startBeat": 300.159,
+   "endBeat": 304.7149,
    "startBar": 76,
    "endBar": 77,
    "notes": 7,
@@ -323,9 +323,9 @@
    "voicedRatio": 0.93
   },
   {
-   "start": 136.9633,
-   "end": 137.9533,
-   "startBeat": 310.4494,
+   "start": 136.9651,
+   "end": 137.9551,
+   "startBeat": 310.4495,
    "endBeat": 312.6934,
    "startBar": 79,
    "endBar": 79,
@@ -338,9 +338,9 @@
    "voicedRatio": 0.23
   },
   {
-   "start": 138.2333,
-   "end": 139.4733,
-   "startBeat": 313.328,
+   "start": 138.2351,
+   "end": 139.4751,
+   "startBeat": 313.3281,
    "endBeat": 316.1387,
    "startBar": 79,
    "endBar": 80,
@@ -357,17 +357,17 @@
   {
    "bar": 1,
    "activity": 0.0,
-   "levelDB": -32.5
+   "levelDB": -32.6
   },
   {
    "bar": 2,
-   "activity": 0.78,
-   "levelDB": -3.6
+   "activity": 0.77,
+   "levelDB": -3.7
   },
   {
    "bar": 3,
    "activity": 0.49,
-   "levelDB": -21.5
+   "levelDB": -21.7
   },
   {
    "bar": 4,

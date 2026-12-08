@@ -85,5 +85,9 @@
       "kind": "outro",
       "reason": "drums out after beat 298, keys fade (out by beat 310), two last vocal phrases; audio below −60 dB from 139.71 s"
     }
-  ]
+  ],
+  "game": {
+    "playbackGainDb": -1.5,
+    "reason": "the original peaks at +0.8 dBTP (+0.68 dBFS sample peak, 158 decoded samples ≥ 0 dBFS) at −11.7 LUFS. −1.5 dB after decoding gives −0.7 dBTP and −13.2 LUFS (inside the album target −12.5 ± 1). Smallest correction that removes the overs; no compression, no EQ, dynamics untouched. Applied at runtime because the file is shipped byte-identical (its C2PA credential binds the bytes)."
+  }
 }

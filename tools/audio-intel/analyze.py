@@ -256,27 +256,48 @@ def stage_onsets(work):
     y = {s: load_stem(work, s) for s in STEMS}
     res = {}
     # drums: one broadband pick on the drum stem, then label each hit by band rises (multi-label)
-    hits = detect(y['drums'], 30, 16000, 0.06, 0.035, n_fft=1024)
+    hits = detect(y['drums'], 30, 16000, 0.06, 0.05, n_fft=1024)
     lab = []
     for h in hits:
         rises = {k: band_rise(y['drums'], h['t'], *v) for k, v in DRUM_BANDS.items()}
         h['bands'] = {k: [round(a, 1), round(b, 1)] for k, (a, b) in rises.items()}
         lab.append(rises)
-    # thresholds relative to each band's loud hits (95th percentile of post level)
-    lv = {k: np.percentile([x[k][1] for x in lab], 95) for k in DRUM_BANDS}
-    for h, x in zip(hits, lab):
-        on = lambda k, rise, rel: x[k][0] >= rise and x[k][1] >= lv[k] - rel
-        kick = on('kick', 4, 14)
-        snare = on('snare', 3, 12) and on('noise', 3, 14)
-        hat = on('hat', 3, 16) and not snare
-        cls = [c for c, v in (('kick', kick), ('snare', snare), ('hat', hat)) if v]
-        h['class'] = cls or ['other']
-        # confidence = how far the deciding band clears its thresholds (0..1)
-        margin = []
-        if kick: margin.append(min(1, (x['kick'][0] - 4) / 8))
-        if snare: margin.append(min(1, (min(x['snare'][0], x['noise'][0]) - 3) / 8))
-        if hat: margin.append(min(1, (x['hat'][0] - 3) / 8))
-        h['confidence'] = round(float(np.mean(margin)) if margin else 0.2, 2)
+    # Thresholds are relative to each DRUM REGION's own loud hits (a verse kit can sit 15 dB under the
+    # drop's): regions are runs of hits with gaps < 3 s; level reference = 90th percentile per band.
+    regions, start = [], 0
+    for k in range(1, len(hits) + 1):
+        if k == len(hits) or hits[k]['t'] - hits[k - 1]['t'] > 3.0:
+            regions.append(range(start, k)); start = k
+    for reg in regions:
+        lv = {k: np.percentile([lab[i][k][1] for i in reg], 90) for k in DRUM_BANDS}
+        for i in reg:
+            h, x = hits[i], lab[i]
+            rise = {k: x[k][0] for k in DRUM_BANDS}; lev = {k: x[k][1] for k in DRUM_BANDS}
+            kick = rise['kick'] >= 4 and lev['kick'] >= lv['kick'] - 12
+            # snare: its body band rises and is not just the kick's skirt (body level within 6 dB of the kick band)
+            snare = rise['snare'] >= 6 and lev['snare'] >= lv['snare'] - 10 and lev['snare'] - lev['kick'] >= -6
+            hat = rise['hat'] >= 4 and lev['hat'] >= lv['hat'] - 14 and not snare and not kick
+            cls = [c for c, v in (('kick', kick), ('snare', snare), ('hat', hat)) if v]
+            h['class'] = cls or ['other']
+            margin = []
+            if kick: margin.append(min(1, (rise['kick'] - 4) / 10))
+            if snare: margin.append(min(1, (rise['snare'] - 6) / 10))
+            if hat: margin.append(min(1, (rise['hat'] - 4) / 10))
+            h['confidence'] = round(float(np.mean(margin)) if margin else 0.2, 2)
+    # Second pass for kicks: broadband peak picking can swallow a kick that follows a fill hit by
+    # < 80 ms (the adaptive threshold is still high). A low-band (35–130 Hz) pick finds them; a hit is
+    # added when its kick band rises ≥ 6 dB to within 12 dB of its region's loud kicks.
+    kicks = [h['t'] for h in hits if 'kick' in h['class']]
+    for c in detect(y['drums'], 35, 130, 0.08, 0.08):
+        if any(abs(c['t'] - k) < 0.035 for k in kicks): continue
+        reg = next((rg for rg in regions if hits[rg.start]['t'] - 0.5 <= c['t'] <= hits[rg.stop - 1]['t'] + 0.5), None)
+        if reg is None: continue
+        lvk = np.percentile([lab[i]['kick'][1] for i in reg], 90)
+        rise, lev = band_rise(y['drums'], c['t'], *DRUM_BANDS['kick'])
+        if rise >= 6 and lev >= lvk - 12:
+            hits.append({**c, 'class': ['kick'], 'confidence': round(min(1, (rise - 6) / 10), 2), 'addedBy': 'low-band kick pass'})
+            kicks.append(c['t'])
+    hits.sort(key=lambda h: h['t'])
     res['drums'] = hits
     res['bass'] = detect(y['bass'], 30, 400, 0.10, 0.08)
     res['keys'] = detect(y['other'], 150, 6000, 0.10, 0.07)
