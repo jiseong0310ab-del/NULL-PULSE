@@ -786,7 +786,7 @@ function complete() {
   session.state = 'over';
   audio.stop();
   resetInput();
-  const { newBest } = session.autopilot ? { newBest: false } : run.v2 ? resyncRecords.put(track.id,difficulty.id,result,difficulty.chartVersion) : records.put(track.id, difficulty.id, result, records.chartTag(track));
+  const { newBest,status:recordStatus } = session.autopilot ? { newBest: false } : run.v2 ? resyncRecords.put(track.id,difficulty.id,result,difficulty.chartVersion) : records.put(track.id, difficulty.id, result, records.chartTag(track));
   freshBest = mode === 'stage' && newBest ? { track: track.id, difficulty: difficulty.id } : null;
   $('rank').textContent = $('rank').dataset.rank = mode === 'stage' ? result.rank : '–';
   $('rank').setAttribute('aria-label', mode === 'stage' ? `${result.rank} 랭크` : '연습');
@@ -800,9 +800,10 @@ function complete() {
   $('result-score').setAttribute('aria-label', `${result.score.toLocaleString('ko-KR')}점`);
   const bar = Math.max(1, Math.min(song.bars, Math.ceil(result.progress * song.bars)));
   $('result-meta').textContent = `RESULT // TR.${song.no} ${song.title} // ${difficulty.label} // BAR ${String(bar).padStart(2, '0')}/${song.bars} // SYNC ${Math.floor(result.syncRate * 100)}%`;
-  $('record').hidden = !newBest && !result.noHit && !session.autopilot;
+  const recordFailed=run.v2&&recordStatus&&!['saved','ineligible'].includes(recordStatus);
+  $('record').hidden = !newBest && !result.noHit && !session.autopilot && !recordFailed;
   $('record').textContent = session.autopilot ? 'AUTOPILOT (QA) — 기록하지 않음'
-    : [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : ''].filter(Boolean).join(' · ');
+    : [newBest ? '최고 점수 갱신' : '', result.noHit ? '노히트 클리어' : '', recordFailed ? '기록을 저장하지 못했습니다' : ''].filter(Boolean).join(' · ');
   const rows = [
     ['RHYTHM COMBO', result.combo], ['MAX COMBO', result.maxCombo],
     ['ACCURACY', (100*result.accuracy).toFixed(1)+'%'], ...Object.entries(result.counts),

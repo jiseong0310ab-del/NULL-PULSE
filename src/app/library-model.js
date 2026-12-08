@@ -34,7 +34,7 @@ export function recordSummary(record, legacy = null) {
     score: known(record.score),
     accuracy: known(record.accuracy),
     maxCombo: known(record.maxCombo),
-    noHit: typeof record.noHit === 'boolean' ? record.noHit || s : s ? true : null,
+    noHit: typeof record.noHit === 'boolean' ? record.noHit || record.medals?.noHit === true || s : s ? true : null,
     cleared: typeof record.cleared === 'boolean' ? record.cleared || s : s ? true : null,
     legacy: legacy ? { rank: legacy.rank, score: Number(legacy.score) } : null,
   };
