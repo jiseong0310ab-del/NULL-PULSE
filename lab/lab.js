@@ -1,0 +1,185 @@
+import { GameAudio } from '../src/app/audio.js';
+import { ArenaRenderer } from '../src/render/arena-renderer.js';
+import { toPx } from '../src/chart/geometry.js';
+import { NODE_RADIUS, WINDOW } from '../src/engine/pulse-sync.js';
+import { makeFixture } from './fixture.js';
+import { WORLD, WORLD_RECT, fitWorld, toWorld } from './world.js';
+import { LabRun } from './run.js';
+import { PointerRouter, eventAudioTime } from './input-router.js';
+import { LabTransport } from './transport.js';
+
+const el=id=>document.getElementById(id);
+const canvas=el('arena'),field=el('field');
+const settings={music:70,sfx:30,offset:0,low:true};
+const audio=new GameAudio(settings,{cacheSize:1});
+class LabRenderer extends ArenaRenderer{
+  drawPlayer(s,t,st){super.drawPlayer({...s,hud:{dash:s.labDash},mercyUntil:-Infinity},t,st);}
+}
+const renderer=new LabRenderer(canvas);
+renderer.resize(WORLD.width,WORLD.height,Math.min(2,devicePixelRatio||1));
+let fit=null,fixture=null,run=null,router=null,renderTrack=null,raf=0,serial=0,seq=0;
+let clockReady=false,lastFrame=0,active=false,busy=false,lastStat=0;
+const history=new Map(),captured=new Set();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const transport=new LabTransport(audio,{onState(state,error){
+  if(state==='interrupted' && (active||busy))end('오디오 중단 · START로 다시 시작',false,false);
+  if(state==='error')el('status').textContent='오디오 오류: '+(error?.message||'재생 실패');
+}});
+const pct=x=>x==null?'—':(x*100).toFixed(1)+'%';
+const setStatus=s=>{el('status').textContent=s;};
+function controls(){
+  el('mode').disabled=el('difficulty').disabled=el('offset').disabled=busy||active;
+  el('start').disabled=busy||active;el('stop').disabled=!(busy||active);
+  el('dash').disabled=!active;
+  document.body.classList.toggle('playing',active||busy);
+}
+function clearPointers(){
+  router?.reset();
+  for(const id of captured){if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}
+  captured.clear();
+}
+function updateStats(){
+  const s=run?.summary();
+  el('acc').textContent=pct(s?.liveAccuracy);el('combo').textContent=s?.combo??0;
+  el('hits').textContent=s?.hits??0;el('time').textContent=Math.max(0,run?.clock??0).toFixed(1);
+}
+function report(){
+  const lines=[];
+  for(const diff of ['normal','hard'])for(const mode of ['A','B']){
+    const s=history.get(diff+mode);if(!s)continue;
+    lines.push(diff.toUpperCase()+' / '+mode+'  '+pct(s.accuracy)+'  HIT '+s.hits+'  COMBO '+s.maxCombo,
+      'P '+s.counts.PERFECT+' · G '+s.counts.GREAT+' · GOOD '+s.counts.GOOD+' · MISS '+s.counts.MISS,
+      '평균오차 '+(s.meanMs==null?'—':s.meanMs.toFixed(1)+'ms')+' / 편차 '+(s.sdMs==null?'—':s.sdMs.toFixed(1)+'ms')+
+      (mode==='B'?' / WARP '+s.warps+' · 대시중 보류 '+s.deniedWarps:' / HELD '+s.held),'');
+  }
+  el('report').textContent=lines.join('\n')||'완주 기록 없음';
+}
+function end(message,completed=false,stopAudio=true){
+  serial++;active=false;busy=false;clockReady=false;cancelAnimationFrame(raf);raf=0;
+  clearPointers();
+  if(stopAudio)transport.stop(completed?'finished':'idle');
+  if(completed&&run){
+    const s=run.finish();history.set(fixture.difficulty+run.mode,s);report();
+    message='완주 · '+pct(s.accuracy)+' / HIT '+s.hits+' · 아래 결과 비교';
+  }
+  updateStats();controls();setStatus(message);el('overlay').hidden=false;el('overlay').textContent=completed?'COMPLETE':'START로 재시작';
+}
+function layout(){
+  const w=field.clientWidth,h=field.clientHeight;if(w<=0||h<=0)return;
+  const next=fitWorld(w,h),changed=fit&&(Math.abs(next.width-fit.width)>1||Math.abs(next.height-fit.height)>1);
+  if(changed&&(active||busy))end('화면 크기 변경 · START로 다시 시작');
+  fit=next;canvas.style.width=fit.width+'px';canvas.style.height=fit.height+'px';
+  canvas.style.left=fit.left+'px';canvas.style.top=fit.top+'px';
+  if(!active)paint();
+}
+new ResizeObserver(layout).observe(field);
+function radius(){return Math.max(NODE_RADIUS*1.6,26/(fit?.scale||1));}
+function paint(){
+  if(!renderTrack||!run)return;
+  const t=run.clock,notes=run.visible(t);
+  renderer.draw(t,{track:renderTrack,notes,resolved:[],player:run.player,low:true,reduced:true,flash:false,bass:0,
+    lastHitT:-Infinity,mercyUntil:-Infinity,labDash:run.stage.charge(t),clearT:fixture.end});
+  const c=renderer.ctx;c.save();
+  c.setTransform(renderer.dpr,0,0,renderer.dpr,0,0);
+  if(run.mode==='B'){
+    c.strokeStyle='#b6cdf7';c.lineWidth=1.25;c.setLineDash([3,4]);
+    for(const n of notes)if(Math.abs(t-n.at)<=WINDOW){
+      const [x,y]=toPx(WORLD_RECT,n.x,n.y);c.beginPath();c.arc(x,y,radius(),0,Math.PI*2);c.stroke();
+    }
+    c.setLineDash([]);
+    const warp=run.lastWarp,age=warp?t-warp.at:Infinity;
+    if(warp&&age>=0&&age<.13&&!reduce.matches){
+      c.globalAlpha=.6*(1-age/.13);c.lineWidth=2;c.beginPath();c.moveTo(warp.fromX,warp.fromY);c.lineTo(warp.x,warp.y);c.stroke();c.globalAlpha=1;
+    }
+  }
+  if(t<fixture.start){
+    c.fillStyle='#e4e9f4';c.font='bold 42px system-ui';c.textAlign='center';
+    c.fillText(String(Math.max(1,Math.ceil((fixture.start-t)/(60/130)))),WORLD.width/2,WORLD.height/2);
+  }
+  c.restore();
+}
+function feedback(e){
+  if(e.kind==='rhythm'){
+    const suffix=Number.isFinite(e.errorMs)?' · '+Math.round(e.errorMs)+'ms':'';
+    setStatus(e.rating+suffix+(e.reason==='HELD'?' · HELD':''));
+    audio.tone(e.rating);
+  }else if(e.kind==='hit'){setStatus('HIT · 리듬 판정과 별개');audio.tone('hit');}
+  else if(e.kind==='dash')audio.tone('dash');
+  else if(e.kind==='denied')setStatus('DASH 충전 중');
+}
+function advance(){
+  if(!active)return false;
+  const t=transport.time();
+  if(!Number.isFinite(t)){end('오디오 클록 중단 · 다시 시작');return false;}
+  if(!clockReady&&t<fixture.countIn)return false;
+  clockReady=true;
+  if(!run.advance(t)){end('프레임/오디오 중단 · 다시 시작');return false;}
+  if(run.ended){paint();end('',true);return false;}
+  return true;
+}
+function frame(now){
+  if(!active)return;
+  if(clockReady&&lastFrame&&now-lastFrame>120){end('프레임 지연 · 다시 시작');return;}
+  lastFrame=now;
+  if(advance()||active){paint();if(now-lastStat>100){updateStats();lastStat=now;}}
+  if(active)raf=requestAnimationFrame(frame);
+}
+function point(e,clamp=false){
+  const r=canvas.getBoundingClientRect();
+  if(!r.width||!r.height)return null;
+  let x=(e.clientX-r.left)*WORLD.width/r.width,y=(e.clientY-r.top)*WORLD.height/r.height;
+  if(clamp){x=Math.max(0,Math.min(WORLD.width,x));y=Math.max(0,Math.min(WORLD.height,y));}
+  return toWorld(x,y,{left:0,top:0,scale:1});
+}
+function eventTime(e){
+  return eventAudioTime(e.timeStamp,performance.now(),transport.time(),{timeOrigin:performance.timeOrigin});
+}
+canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(!advance()||!run.active)return;
+  const p=point(e),t=eventTime(e);if(!p||t===null)return;
+  const result=router.down({...p,pointerId:e.pointerId,seq:seq++,audioTime:t});
+  if(result.status==='invalid'||result.status==='duplicate-pointer')return;
+  try{canvas.setPointerCapture(e.pointerId);captured.add(e.pointerId);}catch{}
+  e.preventDefault();
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!router?.pointers.has(e.pointerId)||!advance()||!run.active)return;
+  const p=point(e,true);if(p)router.move({...p,pointerId:e.pointerId});
+});
+function release(e){router?.up(e.pointerId);captured.delete(e.pointerId);}
+canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
+function dash(e){
+  if(!advance()||!run.active)return;
+  const t=eventTime(e);if(t!==null)run.dash(t);
+}
+el('dash').addEventListener('pointerdown',e=>{e.preventDefault();dash(e);});
+el('dash').addEventListener('click',e=>{if(e.detail===0)dash(e);});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body&&active&&!e.repeat){e.preventDefault();dash(e);}});
+el('stop').addEventListener('click',()=>end('중단 · 기록하지 않음'));
+el('mode').addEventListener('change',()=>{
+  el('help').textContent=el('mode').value==='A'?'드래그하여 박자에 맞춰 코어를 노트 안으로 이동. DASH는 별도 버튼.':'박자에 맞춰 노트 터치 → 순간이동. 빈 곳을 드래그하면 이동.';
+});
+el('start').addEventListener('click',async()=>{
+  if(active||busy)return;
+  if(el('results').open){el('results').open=false;layout();}
+  const token=++serial;busy=true;controls();setStatus('음원 로딩 중…');el('overlay').textContent='LOADING';
+  try{
+    fixture=makeFixture(el('difficulty').value);
+    settings.offset=Math.max(-150,Math.min(150,Number(el('offset').value)||0));
+    el('offset').value=String(settings.offset);
+    run=new LabRun(fixture,el('mode').value,{feedback});
+    renderTrack={...fixture.song,chart:fixture.song.chart.filter(e=>e.hazard),presentation:null,
+      sections:fixture.song.sections.filter(s=>s.start<fixture.end),endAt:fixture.end,clearAt:fixture.end};
+    router=new PointerRouter({mode:run.mode,onTap:e=>run.tap(e,radius()),onMove:(dx,dy)=>run.move(dx,dy),onRelease:()=>run.release()});
+    seq=0;clockReady=false;lastFrame=0;lastStat=0;renderer.resetEffects();updateStats();
+    const ok=await transport.start(fixture);
+    if(token!==serial)return;
+    if(!ok){end('오디오 재생 실패 · '+(transport.error?.message||'다시 시작'));return;}
+    busy=false;active=true;controls();el('overlay').hidden=true;setStatus('COUNT IN · 준비');raf=requestAnimationFrame(frame);
+  }catch(error){if(token===serial)end('실험 오류 · '+error.message);}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(active||busy))end('앱 전환 · START로 다시 시작');});
+window.addEventListener('pagehide',()=>{if(active||busy)end('페이지 중단');});
+el('results').addEventListener('toggle',()=>{if((active||busy)&&el('results').open)el('results').open=false;});
+controls();layout();

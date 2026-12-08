@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101216"><title>NULL//PULSE — INPUT LAB</title>
+<link rel="stylesheet" href="./lab.css">
+</head>
+<body>
+<main>
+<header><div class="eyebrow">NULL//PULSE / E01</div><h1>INPUT LAB</h1><p>LOST SIGNAL · 1–12 마디 · 22초</p></header>
+<div class="controls"><label>조작<select id="mode"><option value="A">A · 기존 이동</option><option value="B" selected>B · TAP / WARP</option></select></label><label>난이도<select id="difficulty"><option value="normal">NORMAL</option><option value="hard">HARD</option></select></label><label>싱크 ms<input id="offset" type="number" min="-150" max="150" step="5" value="0"></label></div>
+<p class="help" id="help">박자에 맞춰 노트 터치 → 순간이동. 빈 곳을 드래그하면 이동.</p>
+<div class="stats"><span>ACC <b id="acc">—</b></span><span>COMBO <b id="combo">0</b></span><span>HIT <b id="hits">0</b></span><span>TIME <b id="time">0.0</b></span></div>
+<div id="field"><canvas id="arena" aria-label="조작 비교용 플레이 영역"></canvas><div id="overlay">START로 시작</div></div>
+<div id="status" role="status" aria-live="polite">실험 전용 · 기존 게임 기록에는 반영되지 않음</div>
+<div class="actions"><button id="start">START</button><button id="dash" disabled>DASH</button><button id="stop" disabled>STOP</button></div>
+<details id="results"><summary>이번 세션 비교 결과</summary><pre id="report">완주 기록 없음</pre></details>
+</main><script type="module" src="./lab.js"></script>
+</body></html>
