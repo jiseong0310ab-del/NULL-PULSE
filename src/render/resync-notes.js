@@ -361,6 +361,17 @@ export function drawResyncNotes(c, rect, t, s, st) {
       c.stroke();
     }
 
+    // Cadence / drop-accent emphasis brackets so phrase peaks read instinctively before arrival
+    const isCadence = !low && n.type !== 'trace-point' && (Boolean(n.cadence) || (n.intensity ?? 1) >= 1.08);
+    if (isCadence) {
+      const br = r + (ready ? 8.5 : 6.5);
+      M.brackets(c, x - br, y - br, br * 2, br * 2, 5.5, {
+        color: ready ? accStroke : fg,
+        width: ready ? 1.8 : 1.2,
+        alpha: ready ? 0.92 : 0.42 + 0.35 * n.progress,
+      });
+    }
+
     // Stepped cardinal calibration ticks around PULSE notes
     if (n.type === 'pulse' && !low) {
       c.save();
@@ -425,7 +436,7 @@ export function drawResyncNotes(c, rect, t, s, st) {
     // Subtle pitch micro-tag linking sight to musical melody (non-low, PULSE/TRACE head only)
     if (!low && n.midi && (n.type === 'pulse' || n.type === 'trace')) {
       const lbl = pitchLabel(n.midi);
-      if (lbl) M.micro(c, lbl, x - r - 3, y - r + 2, { size: 7, align: 'right', color: fg, alpha: ready ? 0.72 : 0.4, weight: 700 });
+      if (lbl) M.micro(c, lbl, x - r - 3, y - r + 2, { size: 7, align: 'right', color: isCadence && ready ? accStroke : fg, alpha: ready ? 0.78 : 0.4, weight: 700 });
     }
   }
 

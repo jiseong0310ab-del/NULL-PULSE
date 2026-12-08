@@ -20,6 +20,9 @@ import { loadTrackArt } from '../render/track-art.js';
 import { PreviewPlayer } from './preview.js';
 import { libraryModel, recordSummary, levelCells, duration, rosterLines } from './library-model.js';
 import { buildLostSignalShowcase } from '../tracks/lost-signal/resync-showcase.js';
+import { buildAfterlightShowcase } from '../tracks/afterlight/resync-showcase.js';
+import { buildZeroDivisionShowcase } from '../tracks/zero-division/resync-showcase.js';
+import { CANDIDATE_AUDIO_META as TR02_NEURO_AUDIO } from '../tracks/synaptic-error/audio-candidate-meta.js';
 import { isPhantomMode, setPhantomMode, onPhantomReady, preloadPhantomPlates, PHANTOM_WHISPER } from '../tracks/false-memory/phantom.js';
 
 const $ = id => document.getElementById(id);
@@ -71,9 +74,37 @@ const readBest=(id,d)=>{
 const libraryKey = 'nullpulse.v4.library';
 const lastPick = read(libraryKey, {});
 let chosen = typeof lastPick?.difficulty === 'string' ? lastPick.difficulty : 'normal';
+const SHOWCASES = {
+  'lost-signal': {
+    build: buildLostSignalShowcase,
+    badge: 'PHASE 02 · SHOWCASE',
+    span: 'BAR 13–28 · 29.5s',
+    label: '리마스터 쇼케이스',
+    code: 'BAR 13–28 →',
+    copy: '수작업 대표 구간 — PULSE 3+3+2 워프, 게이트 통과 FLOW, 회전빔 서핑 TRACE. 연습 전용(기록 미저장).',
+  },
+  afterlight: {
+    build: buildAfterlightShowcase,
+    badge: 'BATCH 02 · MELODIC',
+    span: 'BAR 45–56 · 19.7s',
+    label: '멜로딕 쇼케이스',
+    code: 'BAR 45–56 →',
+    copy: '48.12 1박 완전 정적 HOLD → LIGHT B 황금 선율 TRACE & 유리 벨 FLOW. 연습 전용(기록 미저장).',
+  },
+  'zero-division': {
+    build: buildZeroDivisionShowcase,
+    badge: 'BATCH 02 · 7/8 + 5/8',
+    span: 'BAR 49–58 · 10.0s',
+    label: '변박 분할 쇼케이스',
+    code: 'BAR 49–58 →',
+    copy: '7/8+5/8 교대 변박 · 8분할 안전 칸 직행 PULSE 워프 & 비대칭 TRACE. 연습 전용(기록 미저장).',
+  },
+};
 const query = new URLSearchParams(location.search);
-const initialTrack = query.get('showcase') === 'lost-signal' ? 'lost-signal'
-  : ['1', 'true'].includes(query.get('phantom')) ? 'false-memory' : lastPick?.track;
+const showcaseParam = query.get('showcase');
+const initialTrack = SHOWCASES[showcaseParam] ? showcaseParam
+  : ['1', 'true'].includes(query.get('phantom')) ? 'false-memory'
+  : ['1', 'true'].includes(query.get('audio-candidate')) ? 'synaptic-error' : lastPick?.track;
 selection = Math.max(0, entries.findIndex(e => e.id === initialTrack));
 let raf = 0, lastFrame = 0, feedbackEnd = -Infinity, paintTime = 0, lastTone = -Infinity, lastFeedback = null;
 const frameStats = { averageMs: 16.7, stalls: 0 };
@@ -192,6 +223,45 @@ $('phantom-pilot')?.addEventListener('click', e => {
   library.repaintFocus();
 });
 
+const TR02_AUDIO_KEY = 'nullpulse.tr02.audioCandidate';
+function isTR02NeuroAudio() {
+  const q = query.get('audio-candidate');
+  if (q === '1' || q === 'true') return true;
+  if (q === '0' || q === 'false') return false;
+  return read(TR02_AUDIO_KEY, false) === true;
+}
+function applyAudioVariant(loaded) {
+  if (!loaded || loaded.id !== 'synaptic-error') return loaded;
+  const origAudio = loaded._origAudio ?? loaded.audio;
+  const audioMeta = isTR02NeuroAudio()
+    ? { ...TR02_NEURO_AUDIO, url: new URL(`../../${TR02_NEURO_AUDIO.file}`, import.meta.url).href, cacheKey: 'synaptic-error:neuro-v2' }
+    : { ...origAudio, cacheKey: 'synaptic-error:original' };
+  return { ...loaded, _origAudio: origAudio, audio: audioMeta };
+}
+function syncAudioPilotUI(entry) {
+  const box = $('audio-pilot');
+  if (!box) return;
+  const isTR02 = entry?.id === 'synaptic-error';
+  box.hidden = !isTR02;
+  if (!isTR02) return;
+  const on = isTR02NeuroAudio();
+  for (const btn of box.querySelectorAll('button[data-audio-cand]')) {
+    btn.setAttribute('aria-pressed', String((btn.dataset.audioCand === '1') === on));
+  }
+  const moodEl = $('track-mood');
+  if (moodEl) moodEl.textContent = on ? 'AUDIO CANDIDATE // INDEPENDENT NEURO-GLITCH D&B (256 KBPS A/B)' : (entry.mood ?? '');
+}
+$('audio-pilot')?.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-audio-cand]');
+  if (!btn) return;
+  const on = btn.dataset.audioCand === '1';
+  store(TR02_AUDIO_KEY, on);
+  if (track?.id === 'synaptic-error') track = applyAudioVariant(track);
+  syncAudioPilotUI(entries[selection]);
+  stopPreview();
+  if (settings.preview) audio.unlock().then(() => { watchContext(); autoPreview(); }, () => {});
+});
+
 onPhantomReady(() => {
   if (entries[selection]?.id === 'false-memory') library.repaintFocus();
   if (scene === 'result' && resultState?.track === 'false-memory' && resultState?.phantom) {
@@ -231,6 +301,7 @@ function showEntry(i) {
   const moodEl = $('track-mood');
   if (moodEl) moodEl.textContent = entry.mood ?? '';
   syncPhantomUI(entry);
+  syncAudioPilotUI(entry);
   if (entry.id === 'false-memory') preloadPhantomPlates();
   // records can have changed since the last visit (a stage just ended): always re-read them
   if (track?.id === entry.id) renderDifficulties(entry, track.difficulties.map(difficultyView));
@@ -249,12 +320,12 @@ function showEntry(i) {
 async function commitEntry(i) {
   const request = ++revision, entry = entries[i];
   store(libraryKey, { track: entry.id, difficulty: chosen });
-  if (track?.id === entry.id) { autoPreview(); return; }
+  if (track?.id === entry.id) { track = applyAudioVariant(track); autoPreview(); return; }
   loading('곡 정보를 불러오는 중…', 250);
   try {
     const loaded = await entry.load();
     if (request !== revision) return;
-    track = isResync(loaded.id)?releaseResync(loaded):loaded;
+    track = applyAudioVariant(isResync(loaded.id)?releaseResync(loaded):loaded);
     if(isResync(loaded.id))identityCache.set(loaded.id,new Map(track.difficulties.map(d=>[d.id,d])));
     choose(track.difficulties.find(d => d.id === chosen) ?? track.difficulties[0]);
     loading();
@@ -721,8 +792,8 @@ function effect(event, t, p) {
     if (session?.run?.v2) {
       const meta = session.song?.rhythmById?.get(event.id);
       audio.musicalHit(
-        { ...event, midi: meta?.midi, role: meta?.role, intensity: meta?.intensity },
-        { trackId: session.song.id, root: sfxRoot(t) },
+        { ...event, midi: meta?.midi, role: meta?.role, intensity: meta?.intensity, cadence: meta?.cadence },
+        { trackId: session.song.id, root: sfxRoot(t), combo: session.run.rhythm.combo },
       );
     } else {
       audio.tone(judgementTone(event), undefined, false, sfxRoot(t));
@@ -1062,11 +1133,16 @@ $('practice').onclick = () => {
   if (!track) return;
   const showcaseBox = $('showcase-box');
   if (showcaseBox) {
-    const hasShowcase = track.id === 'lost-signal';
-    showcaseBox.hidden = !hasShowcase;
-    if (hasShowcase) {
+    const spec = SHOWCASES[track.id];
+    showcaseBox.hidden = !spec;
+    if (spec) {
+      $('showcase-badge').textContent = spec.badge;
+      $('showcase-span').textContent = spec.span;
+      $('showcase-copy').textContent = spec.copy;
+      $('showcase-label').textContent = spec.label;
+      $('showcase-code').textContent = spec.code;
       $('start-showcase').onclick = () => {
-        const sc = buildLostSignalShowcase(track);
+        const sc = spec.build(track);
         start('practice', sc.section, sc.difficulty);
       };
     }

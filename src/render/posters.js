@@ -92,22 +92,36 @@ export function synapticArt(p, S, t = 1e9, o = {}) {
   const h01 = (...x) => Math.abs(hash(...x)), ACID = THEMES['synaptic-error'].accent, bass = o.bass ?? 0, k = V.expoOut(clamp(t / 1.1, 0, 1));
   p.rect(0, 0, S, S, { fill: INK });
   for (let i = 1; i < 12; i++) p.rect(S * i / 12, 0, 1, S, { fill: PAPER, alpha: 0.05 });
-  // overload slab: acid band across the lower third, cut by ink halftone, slides in from the left
+  // overload slab: acid band across the lower third, cut by ink halftone and a live oscilloscope trace
   const slabW = S * 1.1 * V.backOut(clamp(t / 0.7, 0, 1), 1.3), sy = S * 0.6, sh = S * 0.17 * (1 + bass * 0.08);
   p.poly([[-S * 0.05, sy + sh * 0.25], [slabW - S * 0.05, sy], [slabW - S * 0.05, sy + sh], [-S * 0.05, sy + sh * 1.2]], { fill: ACID });
-  p.group({ clip: [0, sy - 2, S, sh * 1.3] }, q => q.dots(S * 0.45, sy - 2, S * 0.55, sh * 1.3, { cell: S * 0.018, fill: INK, from: 1, alpha: 0.5 }));
-  // neural mesh: jittered 6×6 nodes, edges to the nearest two
+  p.group({ clip: [0, sy - 2, S, sh * 1.3] }, q => {
+    q.dots(S * 0.45, sy - 2, S * 0.55, sh * 1.3, { cell: S * 0.018, fill: INK, from: 1, alpha: 0.48 });
+    // High-voltage oscilloscope fracture slashing across the overload slab
+    const wave = [];
+    for (let i = 0; i <= 26; i++) {
+      const u = i / 26, wx = u * S;
+      const spike = (i % 5 === 2 ? 1 : i % 3 === 0 ? -0.75 : 0.25) * (0.55 + bass * 0.9) * sh * 0.42;
+      wave.push([wx, sy + sh * (0.56 - u * 0.12) + spike * k]);
+    }
+    q.poly(wave, { stroke: INK, width: Math.max(1.6, S / 260), close: false, alpha: 0.9 });
+  });
+  // neural mesh: jittered 6×6 nodes, edges to the nearest two, select nodes firing in acid green
   const nodes = [];
   for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) nodes.push([S * (0.1 + 0.16 * i + (h01(i, j, 31) - 0.5) * 0.08), S * (0.12 + 0.15 * j + (h01(i, j, 32) - 0.5) * 0.08)]);
   nodes.forEach(([x, y], n) => {
     const near = nodes.map((b, m) => [Math.hypot(b[0] - x, b[1] - y), m]).filter(([, m]) => m !== n).sort((a, b) => a[0] - b[0]).slice(0, 2);
-    for (const [, m] of near) if (h01(n, m, 3) < k) p.line(x, y, nodes[m][0], nodes[m][1], { stroke: PAPER, width: Math.max(1, S / 700), alpha: 0.35 });
-    p.rect(x - S * 0.006, y - S * 0.006, S * 0.012, S * 0.012, { fill: PAPER, alpha: h01(n, 5) < 0.2 ? 1 : 0.7 });
+    const firing = h01(n, 5) < 0.22;
+    for (const [, m] of near) if (h01(n, m, 3) < k) p.line(x, y, nodes[m][0], nodes[m][1], { stroke: firing ? ACID : PAPER, width: Math.max(1, S / (firing ? 480 : 700)), alpha: firing ? 0.55 : 0.32 });
+    const ns = S * (firing ? 0.016 : 0.012);
+    p.rect(x - ns / 2, y - ns / 2, ns, ns, { fill: firing ? ACID : PAPER, alpha: firing ? 0.95 : 0.68 });
   });
-  // the Vectorheart, drawn segment by segment
+  // the Vectorheart, drawn segment by segment + radial synaptic discharge rings around entry dip
   const hx = S * 0.42, hy = S * 0.48, segs = 28, hs = S * 0.27 * (1 + bass * 0.04);
   const pt = vectorHeart(p, hx, hy, hs, { segs, drawn: segs * k, width: Math.max(2, S * 0.012) });
   const [dx, dy] = pt(0); // the dip of the heart: where the compressed signal enters
+  p.arc(dx, dy, S * (0.06 + bass * 0.025) * k, -PI * 0.85, PI * 0.35, { stroke: ACID, width: Math.max(1.2, S / 360), alpha: 0.72 });
+  p.arc(dx, dy, S * 0.095 * k, PI * 0.1, PI * 1.1, { stroke: PAPER, width: Math.max(1, S / 520), alpha: 0.35, dash: [3, 5] });
   p.rect(dx - S * 0.018, dy - S * 0.018, S * 0.036, S * 0.036, { fill: ACID });
   p.micro('C#5 E5 G#5 → C#6', dx + S * 0.03, dy + S * 0.006, { size: S * 0.017, fill: PAPER });
   // lettering
@@ -117,7 +131,7 @@ export function synapticArt(p, S, t = 1e9, o = {}) {
   p.word('02', S * 0.95, S * 0.79, S * 0.17, { align: 'right', fill: PAPER, mode: 'wire', width: Math.max(1, S / 420) });
   cropMarks(p, S * 0.035, S * 0.035, S * 0.93, S * 0.93, S * 0.035, { fill: PAPER, width: Math.max(1, S / 320) });
   p.micro('NULL//PULSE  TR.02  155 BPM  C#m → Dm  01:45.3', S * 0.06, S * 0.955, { size: S * 0.018, fill: PAPER, alpha: 0.85 });
-  p.micro('MELODIC DRUM & BASS / EMOTIONAL ARTCORE', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7 });
+  p.micro('NEURO / GLITCH DRUM & BASS  ·  OVERLOAD', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7 });
 }
 
 /** Delicate 4-point starlight sparkle (luminous geometry for AFTERLIGHT). */

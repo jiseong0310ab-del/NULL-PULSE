@@ -170,6 +170,16 @@ export function synapticBackdrop(p, W, H, t, o = {}) {
     p.poly([[0, y], [w, y], [w - 5, y + 7], [0, y + 7]], { fill: ACID, alpha: 0.5 });
     p.poly([[W, y + 6], [W - w * 0.8, y + 6], [W - w * 0.8 + 5, y + 13], [W, y + 13]], { fill: ACID, alpha: 0.5 });
   }
+  // live neuro-oscilloscope telemetry line across lower horizon
+  if (k > 0.5) {
+    const oy = H * 0.78, amp = (6 + bass * 26 * live) * k, pts = [];
+    for (let i = 0; i <= 32; i++) {
+      const u = i / 32;
+      const pulse = Math.sin(u * PI * 6 + beat * PI * 2) * Math.exp(-((u - 0.5) ** 2) * 7);
+      pts.push([u * W, oy + pulse * amp]);
+    }
+    p.poly(pts, { stroke: ACID, width: 1.4, close: false, alpha: 0.24 + 0.3 * live });
+  }
   // broken type: 02, stencil-cut, off the left edge
   const size = Math.min(W, H) * 0.58;
   brokenNumeral(p, '02', -size * 0.42, H - size * 1.08, size, size * 0.05, { fill: PAPER, mode: 'stencil', gap: 4, aspect: 0.66, alpha: 0.06 * k });

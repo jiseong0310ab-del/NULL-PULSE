@@ -64,17 +64,31 @@ function album(p, S, t = 1e9, o = {}) {
   const k = V.expoOut(clamp(t / 1.1, 0, 1)), bass = o.bass ?? 0, lw = Math.max(1, S / 520);
   p.rect(0, 0, S, S, { fill: INK });
   for (let i = 1; i < 12; i++) p.rect(S * i / 12, 0, 1, S, { fill: PAPER, alpha: 0.045 });
-  // recursion: the square divided five times, spiralling into its centre-left
+  // recursion: the square divided five times, spiralling into its centre-left with progressive blue depth echo
   const cells = spiral(S * 0.04, S * 0.04, S * 0.92, S * 0.92, 5, 0);
-  cuts(p, cells, { width: lw * 2, alpha: 0.5, upto: Math.ceil(5 * k) });
-  // the deepest cell is the one blue square on the field (the remainder)
+  if (k > 0.35) {
+    for (const [idx, a] of [[3, 0.10], [4, 0.22]]) {
+      const c = cells[idx];
+      p.rect(c[0], c[1], c[2] - c[0], c[3] - c[1], { fill: BLUE, alpha: a * k });
+    }
+  }
+  cuts(p, cells, { width: lw * 2, alpha: 0.52, upto: Math.ceil(5 * k) });
+  // the deepest cell is the solid blue square on the field (the remainder)
   const d = cells.at(-1);
   if (k >= 1) p.rect(d[0], d[1], d[2] - d[0], d[3] - d[1], { fill: BLUE });
   // the ÷, fractured along the cover's vertical centre: the left half slips up (theme slip)
   const size = S * 0.5 * (1 + bass * 0.03), cx = S * 0.5, cy = S * 0.5, slip = S * 0.028 * k;
   p.group({ clip: [0, 0, S / 2, S], translate: [0, -slip] }, q => divide(q, cx, cy, size, { fill: PAPER }));
   p.group({ clip: [S / 2, 0, S / 2, S] }, q => divide(q, cx, cy, size, { fill: PAPER }));
-  p.rect(S / 2 - lw / 2, 0, lw, S, { fill: PAPER, alpha: 0.7 });
+  p.rect(S / 2 - lw / 2, 0, lw, S, { fill: PAPER, alpha: 0.72 });
+  // 7/8 (3+2+2) and 5/8 (3+2) fracture meter ticks along the vertical fault seam
+  const ticks = [0, 3, 5, 7, 10, 12];
+  for (let i = 0; i < ticks.length; i++) {
+    const ty = S * (0.14 + (ticks[i] / 12) * 0.72);
+    const major = i === 0 || i === 3;
+    const len = S * (major ? 0.028 : 0.015);
+    p.rect(S / 2 - len, ty, len * 2, major ? lw * 1.8 : lw, { fill: major ? BLUE : PAPER, alpha: major ? 0.95 : 0.5 });
+  }
   // lettering
   const size1 = S * 0.12;
   p.word('ZERO', S * 0.06, S * 0.055, size1, { fill: PAPER, aspect: 0.66 });
@@ -83,7 +97,7 @@ function album(p, S, t = 1e9, o = {}) {
   cropMarks(p, S * 0.035, S * 0.035, S * 0.93, S * 0.93, S * 0.035, { fill: PAPER, width: Math.max(1, S / 320) });
   p.micro('NULL//PULSE  TR.04  180 BPM  Dm · D DORIAN  02:02.7', S * 0.06, S * 0.955, { size: S * 0.018, fill: PAPER, alpha: 0.85 });
   p.micro('GLITCH HARDCORE / ARTCORE  ·  4/4 7/8 5/8', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7, align: 'center' });
-  p.micro('R = S ÷ 0', d[2] + S * 0.012, d[3] - S * 0.004, { size: S * 0.016, fill: PAPER, alpha: 0.8 });
+  p.micro('R = S ÷ 0  ·  7/8 ∥ 5/8', d[2] + S * 0.012, d[3] - S * 0.004, { size: S * 0.015, fill: PAPER, alpha: 0.84 });
 }
 
 /** Library backdrop: one division per beat into a corner, reset each bar. o: { beat, live, bass, enter } */

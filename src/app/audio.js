@@ -35,15 +35,16 @@ export class GameAudio {
 
   /** Decoded audio for a track bundle (cached, LRU). Concurrent calls share one download. */
   load(track) {
-    const hit = this.cache.get(track.id);
+    const key = track.audio?.cacheKey ?? track.id;
+    const hit = this.cache.get(key);
     if (hit) return hit.promise;
     const controller = new AbortController();
     const entry = { controller };
     entry.promise = loadTrackAudio(this.ctx, track.audio.url, track.audio, { signal: controller.signal }).catch(error => {
-      this.cache.delete(track.id, entry);
+      this.cache.delete(key, entry);
       throw error;
     });
-    this.cache.put(track.id, entry, decodedBytes(track.audio, this.ctx?.sampleRate));
+    this.cache.put(key, entry, decodedBytes(track.audio, this.ctx?.sampleRate));
     return entry.promise;
   }
 

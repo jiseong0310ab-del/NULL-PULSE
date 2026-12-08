@@ -47,6 +47,13 @@
             <button type="button" data-phantom="1" aria-pressed="false">PHANTOM</button>
           </div>
         </div>
+        <div id="audio-pilot" class="phantom-pilot" role="group" aria-label="SYNAPTIC ERROR 음원 비교 파일럿" hidden>
+          <span class="pilot-tag">AUDIO A/B</span>
+          <div class="pilot-switch">
+            <button type="button" data-audio-cand="0" aria-pressed="true">ORIGINAL</button>
+            <button type="button" data-audio-cand="1" aria-pressed="false">NEURO V2</button>
+          </div>
+        </div>
         <div id="difficulties" class="difficulties" role="radiogroup" aria-label="난이도"></div>
         <div id="best" class="best"></div>
         <p id="challenge" class="challenge"></p>
@@ -157,9 +164,9 @@
       <button id="calibrate" class="secondary" type="button">싱크 보정 연습</button>
     </div>
     <div id="showcase-box" class="showcase-box" hidden>
-      <div class="showcase-head"><span class="showcase-badge">PHASE 02 · EXPERIMENTAL</span><small>BAR 13–28 · 29.5s</small></div>
-      <p class="showcase-copy">수작업 대표 구간 쇼케이스 — PULSE 순간이동, 게이트 통과 FLOW, 회전빔 TRACE. 연습 전용(기록 미저장).</p>
-      <button id="start-showcase" class="primary" type="button"><span class="label">리마스터 쇼케이스</span><span class="code" aria-hidden="true">BAR 13–28 →</span></button>
+      <div class="showcase-head"><span id="showcase-badge" class="showcase-badge">PHASE 02 · EXPERIMENTAL</span><small id="showcase-span">BAR 13–28 · 29.5s</small></div>
+      <p id="showcase-copy" class="showcase-copy">수작업 대표 구간 쇼케이스 — PULSE 순간이동, 게이트 통과 FLOW, 회전빔 TRACE. 연습 전용(기록 미저장).</p>
+      <button id="start-showcase" class="primary" type="button"><span id="showcase-label" class="label">리마스터 쇼케이스</span><span id="showcase-code" class="code" aria-hidden="true">BAR 13–28 →</span></button>
     </div>
     <h3 class="sections-title">구간 <small>곡 전체에서의 위치와 길이</small></h3>
     <div id="section-map" class="section-map" aria-hidden="true"></div>
