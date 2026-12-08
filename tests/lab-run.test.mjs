@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LabRun } from '../lab/run.js';
+import { WORLD_RECT } from '../lab/world.js';
+import { TempoMap } from '../src/engine/tempo-map.js';
+import { toPx } from '../src/chart/geometry.js';
+const n={id:'tap',type:'node',at:1,warnAt:.3,x:.8,y:.5};
+function fixture(chart=[],notes=[n]){
+ const tempo=new TempoMap({bpm:120});
+ return {id:'test',countIn:0,start:0,end:2,notes,song:{id:'test',tempo,chart,rhythm:notes,clearAt:2,endAt:2}};
+}
+function advance(run,to){while(run.clock<to-1e-8)assert.ok(run.advance(Math.min(to,run.clock+.05)));}
+const event=(t=1,seq=1)=>{const [x,y]=toPx(WORLD_RECT,n.x,n.y);return {seq,pointerId:1,x,y,audioTime:t};};
+test('A and B share spatial engine but only B consumes direct taps',()=>{
+ const a=new LabRun(fixture(),'A'),b=new LabRun(fixture(),'B');
+ advance(a,1);advance(b,1);
+ assert.equal(a.tap(event(),26).status,'inactive');
+ assert.equal(b.tap(event(),26).event.rating,'PERFECT');
+ assert.equal(b.stage.rhythm.notes.length,0);
+ assert.equal(b.rhythm.notes.length,1);
+ assert.equal(a.rhythm.notes.length,1);
+ assert.equal(a.summary().judged,0);
+ const [x,y]=toPx(WORLD_RECT,n.x,n.y);
+ assert.equal(b.player.x,x);assert.equal(b.player.y,y);
+ assert.equal(b.player.tx,x);assert.equal(b.player.ty,y);
+ assert.equal(b.summary().warps,1);
+ assert.equal(b.stage.keeper.mercyUntil,-1);
+ assert.equal(b.player.coolUntil,-Infinity);
+});
+test('warp lands in danger and keeps rhythm grade independent of hit',()=>{
+ const hazard={id:'h',type:'block',x:n.x,y:n.y,size:.12,tWarn:.5,tHit:.9,tEnd:1.2,hazard:true};
+ const b=new LabRun(fixture([hazard]),'B');
+ advance(b,1);
+ const r=b.tap(event(),26);
+ assert.equal(r.event.rating,'PERFECT');assert.equal(r.action,'warped');
+ assert.equal(b.summary().hits,1);
+ assert.equal(b.summary().accuracy,1);
+ assert.ok(b.stage.keeper.mercyUntil>1);
+});
+test('ordinary warp crosses a distant obstacle without granting immunity',()=>{
+ const hazard={id:'wall',type:'block',x:.65,y:.5,size:.08,tWarn:.5,tHit:.9,tEnd:1.2,hazard:true};
+ const b=new LabRun(fixture([hazard]),'B');advance(b,1);
+ assert.equal(b.tap(event(),26).action,'warped');
+ assert.equal(b.summary().hits,0);
+ assert.equal(b.stage.keeper.mercyUntil,-1);
+});
+test('tap during dash scores but does not overwrite dash trajectory or cooldown',()=>{
+ const b=new LabRun(fixture(),'B');advance(b,.95);
+ assert.equal(b.dash(.95),true);advance(b,1);
+ const pos={x:b.player.x,y:b.player.y,cool:b.player.coolUntil};
+ const r=b.tap(event(),26);
+ assert.equal(r.event.rating,'PERFECT');assert.equal(r.action,'dash-active');
+ assert.equal(b.player.x,pos.x);assert.equal(b.player.y,pos.y);
+ assert.equal(b.player.coolUntil,pos.cool);assert.equal(b.summary().warps,0);
+ assert.equal(b.summary().deniedWarps,1);
+});
+test('clock gap and stale inputs are rejected, no missed-time skipping',()=>{
+ const b=new LabRun(fixture(),'B');
+ assert.equal(b.advance(.5),false);assert.equal(b.clock,0);
+ advance(b,1.12);
+ assert.equal(b.tap(event(1),26).status,'inactive');
+ assert.equal(b.tap(event(1.12),26).status,'hit');
+ advance(b,2);
+ assert.equal(b.summary().complete,true);
+ assert.equal(b.summary().judged,1);
+ assert.equal(b.tap(event(1.2,2),26).status,'inactive');
+});
+test('finish marks unplayed notes, preserves source data, and is idempotent',()=>{
+ const f=fixture(),before=JSON.stringify(f.notes);
+ for(const mode of ['A','B']){
+   const r=new LabRun(f,mode);advance(r,2);
+   assert.equal(r.summary().complete,true);
+   assert.equal(r.summary().counts.MISS,1);
+   assert.equal(r.finish().counts.MISS,1);
+ }
+ assert.equal(JSON.stringify(f.notes),before);
+});
