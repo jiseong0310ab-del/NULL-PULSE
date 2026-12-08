@@ -30,7 +30,7 @@ export class StageRun {
     this.v2=track.rhythmRules==='resync-1';
     this.rhythm = this.v2 ? new RhythmV2(sliceRhythmV2(track.rhythm,startAt,endAt??track.endAt)) : track.rhythm && new PulseSync(track.rhythm.filter(n => n.at >= startAt && n.at < (endAt ?? track.endAt)), track.chart);
     const Keeper=this.v2?ScoreV2:ScoreKeeper;
-    this.keeper = new Keeper({ rhythm: this.rhythm, hazardCount: attacks.size, beatSec: track.tempo.spb(0), integrity });
+    this.keeper = new Keeper({ rhythm: this.rhythm, hazardCount: attacks.size, beatSec: track.tempo.spb(0), geometryClock:this.v2?track.tempo:track.tempo.spb(0), integrity });
     const x = rect.l + rect.w / 2, y = rect.t + rect.h / 2;
     this.player = { x, y, tx: x, ty: y, dx: 0, dy: -1, dashAt: -Infinity, dashUntil: -Infinity, coolUntil: -Infinity, deniedAt: -Infinity };
     this.lastHitT = -Infinity;

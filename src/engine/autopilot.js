@@ -112,7 +112,7 @@ export class Autopilot {
    * (`noteAt` = Infinity when there is no note to take).
    */
   zoneRefuge(p, tx, ty, noteAt) {
-    const run = this.run, t = run.t, rect = run.rect, beat = run.track.tempo.spb(0);
+    const run = this.run, t = run.t, rect = run.rect, beat = run.v2?run.track.tempo:run.track.tempo.spb(0);
     const zones = run.timeline.visible(t).filter(e => isZone(e) && t >= e.tWarn && t < e.tEnd);
     if (!zones.length) return null;
     const pad = CORE + 5;
@@ -183,7 +183,7 @@ export class Autopilot {
 
   /** Would the core touch a lethal surface here within the next ~60 ms? */
   blocked(x, y, ticks = 4) {
-    const run = this.run, beat = run.track.tempo.spb(0);
+    const run = this.run, beat = run.v2?run.track.tempo:run.track.tempo.spb(0);
     for (let k = 1; k <= ticks; k++) {
       const t = run.t + k * 0.015;
       for (const e of run.timeline.active(t)) {

@@ -44,7 +44,7 @@ export function pathSafe(a,b,chart,beatSec,limit=390){
  return true;
 }
 export function compileResyncDifficulty(track,d,profile){
- const beatSec=track.tempo.spb(0),bar=n=>track.tempo.beatToPos(n.beat).bar;
+ const beatSec=track.tempo,bar=n=>track.tempo.beatToPos(n.beat).bar;
  const source=d.rhythm.map(n=>{
   const {previous,next,chain,attackId,angle,endAt,len,...base}=n;
   const prepared=landing({...base,type:'pulse',sourceType:n.type,sourceId:n.id,sourceChain:chain,sourceEnd:endAt},d.chart,beatSec);

@@ -97,6 +97,7 @@ export class ArenaRenderer {
    */
   draw(t, s) {
     const main = this.ctx, { W, H, rect } = this, tr = s.track, tempo = tr.tempo, spb = tempo.spb(0);
+    const geometryClock=tr.rhythmRules==='resync-1'?tempo:spb;
     const pres = tr.presentation;
     const d = tempo.describe(Math.max(0, t));
     const timeline = chartTimeline(tr.chart);
@@ -156,12 +157,12 @@ export class ArenaRenderer {
     // E2: while a division is telegraphed, the cells it leaves open are marked first (under it)
     if (!cleared) {
       const zones = live.filter(isZone);
-      if (zones.some(e => t < e.tHit)) this.drawOpenCells(zones, t, spb, scheme);
+      if (zones.some(e => t < e.tHit)) this.drawOpenCells(zones, t, geometryClock, scheme);
     }
     if (!cleared) for (const e of live) {
       if (e.echoIndex > 0 && t < e.tHit && t < Math.min(e.echoOriginHit ?? e.tWarn, e.tHit - 0.55)) continue;
       if (e.type === 'laser') this.drawLaser(e, t, spb, scheme);
-      else if (e.type === 'block') this.drawBlock(e, t, spb, scheme);
+      else if (e.type === 'block') this.drawBlock(e, t, geometryClock, scheme);
       else if (e.type === 'ring') this.drawRing(e, t, scheme);
       else if (e.type === 'gate') this.drawGate(e, t, scheme);
       else if (e.type === 'orb') this.drawOrb(e, t, scheme);

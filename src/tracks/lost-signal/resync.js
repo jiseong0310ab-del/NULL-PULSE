@@ -3,7 +3,7 @@
 import {validateRhythmV2} from '../../chart/rhythm-v2-schema.js';
 import {arenaRect,toPx,hazardDistance,CORE} from '../../chart/geometry.js';
 import {tempo} from './stage-source.js';
-export const RESYNC_CHART_VERSION='ls-resync-pilot-3';
+export const RESYNC_CHART_VERSION='ls-resync-pilot-4';
 // Reject a trace if its straight, timed centerline intersects an existing hazard
 // on any of the four initial validation fields. Do not erase the original hazards.
 const fields=[[320,418],[390,664],[430,900],[669,1180]];
@@ -15,7 +15,7 @@ function safeTrace(group,chart){
    const a=group[i-1],b=group[i],steps=Math.ceil((b.at-a.at)/.012);
    for(let j=0;j<=steps;j++){
     const u=j/steps,t=a.at+(b.at-a.at)*u,[x,y]=toPx(r,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u);
-    for(const dt of [-.045,0,.045])if(hazards.some(e=>t+dt>=e.tHit&&t+dt<e.tEnd&&hazardDistance(e,r,x,y,t+dt,tempo.spb(0))<=CORE+2))return false;
+    for(const dt of [-.045,0,.045])if(hazards.some(e=>t+dt>=e.tHit&&t+dt<e.tEnd&&hazardDistance(e,r,x,y,t+dt,tempo)<=CORE+2))return false;
    }
   }
  }
