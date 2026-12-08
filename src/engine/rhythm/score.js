@@ -9,7 +9,7 @@ export class ScoreV2 extends ScoreKeeper{
   const candidates=hazards.filter(h=>h.tHit<=to&&h.tEnd>from);
   if(!candidates.length)return [];
   const out=[];
-  for(const p of segmentSamples(candidates,from,to,x0,y0,x1,y1)){
+  for(const p of segmentSamples(candidates,from,to,x0,y0,x1,y1,{rect,clock:this.geometryClock,boundaries:[startAt,dashAt,dashUntil,this.mercyUntil]})){
    if(p.t<startAt)continue;
    const events=this.step(candidates,rect,p.x,p.y,p.t,p.t>=dashAt&&p.t<dashUntil);
    out.push(...events);

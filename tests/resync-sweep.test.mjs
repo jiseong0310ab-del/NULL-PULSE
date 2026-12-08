@@ -48,3 +48,17 @@ test('samples bound temporal and spatial separation and preserve exact endpoints
  assert.deepEqual(a[0],{t:1,x:0,y:0});assert.deepEqual(a.at(-1),{t:1.004,x:20,y:0});
  for(let i=1;i<a.length;i++){assert.ok(a[i].t-a[i-1].t<=.001+1e-9);assert.ok(a[i].x-a[i-1].x<=2+1e-9);}
 });
+
+test('rotating laser crossing and sliding gate are sampled by relative hazard travel',()=>{
+ const l={id:'rotate',type:'laser',hazard:true,x:.15,y:.5,angles:[-80],sweep:160,width:2,tHit:1,tEnd:1+SIM_STEP};
+ assert.ok(hazardDistance(l,rect,x,y,1,tempo)>CORE);
+ assert.ok(hazardDistance(l,rect,x,y,l.tEnd,tempo)>CORE);
+ assert.equal(make().stepSegment([l],rect,x,y,x,y,1,l.tEnd,-1,-1).filter(e=>e.kind==='hit').length,1);
+ const g={id:'gate',type:'gate',hazard:true,axis:'x',x:.5,y:.5,gap:.5,gapEnd:.95,open:.2,width:10,tHit:1,tEnd:2};
+ assert.equal(make().stepSegment([g],rect,x,y,x,y,1,1.004,-1,-1).filter(e=>e.kind==='hit').length,0);
+});
+test('dash expiry and stage start are exact collision boundaries inside a tick',()=>{
+ const h={...block,tHit:1,tEnd:1.0025};
+ assert.equal(make().stepSegment([h],rect,x,y,x,y,1,1.004,1,1.0021).filter(e=>e.kind==='hit').length,1);
+ assert.equal(make().stepSegment([h],rect,x,y,x,y,1,1.004,1,1.003).filter(e=>e.kind==='hit').length,0);
+});
