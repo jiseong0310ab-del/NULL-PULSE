@@ -31,9 +31,15 @@ test('TRACE owns a contact, requires both finger and core, and recovers later ch
  assert.deepEqual(r.step(1.4,.01,bx,by,core(bx,by),rect),[]);
  r.step(1.63,.01,bx,by,core(bx,by),rect);
  assert.equal(r.events.get('b').rating,'MISS');
- r.traceMove(touch(c,1.8,2));const [cx,cy]=toPx(rect,c.x,c.y);
- assert.equal(r.step(1.8,.01,cx,cy,core(cx,cy),rect)[0].rating,'PERFECT');
- assert.equal(r.accuracy,2/3);r.release(1);assert.equal(r.trace,null);
+ // Recover on the next segment, but time lost before recovery is not credited.
+ for(let i=1;i<=17;i++){
+  const t=1.63+i*.01,u=(t-b.at)/(c.at-b.at),x=b.x+(c.x-b.x)*u;
+  const [cx,cy]=toPx(rect,x,c.y);
+  r.traceMove({x:cx,y:cy,audioTime:t,pointerId:1});
+  r.step(t,.01,cx,cy,core(cx,cy),rect);
+ }
+ assert.equal(r.events.get('c').rating,'BAD');
+ assert.ok(Math.abs(r.accuracy-1.1/3)<1e-9);r.release(1);assert.equal(r.trace,null);
 });
 test('schema rejects incomplete/overlapping traces and invalid coordinates',()=>{
  assert.throws(()=>validateRhythmV2([n('a','trace',1,.5,.5,{group:'x'})]),/Invalid trace/);
@@ -42,4 +48,28 @@ test('schema rejects incomplete/overlapping traces and invalid coordinates',()=>
 test('finish settles unresolved once, never promotes misses to score',()=>{
  const r=new RhythmV2([n('a','pulse',1),n('b','flow',2)]);
  r.finish();r.finish();assert.equal(r.counts.MISS,2);assert.equal(r.accuracy,0);
+});
+
+test('TRACE sustained head and tail cannot hide a mid-path departure',()=>{
+ const a=n('a','trace',1,.5,.5,{group:'g'}),b=n('b','trace-point',2,.5,.5,{group:'g'});
+ const r=new RhythmV2([a,b]),[x,y]=toPx(rect,a.x,a.y);
+ r.down(touch(a),rect,1);
+ for(let i=1;i<=100;i++){
+  const t=1+i*.01,off=i>=21&&i<=80?100:0;
+  r.traceMove({pointerId:1,x:x+off,y,audioTime:t});
+  r.step(t,.01,x,y,core(x,y),rect);
+ }
+ const e=r.events.get('b');assert.equal(e.rating,'BAD');assert.ok(e.coverage>.39&&e.coverage<.41);
+ assert.equal(r.counts.PERFECT,1);
+});
+test('TRACE full coverage earns PERFECT, early release never grants tail',()=>{
+ const a=n('a','trace',1,.5,.5,{group:'g'}),b=n('b','trace-point',2,.5,.5,{group:'g'});
+ for(const release of [false,true]){
+  const r=new RhythmV2([a,b]),[x,y]=toPx(rect,a.x,a.y);r.down(touch(a),rect,1);
+  for(let i=1;i<=125;i++){
+   if(release&&i===50)r.release(1);
+   const t=1+i*.01;r.step(t,.01,x,y,core(x,y),rect);
+  }
+  assert.equal(r.events.get('b').rating,release?'MISS':'PERFECT');
+ }
 });

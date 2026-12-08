@@ -3,6 +3,7 @@ import {validateRhythmV2} from '../../chart/rhythm-v2-schema.js';
 import {grade,WEIGHT,WINDOWS,GRACE,radius} from './timing.js';
 import {pickPulse} from './pulse.js';
 import {entryFraction} from './flow.js';
+import {TraceCoverage,capTraceGrade} from './trace.js';
 
 export class RhythmV2 {
  constructor(notes){
@@ -17,12 +18,12 @@ export class RhythmV2 {
  }
  get accuracy(){return this.earned/Math.max(1,this.totalWeight);}
  get liveAccuracy(){return this.events.size?this.earned/this.events.size:null;}
- settle(n,error,reason,t){
+ settle(n,error,reason,t,coverage=null){
   if(this.events.has(n.id))return null;
-  const rating=grade(n.type,error),w=WEIGHT[rating];
+  const base=grade(n.type,error),rating=coverage===null?base:capTraceGrade(base,coverage),w=WEIGHT[rating];
   this.counts[rating]++;this.earned+=w;this.byType[n.type==='trace-point'?'trace':n.type].earned+=w;
   if(error!==null&&error< -1e-8)this.early++;if(error!==null&&error>1e-8)this.late++;
-  const e={kind:'rhythm',id:n.id,action:n.type,rating,errorMs:error===null?null:error*1000,reason,x:n.x,y:n.y,at:n.at};
+  const e={kind:'rhythm',id:n.id,action:n.type,rating,errorMs:error===null?null:error*1000,reason,x:n.x,y:n.y,at:n.at,...(coverage===null?{}:{coverage})};
   this.events.set(n.id,e);
   let streak=0,peak=0,last=0;
   for(const unit of this.notes){
@@ -46,7 +47,7 @@ export class RhythmV2 {
   const {n,error}=choice,e=this.settle(n,error,'TAP',commitTime);
   if(n.type==='trace'){
    const group=this.notes.filter(p=>p.group===n.group);
-   this.trace={group:n.group,pointerId:input.pointerId,x:input.x,y:input.y,last:input.audioTime,end:group.at(-1).at,points:group};
+   this.trace={group:n.group,pointerId:input.pointerId,x:input.x,y:input.y,last:input.audioTime,end:group.at(-1).at,points:group,coverage:new TraceCoverage(group,commitTime)};
   }
   return e;
  }
@@ -65,6 +66,7 @@ export class RhythmV2 {
  step(t,dt,x,y,p,rect){
   if(this.finished)return [];
   const out=[],dashing=t>=p.dashAt&&t<p.dashUntil;
+  if(this.trace)this.trace.coverage.sample(t,dt,{x,y},p,this.trace,rect,!dashing);
   let flow=null;
   for(let i=this.first;i<this.notes.length;i++){
    const n=this.notes[i];if(n.at>t+.22)break;if(this.events.has(n.id))continue;
@@ -81,7 +83,7 @@ export class RhythmV2 {
     // Use the first in-window arrival at/after the onset, not an early sweep.
     const r=radius(n.type,rect);
     if(t>=n.at&&t<=n.at+window&&Math.hypot(this.trace.x-cx,this.trace.y-cy)<=r&&Math.hypot(p.x-cx,p.y-cy)<=r){
-     out.push(this.settle(n,t-n.at,'TRACE',t));continue;
+     out.push(this.settle(n,t-n.at,'TRACE',t,this.trace.coverage.fraction(n.id)));continue;
     }
    }
    if(t>n.at+window+(n.type==='pulse'||n.type==='trace'?GRACE:0)&&flow?.n.id!==n.id)out.push(this.settle(n,null,'TIMEOUT',t));
