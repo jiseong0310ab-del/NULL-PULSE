@@ -366,8 +366,11 @@ function frame(ts) {
   if (run) t = Math.max(run.t, conductor?.playing ? t : run.t);
   if (conductor?.playing && t >= TRACK.endAt + 1.5 && mode === 'watch') { pause(); tag('■ END', false); }
   const s = { track: TRACK, flash, clearT: TRACK.clearAt, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, lastHitT: run?.lastHitT };
-  const inversion = TRACK.tempo.posToSec(...TRACK.presentation.invertAt);
-  if (flash && !s.reduced && t >= inversion) s.invertUntil = inversion + 0.055;
+  const invertAt = TRACK.presentation?.invertAt;
+  if (flash && !s.reduced && Array.isArray(invertAt)) {
+    const inversion = TRACK.tempo.posToSec(...invertAt);
+    if (t >= inversion) s.invertUntil = inversion + 0.055;
+  }
   if (run) Object.assign(s, { notes: run.rhythm.visible(t), player: run.player, mercyUntil: run.keeper.mercyUntil,
     hud: { score: run.score, combo: run.rhythm.combo, accuracy: run.rhythm.accuracy, integrity: run.keeper.integrityLeft, integrityMax: SCORING.integrity,
       dash: run.charge(t), difficulty: `PREVIEW ${variant.label}`, feedback } });

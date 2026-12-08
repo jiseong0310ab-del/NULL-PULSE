@@ -7,6 +7,7 @@
 // Multi-Asset Architecture (zero single-image reuse):
 //   keyart   assets/art/phantom-keyart.jpg  (1:1  flagship album jacket illustration)
 //   stage    assets/art/phantom-stage.jpg   (3:4  serene full-figure in-game architectural plate)
+//   vocal    assets/art/phantom-vocal.png   (3:4  true-alpha emotional portrait for vocal phrases)
 //   echo     assets/art/phantom-echo.png    (3:4  true-alpha RGBA divergent eyes-closed memory echo)
 //   poster   assets/art/phantom-poster.jpg  (4:5  intimate editorial close-up for collectible poster)
 //   climax   assets/art/phantom-climax.jpg  (3:4  prismatic convergence scene for FALSE MEMORY climax)
@@ -32,9 +33,16 @@ let modeOverride = null;
 const PLATE_FILES = Object.freeze({
   keyart: 'phantom-keyart.jpg',
   stage: 'phantom-stage.jpg',
+  vocal: 'phantom-vocal.png',
   echo: 'phantom-echo.png',
   poster: 'phantom-poster.jpg',
   climax: 'phantom-climax.jpg',
+  room: 'phantom-room.jpg',
+  recall: 'phantom-room-recall.jpg',
+  station: 'phantom-station.jpg',
+  memory01: 'phantom-memory-01.jpg',
+  memory02: 'phantom-memory-02.jpg',
+  memory03: 'phantom-memory-03.jpg',
 });
 
 const plates = {};
@@ -62,7 +70,8 @@ export function onPhantomReady(fn) {
 
 export function preloadPhantomPlates() {
   if (typeof Image === 'undefined') return;
-  for (const name of Object.keys(PLATE_FILES)) loadPlate(name);
+  // The core set drives the cover and result screen. Scene plates load on demand.
+  for (const name of ['keyart', 'stage', 'vocal', 'echo', 'poster', 'climax']) loadPlate(name);
 }
 
 export function phantomPlate(name) {
@@ -166,10 +175,43 @@ function vocalState(m, t) {
     if (t <= v.end + 0.35) pitch = clamp((v.midi - 56) / 22, 0, 1);
   }
   let inPhrase = false;
+  let envelope = 0;
   for (const ph of m.phrases ?? []) {
-    if (t >= ph.t0 - 0.1 && t <= ph.t1 + 0.2) { inPhrase = true; break; }
+    if (t >= ph.t0 - 0.1 && t <= ph.t1 + 0.2) inPhrase = true;
+    const attack = ease(clamp((t - ph.t0) / 0.35, 0, 1));
+    const release = ease(clamp((ph.t1 - t) / 0.35, 0, 1));
+    envelope = Math.max(envelope, attack * release);
   }
-  return { pulse, pitch, inPhrase };
+  return { pulse, pitch, inPhrase, envelope };
+}
+
+const MEMORY_PLATES = ['memory01', 'memory02', 'memory03'];
+
+export function phantomMemoryPlate(index) {
+  return phantomPlate(MEMORY_PLATES[index % MEMORY_PLATES.length]);
+}
+
+const SCENE_PLATES = Object.freeze({ rewind: 'station', room: 'room', 'deja-vu': 'recall' });
+
+/** Quiet location plate underneath the scene furniture; nothing reads or writes gameplay state. */
+export function drawPhantomLocation({ ctx, rect, t, sec, m, calm, motion, low }) {
+  if (!isPhantomMode() || low || t < 0 || !Object.hasOwn(SCENE_PLATES, sec?.id)) return false;
+  const img = phantomPlate(SCENE_PLATES[sec.id]);
+  if (!img || rect.w <= 0 || rect.h <= 0) return false;
+  const start = m.at(sec.from), end = m.at(sec.to + 1);
+  const fade = motion ? ease(clamp(Math.min(t - start, end - t) / 0.85, 0, 1)) : 1;
+  const alpha = 0.13 * clamp(calm, 0, 1) * fade;
+  if (alpha < 0.008) return false;
+
+  // Cover without stretching. Cap the luminance change on both orientations.
+  const scale = Math.max(rect.w / img.naturalWidth, rect.h / img.naturalHeight);
+  const sw = rect.w / scale, sh = rect.h / scale;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh,
+    rect.l, rect.t, rect.w, rect.h);
+  ctx.restore();
+  return true;
 }
 
 /**
@@ -183,6 +225,7 @@ export function drawPhantomStage(k) {
   const stageImg = phantomPlate('stage');
   const echoImg = phantomPlate('echo');
   const climaxImg = phantomPlate('climax');
+  const vocalImg = low ? null : phantomPlate('vocal');
   const { align, perfectPulse, combo } = playerResonance(s, t);
   const vocal = vocalState(m, t);
 
@@ -284,6 +327,10 @@ export function drawPhantomStage(k) {
   const sAlpha = clamp(stageAlpha * calm * (1 + align * 0.16), 0, maxCeil);
   const cAlpha = clamp((id === 'false-memory' ? 0.36 : 0.30) * climaxMix * calm * (1 + align * 0.18 + combo * 0.08), 0, maxCeil);
   const eAlpha = clamp(echoAlpha * calm, 0, id === 'exposure' ? 0.048 : 0.30);
+  // Crossfade within the existing stage alpha budget, never above the note/hazard layer.
+  const vocalMix = vocalImg && ['room', 'deja-vu', 'latent'].includes(id)
+    ? clamp(vocal.envelope * (motion ? 0.55 + 0.30 * vocal.pulse : 0.65), 0, 0.85)
+    : 0;
   if (sAlpha <= 0.008 && cAlpha <= 0.008 && eAlpha <= 0.008) return true;
 
   // 3:4 portrait frame anchored cleanly in lower-center arena breathing space
@@ -323,8 +370,8 @@ export function drawPhantomStage(k) {
   }
 
   // 2) Primary figure (`stage`) — supports darkroom bottom-up wipe (REWIND) and horizontal slices (FADE)
-  if (stageImg && sAlpha > 0.008) {
-    if (sliceDissolve > 0.04 && !low && motion) {
+  if ((stageImg || (vocalImg && vocalMix > 0)) && sAlpha > 0.008) {
+    if (stageImg && sliceDissolve > 0.04 && !low && motion) {
       const bands = 7;
       const bh = targetH / bands;
       const sbh = stageImg.naturalHeight / bands;
@@ -351,8 +398,14 @@ export function drawPhantomStage(k) {
         ctx.clip();
       }
       ctx.globalCompositeOperation = 'multiply';
-      ctx.globalAlpha = sAlpha;
-      ctx.drawImage(stageImg, px, py, targetW, targetH);
+      if (stageImg) {
+        ctx.globalAlpha = sAlpha * (1 - vocalMix);
+        ctx.drawImage(stageImg, px, py, targetW, targetH);
+      }
+      if (vocalImg && vocalMix > 0.008) {
+        ctx.globalAlpha = sAlpha * vocalMix;
+        ctx.drawImage(vocalImg, px, py, targetW, targetH);
+      }
       ctx.restore();
     }
   }
