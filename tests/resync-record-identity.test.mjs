@@ -32,3 +32,28 @@ test('identity changes with gameplay inputs, not title/theme/presentation',async
  assert.notEqual(base,key(track,{...d,chart:d.chart.map((n,i)=>n.hazard&&i===d.chart.findIndex(e=>e.hazard)?{...n,tHit:n.tHit+.001}:n)}));
  assert.notEqual(base,key(track,{...d,chartVersion:d.chartVersion+'-new'}));
 });
+
+import {performResync} from '../src/engine/rhythm/reference-player.js';
+import {arenaRect} from '../src/chart/geometry.js';
+import {createResyncStore} from '../src/engine/rhythm/records.js';
+test('six actual full-chart runs round-trip through versioned records and backup restore',async()=>{
+ const make=()=>{const data=new Map();return createResyncStore(()=>({get length(){return data.size;},key:i=>[...data.keys()][i]??null,getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)}));};
+ const store=make(),restored=make(),expected=[];
+ for(const id of ['lost-signal','afterlight']){
+  const track=releaseResync(await trackById(id).load());
+  for(const d of track.difficulties){
+   const {result}=performResync({...track,chart:d.chart,rhythm:d.rhythm,rhythmRules:d.rhythmRules},arenaRect(390,664),{hazards:true});
+   assert.equal(result.cleared,true);assert.equal(result.mode,'stage');assert.equal(result.hits,0);
+   const saved=store.put(id,d.id,result,d.recordIdentity,d);
+   assert.equal(saved.status,'saved',id+' '+d.id);assert.equal(saved.newBest,true);
+   expected.push({id,d,result});
+  }
+ }
+ const backup=JSON.parse(JSON.stringify(store.exportBackup()));
+ assert.equal(backup.entries.length,6);assert.equal(backup.issues.length,0);
+ assert.equal(restored.importBackup(backup,{dryRun:false}).status,'restored');
+ for(const {id,d,result} of expected){
+  const r=restored.get(id,d.id,d.recordIdentity,d);
+  assert.equal(r.score,result.score);assert.deepEqual(r.counts,result.counts);assert.equal(r.medals.noHit,true);
+ }
+});
