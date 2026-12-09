@@ -8,9 +8,9 @@
 //   INTRO      SIGNAL ACQUISITION   negative space → asymmetric. A heavy arc is assembled note by note.
 //   BUILD      SYSTEM FORMATION     diagonal → fragmented. Objects dock, frames contract, pink arrives.
 //   DROP       SIGNAL RUPTURE       carrier engraving → raised reflection → ascending terraces.
-//   BREAKDOWN  PAPER VOID           its own paper-ground poster: ink disc, halftone, one piano staff.
-//   FINAL      TOTAL DECONSTRUCTION fragmented → centripetal → peak → collapse.
-//   OUTRO      TRANSMISSION END     letters and arc break into pixels; the last frame is a poster.
+//   BREAKDOWN  PAPER VOID           paper-ground inverted carrier, then quiet reconstruction.
+//   FINAL      TOTAL DECONSTRUCTION fragmented carrier → joined plate → C7 crown → release.
+//   OUTRO      TRANSMISSION END     motif contracts to a single final F5 engraving.
 //
 // Motion rules by instrument (all from score.js, never from the frame clock):
 //   melody → assembles (arc segments, letter modules)      kick  → anticipation + overshoot of the hero
@@ -37,13 +37,14 @@ function music(tempo) {
   let m = scores.get(tempo);
   if (!m) {
     const at = pos => tempo.beatToSec(pos / 4);
-    const drums = buildScore().drums, times = list => list.map(x => at(x.pos)).sort((a, b) => a - b);
+    const score = buildScore(), drums = score.drums, times = list => list.map(x => at(x.pos)).sort((a, b) => a - b);
     m = {
       notes: MELODY.map(n => ({ t: at(n.pos), end: at(n.pos + n.len), midi: n.midi, name: noteName(n.midi) })).sort((a, b) => a.t - b.t),
       kicks: times(drums.kick), snares: times(drums.snare.filter(x => !x.roll)), rolls: times(drums.snare.filter(x => x.roll)),
       crashes: times(drums.crash), at: (bar, step = 0) => tempo.posToSec(bar, step),
     };
     m.noteTimes = m.notes.map(n => n.t);
+    m.harmony = new Map(score.lead.filter(n => n.voice === 'harmony').map(n => [at(n.pos), n.midi]));
     scores.set(tempo, m);
   }
   return m;
@@ -140,22 +141,6 @@ const assemble = (u, seed, spread = 70) => (gi, pi) => {
   const b = V.backOut(q, 2.2), j = 1 - b;
   return { dx: (hash(seed, gi, pi) - 0.5) * spread * j, dy: (hash(seed + 1, gi, pi) - 0.5) * spread * j, s: 0.35 + 0.65 * b };
 };
-/** Modules shrink to pixels and drift onto a coarse grid. */
-const pixelate = (u, seed, grid = 14) => (gi, pi, p) => {
-  const q = clamp((u - hash(seed + gi, pi, 9) * 0.5) / 0.5, 0, 1);
-  if (q >= 1) return null;
-  const tx = (Math.round((p.cx + (hash(seed, gi, pi) - 0.5) * 120) / grid) * grid - p.cx) * ease(q);
-  const ty = (Math.round((p.cy + 40 + hash(seed + 2, gi, pi) * 120) / grid) * grid - p.cy) * ease(q);
-  return { dx: tx, dy: ty, s: lerp(1, 0.16, ease(q)), a: q > 0.85 ? (1 - q) / 0.15 : 1 };
-};
-/** Snare cut: modules above/below the slit slide apart, held for the first part of the hit. */
-const sliceOnSnare = (k, amount = 12) => {
-  const age = k.snare.age;
-  if (!k.motion || age > 0.14) return null;
-  const a = amount * (1 - V.smooth(age / 0.14));
-  return (gi, pi, p) => ({ dx: p.row < 2.5 ? -a : a });
-};
-
 function readout(k, lines, x, y, { align = 'left', alpha = 0.7, color = k.fg } = {}) {
   lines.forEach((line, i) => M.micro(k.ctx, line, x, y + i * 11, { size: 7, align, alpha: alpha * k.calm, color, weight: 700 }));
 }
@@ -336,97 +321,22 @@ const SCENES = {
 
   // ============================================================ BREAKDOWN — PAPER VOID
   breakdown(k) {
-    const { ctx, rect, t, m, span, calm, W, H, barIn, spb, beat, sec } = k;
-    const editorial = barIn >= 4;
-    const breathe = 1 + k.bass * 0.03 + (k.motion ? 0.012 * Math.sin(k.bf * Math.PI / 2) : 0);
-    // halftone falls from the lower-left corner
-    S.halftone(ctx, rect.l, rect.t + rect.h * 0.48, rect.w * 0.7, rect.h * 0.52, { cell: 8, color: INK, from: 3, alpha: 0.55 * calm, dpr: k.st.dpr });
-    // the ink disc, with its pink plate slipped out of register
-    const disc = editorial
-      ? { x: rect.l + rect.w * 0.18, y: rect.b - rect.h * 0.16, r: span * 0.5 }
-      : { x: rect.r - rect.w * 0.12, y: rect.t + rect.h * 0.27, r: span * 0.44 };
-    const slip = k.motion ? 10 + 4 * Math.sin(k.bf * Math.PI / 4) : 10;
-    S.signalField(ctx, rect, W, H, c => { c.moveTo(disc.x + slip + disc.r * breathe, disc.y + slip * 0.8); c.arc(disc.x + slip, disc.y + slip * 0.8, disc.r * breathe, 0, TAU); }, { alpha: calm, inner: 0.32 });
-    S.disc(ctx, disc.x, disc.y, disc.r * breathe, INK, calm);
-    S.band(ctx, disc.x, disc.y, disc.r * 1.18, 2, 0, TAU, INK, 0.6 * calm);
-    M.arc(ctx, disc.x, disc.y, disc.r * 1.3, 0, TAU, { alpha: 0.5 * calm, ticks: 6, tickLen: 6, majorEvery: 5, width: 0.01, color: INK });
-    // a single piano staff in open space
-    const playX = rect.l + rect.w * 0.3, pps = rect.w * 0.2, base = editorial ? rect.t + rect.h * 0.62 : rect.t + rect.h * 0.66;
-    const yOf = midi => base - (midi - 82) * 3.6;
-    ctx.save(); ctx.fillStyle = INK;
-    for (let i = 0; i < 5; i++) { ctx.globalAlpha = 0.35 * calm; ctx.fillRect(rect.l, base + (i - 2) * 12, rect.w, 1); }
-    ctx.globalAlpha = 0.8 * calm; ctx.fillRect(playX, base - 60, 2, 120);
-    const from = lastIndex(m.noteTimes, t - 2.4) + 1, to = lastIndex(m.noteTimes, t + 3.6);
-    let sounding = null;
-    for (let i = Math.max(0, from); i <= to; i++) {
-      const n = m.notes[i], x0 = playX + (n.t - t) * pps, x1 = playX + (n.end - t) * pps, y = yOf(n.midi), on = n.t <= t && t < n.end;
-      if (on) sounding = n;
-      ctx.globalAlpha = (on ? 1 : n.end <= t ? 0.35 : 0.7) * calm;
-      if (n.t > t) { ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 0.5, y - 2.5, Math.max(3, x1 - x0 - 3), 5); }
-      else ctx.fillRect(x0, y - 2.5, Math.max(3, x1 - x0 - 3), 5);
-    }
-    ctx.restore();
-    if (sounding) M.micro(ctx, sounding.name, playX + 6, yOf(sounding.midi) - 8, { size: 9, weight: 800, alpha: calm, color: INK });
-    M.micro(ctx, 'PIANO / MOTIF S INVERTED', playX + 6, base - 52, { size: 7, alpha: 0.85 * calm, color: INK, weight: 700 });
-
-    if (!editorial) {
-      // ---------------- NEGATIVE SPACE: words alone in the white
-      for (const [word, y] of [['NO CARRIER', rect.t + rect.h * 0.08], ['RETRYING', rect.t + rect.h * 0.4]]) {
-        const ev = textEvent(k, word);
-        if (!ev) continue;
-        const a = Math.min(1, ev.u / 0.2) * (ev.life > 0.85 ? (1 - ev.life) / 0.15 : 1);
-        const size = T.fit(word, rect.h * 0.075, rect.w * 0.55);
-        T.draw(ctx, word, rect.l + 20, y, { size, color: INK, alpha: a * calm, part: k.motion ? assemble(ev.u / spb * 1.5, word.length) : null });
-        M.micro(ctx, `${ev.e.at[0]}.${ev.e.at[1]}  SIGNAL STATE`, rect.l + 20, y - 6, { size: 7, alpha: 0.8 * a * calm, color: INK, weight: 700 });
-      }
-      readout(k, [`RETRY ${String(barIn + 1).padStart(2, '0')}`, `NOISE FLOOR -${(48 - k.p * 12).toFixed(0)}dB`], rect.r - 20, rect.b - 40, { align: 'right', color: INK });
-    } else {
-      // ---------------- EDITORIAL: ECHO set huge, a transmission log in columns
-      const size = T.fit('ECHO', rect.h * 0.3, rect.w * 1.08, { aspect: 0.8 });
-      const ev = textEvent(k, 'ECHO');
-      T.draw(ctx, 'ECHO', rect.l - 6, rect.t + 22, { size, aspect: 0.8, color: INK, alpha: calm, mode: 'stencil', gap: 4, part: ev && k.motion ? assemble(ev.u / spb, 33, 90) : sliceOnSnare(k) });
-      ctx.save(); ctx.fillStyle = INK; ctx.globalAlpha = calm;
-      ctx.fillRect(rect.l, rect.t + 30 + size, rect.w, 4); ctx.fillStyle = SIGNAL; ctx.fillRect(rect.l, rect.t + 36 + size, rect.w * 0.28, 4); ctx.restore();
-      const log = ['TX 33.0  ECHO RECEIVED', 'TX 33.2  CARRIER 0.12', 'TX 34.0  PHASE DRIFT', 'TX 34.3  RETRY', 'TX 35.0  RECONNECT', 'TX 35.2  BUFFER OK', 'TX 36.0  HANDSHAKE', 'TX 36.3  SYNC'];
-      const lines = clamp(2 + Math.floor((t - sec.start - spb * 16) / spb), 0, log.length);
-      log.slice(0, lines).forEach((line, i) => M.micro(ctx, line, rect.l + 20 + (i % 2) * rect.w * 0.48, rect.t + size + 58 + Math.floor(i / 2) * 12, { size: 8, color: INK, alpha: 0.9 * calm, weight: 700 }));
-      const rc = textEvent(k, 'RECONNECT');
-      if (rc) T.draw(ctx, 'RECONNECT'.slice(0, Math.floor(rc.u * 14)), rect.r - 10, rect.b - rect.h * 0.3, { size: rect.h * 0.06, align: 'right', color: INK, alpha: calm });
-      // the structure returns in ink over bars 35–36
-      const back = clamp((beat.bar - 35 + (beat.beatFloat % 4) / 4) / 2, 0, 1);
-      if (back > 0) S.donut(ctx, k.cx, k.cy, span * 0.3, span * 0.05, { n: 6, fill: 0.7, rot: Math.floor(k.bf) * Math.PI / 6, color: INK, alpha: back * calm, keep: back, seed: 4 });
-    }
+    // The negative print is a quiet memory of the carrier, not a second hero object.
+    const from = k.t < k.m.at(33) ? 29 : 33;
+    lateCarrier(k, from, from + 4, 'paper');
   },
 
   // ============================================================ FINAL DROP — TOTAL DECONSTRUCTION
   final(k) {
-    const { ctx, t, sec, spb, beat, m } = k;
-    k.st.band.top = SIGNAL; k.st.band.bottom = SIGNAL;
-    const bar44 = clamp((t - (sec.end - spb * 4)) / (spb * 4), 0, 1);
-    if (bar44 > 0 && k.motion) { // collapse: the layout tilts and slips on bar 44
-      ctx.translate(k.cx, k.cy); ctx.rotate(-0.09 * ease(bar44)); ctx.scale(1 + 0.05 * bar44, 1 + 0.05 * bar44); ctx.translate(-k.cx, -k.cy);
-    }
-    if (beat.bar < 41) finalFragmented(k);
-    else finalCentripetal(k, bar44);
-    rupture(k, m.snares, k.cx, k.cy, { count: 16 });
-    rupture(k, m.crashes, k.cx, k.cy, { count: 30, life: 0.9, speed: 1.1, big: true });
-    glitchOn(k, k.snare, 13);
-    glitchOn(k, k.kick, 5, 0.05);
+    if (k.t < k.m.at(45)) { k.st.band.top = SIGNAL; k.st.band.bottom = SIGNAL; }
+    const from = k.t < k.m.at(41) ? 37 : 41;
+    lateCarrier(k, from, from + 4, 'final');
   },
 
   // ============================================================ OUTRO — TRANSMISSION END
   outro(k) {
-    const { ctx, rect, span, calm, p, W, fg } = k;
-    const decay = p ** 1.5; // the poster holds, then lets go
-    // the intro arc returns, heavy, and breaks into squares
-    const R = Math.min(W * 0.78, rect.h * 0.66), ox = rect.l - 6, oy = rect.b - rect.h * 0.04;
-    signalArc(k, { from: k.m.at(1), to: k.m.at(9), ox, oy, R, a0: -Math.PI * 0.5, a1: 0, maxW: span * 0.15, alpha: calm, pix: decay, tip: false });
-    // SIGNAL dissolves into pixels on a coarse grid
-    const size = T.fit('SIGNAL', rect.h * 0.24, rect.w * 0.92);
-    T.draw(ctx, 'SIGNAL', k.cx, rect.t + rect.h * 0.16, { size, align: 'center', color: fg, alpha: calm, mode: 'stencil', gap: 3, part: k.motion ? pixelate(decay * 1.2, 5) : null });
-    S.donut(ctx, k.cx, k.cy + rect.h * 0.08, span * 0.24 * (1 - decay * 0.7), span * 0.05, { n: 6, fill: 0.7, rot: Math.floor(k.bf) * Math.PI / 6, color: fg, alpha: (1 - decay) * calm, keep: 1 - decay, seed: 8 });
-    const left = Math.max(1, 4 - k.barIn);
-    readout(k, [`TRANSMISSION ${String(Math.round((1 - decay) * 100)).padStart(3, '0')}%`, `MOTIF S ${'#'.repeat(left)}${'.'.repeat(4 - left)}`], rect.r - 20, rect.b - 40, { align: 'right' });
+    const from = k.t < k.m.at(46) ? 45 : k.t < k.m.at(47) ? 46 : 47;
+    lateCarrier(k, from, from + 1, 'outro');
   },
 };
 
@@ -593,63 +503,93 @@ function dropRaisedCarrier(k, firstBar) {
   ctx.restore();
 }
 
-// ------------------------------------------------------------------ FINAL presets
-function finalFragmented(k) {
-  const { ctx, rect, span, calm, W, H, fg, beat } = k;
-  const phrase = beat.bar < 39 ? 0 : 1; // re-composed on the crash at 39
-  const corner = phrase ? [rect.r, rect.t] : [rect.l, rect.b];
-  // layers react to the same kick a few ms apart (follow-through)
-  const lay = [0, 0.04, 0.08].map(dly => (k.motion ? V.kickBody(V.delayed(k.kick, dly), 0.08) : 0));
-  S.signalField(ctx, rect, W, H, c => { c.moveTo(corner[0] + W * 0.86 * (1 + lay[0]), corner[1]); c.arc(corner[0], corner[1], W * 0.86 * (1 + lay[0]), 0, TAU); }, { alpha: calm, inner: 0.34 });
-  // a huge white arc crossing the whole field
-  const ax = phrase ? rect.l - W * 0.3 : rect.r + W * 0.3, ay = phrase ? rect.b + H * 0.1 : rect.t - H * 0.05;
-  S.band(ctx, ax, ay, W * 0.95 * (1 + lay[1]), span * 0.09, 0, TAU, fg, calm);
-  S.band(ctx, ax, ay, W * 0.78 * (1 + lay[1]), 3, 0, TAU, fg, calm);
-  // crossing lines
-  ctx.save(); ctx.fillStyle = fg; ctx.globalAlpha = 0.8 * calm;
-  ctx.translate(k.cx, k.cy); ctx.rotate(phrase ? 0.5 : -0.5); ctx.fillRect(-W, -1, W * 2, 2); ctx.rotate(phrase ? -1.2 : 1.2); ctx.fillRect(-W, -1, W * 2, 2);
-  ctx.restore();
-  S.checker(ctx, phrase ? rect.l + 14 : rect.r - 14 - 7 * 14, rect.t + rect.h * 0.42, 7, 4, 14, { color: fg, alpha: calm, step: Math.floor(k.bf * 2), holes: 0.2, seed: 3 });
-  // lettering fragments: four brand words, each partly present, each on its own delay
-  const words = [['NULL', 0.06, 0.05, 0.27], ['ERROR', 0.5, 0.58, 0.15], ['ZERO', 0.04, 0.72, 0.12], ['PULSE', 0.42, 0.25, 0.2]];
-  words.forEach(([w, fx, fy, fs], i) => {
-    const size = rect.h * fs, x = rect.l + rect.w * (phrase ? 1 - fx - 0.4 : fx), y = rect.t + rect.h * fy + lay[2] * 60;
-    const keepParts = (gi, pi) => (hash(i * 7 + gi, pi, Math.floor(k.bf / 2)) < 0.82 ? { dx: (hash(i, gi, pi) - 0.5) * lay[2] * 120 } : null);
-    T.draw(ctx, w, x, y, { size, color: i === 1 ? SIGNAL : fg, alpha: calm, mode: i === 3 || i === 1 ? 'wire' : i === 2 ? 'stencil' : 'fill', lineWidth: i === 1 ? 2 : 1.5, gap: 3, part: k.motion ? keepParts : null });
-  });
-  // LOST SIGNAL split on the final impact
-  const split = textEvent(k, 'LOST SIGNAL');
-  if (split) {
-    const size = T.fit('LOST SIGNAL', rect.h * 0.16, rect.w * 0.98), off = k.motion ? 40 * Math.exp(-split.u / 0.25) : 0;
-    T.draw(ctx, 'LOST SIGNAL', k.cx, k.cy - size / 2, { size, align: 'center', color: fg, alpha: calm * (1 - split.life), part: (gi, pi, p) => ({ dx: p.row < 2.5 ? -off : off }) });
-  }
-  M.micro(ctx, `FINAL / ${String(beat.bar - 36).padStart(2, '0')} / LAYERS 07`, rect.l + 20, rect.b - 30, { size: 8, color: fg, alpha: calm, weight: 800 });
-}
+// ------------------------------------------------------------------ T01C: negative print, reassembly, dissolution
+/** One score-shaped plate; time, duration and pitch are the only musical coordinates.
+ * Old-section transition samples are clamped so future percussion cannot move the outgoing scene.
+ */
+function lateCarrier(k, first, last, mode) {
+  const { ctx, rect, m, span, fg } = k;
+  const paper = mode === 'paper', final = mode === 'final', end = mode === 'outro' || mode === 'clear';
+  const climax = final && first === 41;
+  const motion = k.motion && !k.low, rich = motion && k.rich;
+  const calm = clamp(safeNum(k.calm, 1), 0, 1);
+  const from = m.at(first), to = m.at(last);
+  const t = clamp(k.t, from, to);
+  const notes = m.notes.slice(lastIndex(m.noteTimes, from - 1e-6) + 1,
+    lastIndex(m.noteTimes, to - 1e-6) + 1);
+  // Paper void prints a miniature negative; the returned carrier occupies more width.
+  const margin = paper ? .25 : end ? (first === 48 ? .44 : .25) : .12;
+  const left = rect.l + rect.w * margin, right = rect.r - rect.w * margin;
+  const xAt = time => lerp(left, right, clamp((time - from) / (to - from), 0, 1));
+  const cy = rect.t + rect.h * (paper ? .53 : .51);
+  const height = Math.min(rect.h * (paper ? .12 : end ? .13 : .32),
+    span * (paper ? .24 : end ? .22 : .60));
+  const pitch = midi => clamp((midi - 60) / 36, 0, 1);
+  // B29 inversion faces downward; B33–36 recovers the upward carrier. B39 crash
+  // starts registration, not a flash. The B36.14 gap has no cursor or moving seam.
+  const sign = paper && first === 29 ? -1 : 1;
+  const quiet = paper && first === 33 && t >= m.at(36, 14);
+  const join = final && first === 37 ? (t < m.at(39) ? 0 :
+    motion ? V.smooth((t - m.at(39)) / .45) : 1) : 1;
+  const release = climax ? (motion ? V.smooth((t - m.at(44)) / (to - m.at(44))) :
+    (t >= m.at(44) ? 1 : 0)) : 0;
+  const peak = climax ? notes.find(n => n.midi === 96) : null;
 
-function finalCentripetal(k, bar44) {
-  const { ctx, rect, span, calm, W, H, fg, beat, t, m, spb } = k;
-  const peak = t - m.at(43, 6), flare = peak >= 0 && peak < spb * 2 ? 1 - peak / (spb * 2) : 0;
-  // rings: white and deep pink alternating, stepping every half beat in opposite directions
-  const step = k.motion ? Math.floor(k.bf * 2) + V.hold((k.bf * 2) % 1, 5, V.backOut) : Math.floor(k.bf * 2);
-  const burst = flare && k.motion ? V.backOut(1 - flare) * 0.12 : 0;
-  const fall = bar44 && k.motion ? bar44 * bar44 : 0;
-  ctx.save(); ctx.beginPath(); ctx.rect(rect.l, rect.t, rect.w, rect.h); ctx.clip();
-  [[0.16, 0.06, 6], [0.27, 0.1, 3], [0.4, 0.07, 12], [0.53, 0.12, 4], [0.68, 0.05, 24]].forEach(([rf, wf, n], i) => {
-    const r = span * rf * (1 + burst + k.bass * 0.02), dir = i % 2 ? -1 : 1, pink = i % 2 === 1;
-    S.donut(ctx, k.cx, k.cy + fall * 120 * (i + 1) * 0.4, r, span * wf, { n, fill: 0.68, rot: dir * step * Math.PI / (n * 1.5), color: pink ? SIGNAL : fg, alpha: (pink ? S.DEEP * 1.4 : 1) * calm, keep: 1 - fall * 0.8, seed: i });
+  ctx.save();
+  ctx.beginPath(); ctx.rect(rect.l, rect.t, rect.w, rect.h); ctx.clip();
+  const word = paper ? (first === 29 ? 'VOID' : 'ECHO') : end ? 'SIGNAL' : 'LOST SIGNAL';
+  const size = T.fit(word, rect.h * (paper ? .09 : .115), rect.w * .72, { aspect: .72 });
+  T.draw(ctx, word, paper ? right : left, rect.t + rect.h * .11, {
+    size, align: paper ? 'right' : 'left', aspect: .72, color: fg,
+    mode: 'wire', alpha: .36 * calm, lineWidth: 1,
   });
-  ctx.restore();
-  // peak: pink spokes (full strength only outside the field)
-  if (flare) S.signalField(ctx, rect, W, H, c => { for (let i = 0; i < 24; i += 2) { const a = i * TAU / 24 + 0.1; c.moveTo(k.cx, k.cy); c.arc(k.cx, k.cy, Math.hypot(W, H), a, a + TAU / 24); c.closePath(); } }, { alpha: flare * calm, inner: 0.25 });
-  const np = textEvent(k, 'NULL//PULSE');
-  if (np) {
-    const size = T.fit('NULL//PULSE', rect.h * 0.16, rect.w * 0.98);
-    T.draw(ctx, 'NULL//PULSE', k.cx, k.cy - size / 2 + fall * 200, { size, align: 'center', color: fg, alpha: calm, mode: 'stencil', gap: 3, part: k.motion ? (gi, pi) => ({ dy: fall * hash(gi, pi) * 260, r: fall * (hash(pi, gi) - 0.5) }) : null });
-  } else {
-    const size = T.fit('SIGNAL', rect.h * 0.2, rect.w * 0.9);
-    T.draw(ctx, 'SIGNAL', k.cx, k.cy - size / 2, { size, align: 'center', color: fg, mode: 'wire', lineWidth: 1.5, alpha: 0.9 * calm });
+  ctx.globalAlpha = (end ? .10 : .15) * calm; ctx.strokeStyle = fg; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(left, cy); ctx.lineTo(right, cy); ctx.stroke();
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i], active = n.t <= t && t < n.end;
+    const elapsed = n.t <= t;
+    const x = xAt(n.t), xEnd = xAt(n.end);
+    const w = Math.max(0, xEnd - x - Math.min(1.5, (xEnd - x) * .22));
+    const h = height * (.20 + .80 * pitch(n.midi));
+    // Fragment displacement is bounded, fixed by authored pitch; at B39 they join.
+    const fracture = final && first === 37 ? (1 - join) * (i % 2 ? -1 : 1) * span * .045 : 0;
+    const fade = climax && n.t < m.at(44) ? 1 - .76 * release : 1;
+    const y = cy + fracture + (climax && n.t >= m.at(44) ? release * span * .035 : 0);
+    const seam = active ? 2 : 1;
+    ctx.globalAlpha = (active ? (paper ? .42 : .62) : elapsed ? .26 : .08) * fade * calm;
+    if (mode === 'clear') ctx.globalAlpha = .48 * calm;
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(x, y - sign * seam);
+    ctx.lineTo(x + w, y - sign * (seam + h * .18));
+    ctx.lineTo(x + w, y - sign * (seam + h));
+    ctx.lineTo(x + w * .15, y - sign * (seam + h * .78));
+    ctx.closePath(); ctx.fill();
+    // One crown seam is visible only during the actual C7 note; no crash-triggered peak.
+    if (peak === n && active) {
+      ctx.strokeStyle = safeAccent('#38BDF8', k.bg, fg, 3); ctx.globalAlpha = .36 * calm;
+      ctx.beginPath(); ctx.moveTo(x + w * .15, y - seam - h * .78);
+      ctx.lineTo(x + w, y - seam - h); ctx.stroke();
+    }
+    // During the harmonised climax only, the actual authored lead harmony is an
+    // understated secondary engraving below the same spine. Not an interactive note.
+    if (climax && rich && m.harmony.has(n.t)) {
+      const hh = height * (.12 + .26 * pitch(m.harmony.get(n.t)));
+      ctx.globalAlpha = .14 * fade * calm; ctx.strokeStyle = fg;
+      ctx.beginPath(); ctx.moveTo(x, y + hh * .65); ctx.lineTo(x + w, y + hh); ctx.stroke();
+    }
   }
-  M.micro(ctx, `PEAK C7 / ${String(beat.bar).padStart(2, '0')}.${beat.beat}`, k.cx, rect.b - 30, { size: 8, align: 'center', color: fg, alpha: calm, weight: 800 });
+  if (rich && !quiet && !end && t < to) {
+    const x = xAt(t);
+    ctx.globalAlpha = .25 * calm; ctx.strokeStyle = safeAccent('#38BDF8', k.bg, fg, 3);
+    ctx.beginPath(); ctx.moveTo(x, cy - height - 3); ctx.lineTo(x, cy + height + 3); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const caption = paper ? (quiet ? 'HOLD / NO NEW ATTACK' : first === 29 ? 'INVERTED / PIANO' : 'ECHO / RECONNECT')
+    : final ? (peak && t >= peak.t && t < peak.end ? 'C7 / PEAK' : first === 37 ? 'CARRIER / REASSEMBLY' : 'CARRIER / RELEASE')
+    : mode === 'clear' ? 'END OF TRANSMISSION / F5' : 'TRANSMISSION / ' + notes.length + ' SIGNAL';
+  M.micro(ctx, caption, left, rect.b - rect.h * .11, { size: 7, color: fg, alpha: .40 * calm, weight: 700 });
+  ctx.restore();
 }
 
 // ------------------------------------------------------------------ count-in and the last frame
@@ -660,20 +600,9 @@ function countIn(k) {
   readout(k, ['SYNC  CARRIER SEARCH', `${k.s.track.bpm} BPM / ${k.s.track.key}`], rect.l + 20, rect.t + 34);
 }
 
-/** The song ends on a composed poster: the full signal arc, the name, the last note. */
+/** Keep the clear poster compatible with the stage contract; the last F5 itself
+ * is the sole primary figure rather than rebuilding the intro arc on stage clear.
+ */
 function finalPoster(k) {
-  const { ctx, rect, span, W, H, fg, t, s } = k;
-  const age = Math.max(0, t - s.track.clearAt), u = k.motion ? ease(age / 0.8) : 1;
-  const R = Math.min(W * 0.78, rect.h * 0.66), ox = rect.l - 6, oy = rect.b - rect.h * 0.04;
-  const end = -Math.PI * 0.5 + Math.PI * 0.5 * u;
-  signalArc({ ...k, t: k.m.at(9), calm: 1 }, { from: k.m.at(1), to: k.m.at(9), ox, oy, R, a0: -Math.PI * 0.5, a1: end, maxW: span * 0.15, alpha: 1, tip: false });
-  S.signalField(ctx, rect, W, H, c => c.rect(rect.r - 4, rect.t + rect.h * 0.1, 40, rect.h * 0.35), { alpha: u });
-  ctx.save(); ctx.fillStyle = SIGNAL; ctx.globalAlpha = u; ctx.fillRect(ox + Math.cos(end) * R - 7, oy + Math.sin(end) * R - 7, 14, 14); ctx.restore();
-  const size = T.fit('SIGNAL', rect.h * 0.13, rect.w * 0.58);
-  T.draw(ctx, 'LOST', rect.r - 12, rect.t + rect.h * 0.1, { size: size * 1.2, align: 'right', color: fg, alpha: u });
-  T.draw(ctx, 'SIGNAL', rect.r - 12, rect.t + rect.h * 0.1 + size * 1.2 + 8, { size, align: 'right', color: fg, mode: 'stencil', gap: 3, alpha: u });
-  S.cropMarks(ctx, rect.l + 8, rect.t + 8, rect.w - 16, rect.h - 16, 18, { width: 2, color: fg, alpha: 0.8 * u, out: 0 });
-  readout({ ...k, calm: 1 }, ['TR.01  LOST SIGNAL', 'END OF TRANSMISSION', 'LAST NOTE F5  01:28.6'], rect.r - 12, rect.t + rect.h * 0.1 + size * 2.2 + 26, { align: 'right', alpha: u });
-  const tx = textEvent(k, 'SIGNAL LOST // STAGE CLEAR');
-  if (tx) M.micro(ctx, 'SIGNAL LOST // STAGE CLEAR'.slice(0, Math.floor(tx.u * 26)), rect.l + 20, rect.t + 24, { size: 11, weight: 800, color: fg });
+  lateCarrier(k, 48, 49, 'clear');
 }

@@ -13,7 +13,7 @@ class MockPath2D {
   ellipse(...v) { assert.ok(v.every(Number.isFinite)); }
   closePath() {}
 }
-function sample(t, { low = false, reduced = false, calm = 1, W = 390, H = 664 } = {}) {
+function sample(t, { low = false, reduced = false, calm = 1, W = 390, H = 664, scene = sec } = {}) {
   const rect = { l: 12, t: 28, r: W - 12, b: H - 28, w: W - 24, h: H - 56 };
   const ops = [], polygons = [], stack = [];
   let path = [], clips = 0;
@@ -37,10 +37,10 @@ function sample(t, { low = false, reduced = false, calm = 1, W = 390, H = 664 } 
   };
   ctx.stroke = p => record(p ? 'glyphStroke' : 'stroke');
   for (const n of ['translate','rotate','scale','fillRect','strokeRect','fillText']) ctx[n] = (...v) => record(n,v);
-  const st = { W,H,cx:W/2,cy:H/2,calm,motion:!reduced,rich:!low&&!reduced,low,spb:tempo.spb(0),scheme:{fg:'#FFFFFF',bg:'#09090B'},band:{},glitch:0 };
+  const st = { W,H,cx:W/2,cy:H/2,calm,motion:!reduced,rich:!low&&!reduced,low,spb:tempo.spb(0),scheme:scene.id==='breakdown'?{fg:'#09090B',bg:'#FFFFFF'}:{fg:'#FFFFFF',bg:'#09090B'},band:{},glitch:0 };
   const prev = globalThis.Path2D;
   globalThis.Path2D = MockPath2D;
-  try { presentation.draw(ctx,rect,t,{track:{tempo,clearAt:at(48),chart:[]}},tempo.describe(t),null,[],st,sec); }
+  try { presentation.draw(ctx,rect,t,{track:{tempo,clearAt:at(48),chart:[]}},tempo.describe(t),null,[],st,scene); }
   finally { if (prev === undefined) delete globalThis.Path2D; else globalThis.Path2D = prev; }
   assert.equal(stack.length,0); assert.equal(clips,0); assert.equal(ctx.globalAlpha,1);
   return {ops,polygons,rect,glitch:st.glitch};
@@ -101,4 +101,61 @@ test('B28 F6 to E6 resolves once, holds outgoing plate, exact phrase boundaries 
   assert.equal(upper(sample(at(25))).length,notes(25).length);
   const old=sample(at(20,8),{reduced:true});
   assert.ok(old.ops.some(o=>o[0]==='fillText'&&o[1][0]==='FREQUENCY ENGRAVING'));
+});
+
+const section = (id,from,to) => ({id,from,to,start:at(from),end:at(to+1)});
+const paper = section('breakdown',29,36), final = section('final',37,44), outro = section('outro',45,48);
+const late = (bar,step,scene,options={}) => sample(at(bar,step),{scene,...options});
+const caption = result => result.ops.filter(o=>o[0]==='fillText').map(o=>o[1][0]);
+const highest = result => Math.min(...result.polygons.flatMap(p=>p.path.map(v=>v[1])));
+
+test('paper void inverts the actual phrase, reconnects and holds through the B36 gap',()=>{
+  const inv=late(29,6,paper,{reduced:true}), rec=late(33,6,paper,{reduced:true});
+  assert.equal(inv.polygons.length,notes(29).length);
+  assert.equal(rec.polygons.length,notes(33).length);
+  assert.ok(inv.polygons[0].path[2][1]>inv.polygons[0].path[0][1]);
+  assert.ok(rec.polygons[0].path[2][1]<rec.polygons[0].path[0][1]);
+  const gap=late(36,14,paper);
+  assert.ok(caption(gap).includes('HOLD / NO NEW ATTACK'));
+  assert.deepEqual(gap,late(36,15,paper));
+  assert.deepEqual(late(37,0,paper),late(37,1,paper));
+});
+
+test('final hook registers at B39, real C7 peak is distinct from crash and dissolves in B44',()=>{
+  const split=late(37,6,final,{reduced:true}), joined=late(39,0,final,{reduced:true});
+  assert.equal(split.polygons.length,notes(37).length);
+  assert.ok(split.polygons[0].path[0][1]!==split.polygons[1].path[0][1]);
+  assert.equal(joined.polygons[0].path[0][1],joined.polygons[1].path[0][1]);
+  const crash=late(43,0,final), peak=late(43,6,final), end=late(43,10,final);
+  assert.ok(!caption(crash).includes('C7 / PEAK'));
+  assert.ok(caption(peak).includes('C7 / PEAK'));
+  assert.ok(!caption(end).includes('C7 / PEAK'));
+  const i=notes(41).findIndex(n=>n.pos===stepOf(43,6));
+  assert.ok(peak.polygons[i].alpha>crash.polygons[i].alpha);
+  assert.ok(peak.polygons[i].path[2][1]<=highest(peak)+1e-9);
+  assert.ok(late(44,12,final).polygons[i].alpha<end.polygons[i].alpha);
+  assert.deepEqual(late(45,0,final),late(45,1,final));
+});
+
+test('outro uses authored 1/3/2/1 note counts, last F5 persists across clear',()=>{
+  for(const [bar,count] of [[45,1],[46,3],[47,2],[48,1]]) {
+    const r=late(bar,0,outro,{reduced:true});
+    assert.equal(r.polygons.length,count);
+  }
+  assert.deepEqual(late(48,0,outro),late(48,15,outro));
+  assert.ok(caption(late(48,0,outro)).includes('END OF TRANSMISSION / F5'));
+});
+
+test('late carrier finite clipped calm shapes, deterministic and low/reduced across four sizes',()=>{
+  for(const [W,H] of [[234,300],[320,418],[390,664],[430,900]]) {
+    for(const [bar,step,scene] of [[29,0,paper],[33,6,paper],[36,14,paper],[37,0,final],[39,0,final],[41,0,final],[43,6,final],[44,12,final],[45,0,outro],[46,6,outro],[47,3,outro],[48,0,outro]]) {
+      const opts={W,H,calm:.42}, full=late(bar,step,scene,opts), low=late(bar,step,scene,{...opts,low:true}), reduced=late(bar,step,scene,{...opts,reduced:true});
+      assert.deepEqual(full,late(bar,step,scene,opts)); assert.deepEqual(low,reduced);
+      assert.equal(full.glitch,0); assert.ok(full.ops.every(o=>o[0]!=='rotate'));
+      for(const p of full.polygons) {
+        assert.ok(p.alpha<=.62*.42+1e-9);
+        assert.ok(p.path.every(([x,y])=>x>=full.rect.l&&x<=full.rect.r&&y>=full.rect.t&&y<=full.rect.b));
+      }
+    }
+  }
 });
