@@ -356,7 +356,8 @@ export class SessionController {
           const sustainKey = feedback.id ?? feedback.group;
           if (sustainKey != null) this.mfx?.releaseSustain?.(this.audio, sustainKey);
         }
-        const tracePts = run?.rhythm?.trace?.group === feedback.group ? run.rhythm.trace.points : null;
+        // The engine clears active trace before dispatching its last checkpoint.
+        const tracePts = run?.rhythm?.groups?.get(feedback.group);
         const isTraceEnd = feedback.action === 'trace-point' && Boolean(tracePts && tracePts.at(-1)?.id === feedback.id);
         const hitPayload = isTraceEnd ? Object.freeze({ ...feedback, sustainEnd: true }) : feedback;
         if (typeof this.audio?.musicalHit === 'function') {

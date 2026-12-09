@@ -677,3 +677,93 @@ test('RM-01: dedicated gravity-well palette, anti-fatigue repeat modulation, and
   stopAll(abAudio);
 });
 
+
+test('B05 minimal A/B uses one short pitch-locked sine for all rhythm actions and terminal grades', () => {
+  stopAll();
+  const audio = createMockAudio();
+  audio.settings.sfxMode = 'minimal';
+  try {
+    for (const [action, rating, extra] of [
+      ['pulse','PERFECT',{}], ['flow','GREAT',{}], ['trace','PERFECT',{group:'g'}],
+      ['trace-point','GOOD',{group:'g',sustain:true}], ['trace-point','PERFECT',{group:'g',sustainEnd:true}],
+      ['hold','PERFECT',{}], ['hold','HOLD',{}], ['release','RELEASE',{}],
+      ['trace-point','MISS',{group:'g'}], ['pulse','BAD',{}],
+      ['node','PERFECT',{}], ['chain','GOOD',{link:true}], ['phase','PERFECT',{}],
+    ]) {
+      const event={id:'ab',action,rating,midi:69,...extra};
+      const before=audio.ctx.created.oscillators.length;
+      const now=audio.ctx.currentTime+=.1;
+      assert.equal(playMusicalHit(audio,event,{trackId:'afterlight',root:58}),true);
+      assert.equal(audio.ctx.created.oscillators.length,before+1,action+'/'+rating);
+      const osc=audio.ctx.created.oscillators.at(-1);
+      assert.equal(osc.type,'sine');
+      const hz=midiToHz(resolveNoteMidi(event,{trackId:'afterlight',root:58}));
+      assert.equal(osc.frequency.events[0].v,hz);
+      assert.equal(osc.frequency.events[1].v,hz);
+      assert.ok(osc.stoppedAt>now&&osc.stoppedAt<=now+.071);
+      assert.equal(audio.ctx.created.bufferSources.length,0);
+      assert.equal(audio.sustains.size,0);
+      assert.equal(sustains.size,0);
+    }
+  } finally { stopAll(audio); }
+});
+
+test('B05 mode switching releases TRACE/HOLD and keeps music and scheduler attached', () => {
+  stopAll();
+  const audio=new GameAudio({music:90,sfx:70,offset:0,sfxMode:'musical'});
+  audio.ctx=createMockAudioContext();
+  audio.sfx=audio.ctx.createGain();
+  let musicStops=0,metroStops=0;
+  const conductor=audio.conductor={dispose(){musicStops++;},pause(){musicStops++;}};
+  const scheduler=audio.scheduler={stop(){metroStops++;}};
+  try {
+    audio.musicalHit({id:'t0',action:'trace',group:'g',rating:'PERFECT',midi:69});
+    audio.musicalHit({id:'h0',action:'hold',rating:'PERFECT',midi:65});
+    assert.equal(audio.sustains.size,2);
+    const voices=[...audio.sustains.values()].flatMap(e=>e.voices);
+    assert.equal(audio.setSfxMode('musical'),false);
+    assert.equal(audio.sustains.size,2);
+    assert.equal(audio.setSfxMode('minimal'),true);
+    assert.equal(audio.sustains.size,0);
+    assert.equal(sustains.size,0);
+    assert.equal(audio.tones.size,0);
+    for(const voice of voices) {
+      assert.equal(voice.o.stopCalls,1);
+      assert.ok(voice.o.stoppedAt>audio.ctx.currentTime);
+      assert.equal(voice.isReleasing,true);
+    }
+    assert.equal(audio.conductor,conductor);
+    assert.equal(audio.scheduler,scheduler);
+    assert.equal(musicStops,0);
+    assert.equal(metroStops,0);
+    const before=audio.ctx.created.oscillators.length;
+    audio.musicalHit({id:'t1',action:'trace-point',group:'g',rating:'PERFECT',sustainEnd:true,midi:72});
+    assert.equal(audio.ctx.created.oscillators.length,before+1);
+    assert.equal(audio.sustains.size,0);
+    assert.equal(audio.setSfxMode('musical'),true);
+    audio.musicalHit({id:'t2',action:'trace',group:'g2',rating:'PERFECT',midi:69});
+    assert.equal(audio.sustains.size,1);
+    audio.musicalHit({id:'t3',action:'trace-point',group:'g2',rating:'PERFECT',sustainEnd:true,midi:72});
+    assert.equal(audio.sustains.size,0);
+    audio.musicalHit({id:'h1',action:'hold',rating:'PERFECT',midi:65});
+    assert.equal(audio.sustains.size,1);
+    audio.pause();
+    assert.equal(audio.sustains.size,0);
+    assert.equal(audio.tones.size,0);
+  } finally { stopAll(audio); }
+});
+
+test('B05 final HOLD checkpoint releases existing sustain and never starts an orphan', () => {
+  stopAll();
+  const audio=createMockAudio();
+  const head={id:'head',action:'trace',group:'g',rating:'PERFECT',midi:69};
+  const tail={id:'tail',action:'trace-point',group:'g',rating:'PERFECT',midi:72,sustain:true,sustainEnd:true};
+  try {
+    playMusicalHit(audio,head);
+    assert.equal(audio.sustains.size,1);
+    playMusicalHit(audio,tail);
+    assert.equal(audio.sustains.size,0);
+    playMusicalHit(audio,tail);
+    assert.equal(audio.sustains.size,0,'terminal checkpoint must never start a sustain');
+  } finally { stopAll(audio); }
+});

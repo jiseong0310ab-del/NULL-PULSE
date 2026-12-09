@@ -222,6 +222,15 @@ export class GameAudio {
     }
   }
 
+  /** Preview A/B transition: clear existing SFX voices without stopping music or scheduler. */
+  setSfxMode(mode) {
+    if (mode !== 'minimal' && mode !== 'musical') throw new RangeError('Unknown SFX mode');
+    if ((this.settings.sfxMode ?? 'musical') === mode) return false;
+    stopAllMusicalSfx(this);
+    this.settings.sfxMode = mode;
+    return true;
+  }
+
   releaseSustain(id, when = this.ctx?.currentTime) {
     return releaseMusicalSustain(this, id, when);
   }

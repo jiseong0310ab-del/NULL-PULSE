@@ -928,6 +928,32 @@ export function playMusicalHit(audio, event, options = {}) {
     sustain: Boolean(event.sustain),
   });
 
+  const sfxMode = options.sfxMode ?? audio.settings?.sfxMode ?? 'musical';
+  const gradeGain = rating === 'PERFECT' ? 1.0 : rating === 'GREAT' ? 0.8 : 0.62;
+  const gradeFilter = rating === 'PERFECT' ? 1.0 : rating === 'GREAT' ? 0.90 : 0.72;
+
+  // MINIMAL covers all rhythm judgements, including terminal grades. No continuous
+  // voice, transient or ornament; release any matching musical sustain first.
+  if (sfxMode === 'minimal') {
+    const existing = findSustainEntry(audio, event);
+    if (existing) releaseSustain(audio, existing.id, now, { releaseSec: 0.022 });
+    spawnVoice(audio, {
+      when: now,
+      type: 'sine',
+      freqStart: baseHz,
+      freqEnd: baseHz,
+      dur: 0.055,
+      gain: 0.040 * gradeGain * intensity,
+      attack: 0.003,
+      filterHz: 2600 * gradeFilter,
+      pan,
+      vocalCarve: false,
+      pal,
+      priority: 3,
+    });
+    return true;
+  }
+
   // Hold completion: cleanly release active sustain + delicate harmonic completion bloom
   if (rating === 'HOLD') {
     const existing = findSustainEntry(audio, event);
@@ -983,29 +1009,6 @@ export function playMusicalHit(audio, event, options = {}) {
       vocalCarve: false,
       pal,
       priority: 2,
-    });
-    return true;
-  }
-
-  const sfxMode = options.sfxMode ?? audio.settings?.sfxMode ?? 'musical';
-  const gradeGain = rating === 'PERFECT' ? 1.0 : rating === 'GREAT' ? 0.8 : 0.62;
-  const gradeFilter = rating === 'PERFECT' ? 1.0 : rating === 'GREAT' ? 0.90 : 0.72;
-
-  // Optional neutral A/B comparison mode (studio/preview verification vs full musical palette)
-  if (sfxMode === 'minimal') {
-    spawnVoice(audio, {
-      when: now,
-      type: 'sine',
-      freqStart: baseHz,
-      freqEnd: baseHz,
-      dur: 0.055,
-      gain: 0.040 * gradeGain * intensity,
-      attack: 0.003,
-      filterHz: 2600 * gradeFilter,
-      pan,
-      vocalCarve: false,
-      pal,
-      priority: 3,
     });
     return true;
   }
@@ -1135,7 +1138,7 @@ export function playMusicalHit(audio, event, options = {}) {
     const shouldStartNew =
       action === 'trace' ||
       isClassicHold ||
-      (!existing && Boolean(event.sustain));
+      (!existing && Boolean(event.sustain) && event.sustainEnd !== true);
 
     if (existing && (action === 'trace-point' || action === 'trace' || isClassicHold)) {
       updateSustain(audio, existing, {
