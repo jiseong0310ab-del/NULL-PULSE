@@ -1,25 +1,19 @@
-// TRACK 01 — LOST SIGNAL : modular album cover, library backdrop & result poster ("BROKEN TELEMETRY SIGNAL").
+// TRACK 01 — LOST SIGNAL : modular album cover, library backdrop & result poster ("CARRIER ENGRAVING").
 //
 // Monochrome obsidian (#09090B) + paper (#FFFFFF) + brand signal (#FF1E56) + cyan telemetry aperture (#38BDF8).
-// Built with the shared Pen API (src/render/pen.js) + creative-lib.js primitives so the same module
+// Built with the shared Pen API (src/render/pen.js) so the same module
 // renders identically on live CanvasPen, SVG export (SvgPen), and result posters.
 import { INK, PAPER, SIGNAL, TAU, clamp, ease, hash, lerp } from '../../render/motifs.js';
 import * as V from '../../render/motion.js';
 import {
   safeNum,
-  unitHash,
   boundedAlpha,
   safeAccent,
-  fadeEnvelope,
-  resolvePalette,
   atmosphericWash,
-  perspectiveGrid,
-  harmonicOscilloscope,
   telemetryTicks,
   phaseGate,
-  safeBloomRing,
 } from '../../render/creative-lib.js';
-import { MANIFEST } from './manifest.js';
+import { MELODY, stepOf } from './score.js';
 
 const PI = Math.PI;
 const CYAN = '#38BDF8';
@@ -115,95 +109,73 @@ function drawTelemetryRule(p, x, y, w, h, { count = 12, majorEvery = 4, activeIn
   if (label && !low) p.micro(label, x, y + h + 9, { size: 7, fill: color, alpha: a });
 }
 
-function drawOscLine(p, x0, y0, x1, y1, { t = 0, amp = 8, freq = 3, color = CYAN, alpha = 0.45, reducedMotion = false, low = false } = {}) {
-  const a = boundedAlpha(alpha, 0.65);
-  if (p.ctx) {
-    harmonicOscilloscope(p.ctx, x0, y0, x1, y1, { t, amp, freq, harmonics: 2, color, alpha: a, width: 1.35, reducedMotion, low });
-    return;
+// The four-bar hook has exactly 18 authored melody onsets. Use the same
+// time/duration/pitch geometry on the album and the collectible result print.
+const HOOK = MELODY.filter(n => n.pos >= stepOf(17) && n.pos < stepOf(21));
+const LOST = 11;
+const pitch = midi => clamp((midi - 60) / 36, 0, 1);
+function engravedCarrier(p, { x, y, w, h, fg, accent, connected = HOOK.length - 1,
+  progress = 1, accuracy = 1, practice = false, low = false, failure = false }) {
+  const n = HOOK.length, u = clamp(safeNum(progress, 1), 0, 1);
+  const order = HOOK.map((_, i) => i).filter(i => i !== LOST).concat(LOST);
+  const restored = new Set(order.slice(0, connected));
+  const gap = w * .004;
+  p.line(x, y, x + w, y, { stroke: fg, width: Math.max(.5, w * .002), alpha: .22 });
+  for (let i = 0; i < n; i++) {
+    const note = HOOK[i], q = clamp(u * n - i, 0, 1);
+    if (q <= 0) continue;
+    const a = x + (note.pos - stepOf(17)) / 64 * w;
+    const span = note.len / 64 * w;
+    const b = a + Math.max(0, span - Math.min(gap, span * .2));
+    const high = h * (.23 + .77 * pitch(note.midi));
+    const joined = restored.has(i);
+    const slip = practice || joined ? 0 : h * (i === LOST ? .46 : .23 + .13 * (i % 3)) * (1 + .25 * (1 - accuracy));
+    const fracture = (failure ? .14 : .045) * h * (i % 2 ? 1 : -1);
+    const d = practice ? 0 : slip + (joined ? 0 : fracture);
+    const yy = y + d, color = i === LOST && !practice ? accent : fg;
+    const seam = h * .025;
+    const top = [[a, yy - seam], [b, yy - seam - high * .18],
+      [b, yy - seam - high], [a + (b - a) * .15, yy - seam - high * .78]];
+    const reflection = [[a, yy + seam], [b, yy + seam + high * .07],
+      [b, yy + seam + high * .23], [a, yy + seam + high * .38]];
+    if (practice) {
+      p.poly(top, { stroke: fg, width: Math.max(.5, w * .002), alpha: .42 * q });
+      continue;
+    }
+    p.poly(top, { fill: color, alpha: (joined ? .90 : i === LOST ? .84 : .38) * q });
+    if (!low) p.poly(reflection, { fill: color, alpha: (joined ? .26 : .12) * q });
+    // One narrow registration trace shows where the displaced signal belongs.
+    if (!joined && i === LOST && !low) {
+      p.line(a, y, a, yy, { stroke: accent, width: Math.max(.5, w * .002), alpha: .52 * q, dash: [w * .008, w * .007] });
+    }
   }
-  const n = low ? 14 : 24;
-  const pts = [];
-  const dx = x1 - x0, dy = y1 - y0, len = Math.max(1, Math.hypot(dx, dy));
-  const nx = -dy / len, ny = dx / len;
-  const wAmp = reducedMotion ? amp * 0.25 : amp;
-  const ph = reducedMotion ? 0 : t * 3.2;
-  for (let i = 0; i <= n; i++) {
-    const u = i / n, env = Math.sin(u * PI);
-    const disp = (Math.sin(u * TAU * freq + ph) + 0.5 * Math.sin(u * TAU * freq * 2 - ph * 0.7)) * wAmp * env;
-    pts.push([x0 + dx * u + nx * disp, y0 + dy * u + ny * disp]);
-  }
-  p.poly(pts, { stroke: color, width: 1.25, close: false, alpha: a });
 }
 
-/** Square album cover (monochrome obsidian + signal pink + cyan telemetry aperture). */
+/** Square album: the missing piece of the actual hook, engraved in a negative field. */
 export function album(p, S, t = 1e9, o = {}) {
-  const bass = safeNum(o.bass, 0);
-  const settled = t > 1e8;
-  const k = settled ? 1 : V.expoOut(clamp(t / 1.1, 0, 1));
-  const reduced = Boolean(o.reduced);
-  const low = Boolean(o.low);
-  const lw = Math.max(1, S / 420);
-  const pal = resolvePalette({ accent: CYAN }, MANIFEST.theme);
-  const apertureCol = safeAccent(CYAN, INK, PAPER, 3);
-
+  const staticFrame = t > 1e8 || o.reduced || o.low;
+  const k = staticFrame ? 1 : V.expoOut(clamp(safeNum(t, 0) / 1.1, 0, 1));
+  const lw = Math.max(.5, S / 460);
   p.rect(0, 0, S, S, { fill: INK });
-  if (p.ctx) {
-    atmosphericWash(p.ctx, { l: 0, t: 0, w: S, h: S }, {
-      color: apertureCol, secondary: PAPER, alpha: 0.08, angle: -PI / 5, bands: 3,
-      shift: settled || reduced ? 0 : t * 0.4, reducedMotion: reduced, low,
+  p.group({ clip: [0, 0, S, S] }, q => {
+    // Editorial margin only, deliberately no competing full-field disc.
+    q.rect(S * .81, 0, S * .19, S * .29, { fill: SIGNAL });
+    q.rect(S * .81, S * .29, S * .19, lw, { fill: PAPER, alpha: .8 });
+    q.word('01', S * .965, S * .055, S * .13, { align: 'right', fill: INK });
+    q.word('LOST', S * .06, S * .065, S * .22, { fill: PAPER });
+    q.word('SIGNAL', S * .06, S * .31, S * .105, { fill: PAPER, mode: 'wire', width: lw });
+    const accent = safeAccent(CYAN, INK, PAPER, 3);
+    engravedCarrier(q, { x: S * .08, y: S * .64, w: S * .84, h: S * .24,
+      fg: PAPER, accent: SIGNAL, progress: k, low: Boolean(o.low) });
+    q.micro('CARRIER / 17—20', S * .08, S * .79, { size: S * .021, fill: accent });
+    q.micro('F5 / Ab5 / C6', S * .92, S * .79, { size: S * .021, fill: PAPER, align: 'right', alpha: .7 });
+    drawTelemetryRule(q, S * .08, S * .84, S * .84, S * .018, {
+      count: 18, majorEvery: 6, activeIndex: LOST, color: PAPER, accent, alpha: .46, low: Boolean(o.low),
     });
-    perspectiveGrid(p.ctx, { l: 0, t: S * 0.48, w: S, h: S * 0.52 }, {
-      vanishX: S * 0.86, horizonY: S * 0.50, cols: 8, rows: 5,
-      color: PAPER, accent: apertureCol, alpha: 0.11, scroll: settled || reduced ? 0 : (t * 0.18) % 1, reducedMotion: reduced, low,
-    });
-  }
-  for (let i = 1; i < 10; i++) {
-    p.rect(S * i / 10, 0, 1, S, { fill: PAPER, alpha: 0.055 });
-    p.rect(0, S * i / 10, S, 1, { fill: PAPER, alpha: 0.055 });
-  }
-
-  // Hot pink quarter field, top right, with halftone dot screen
-  const pr = S * 0.47 * (1 + bass * 0.045) * (settled ? 1 : V.backOut(clamp(t / 0.6, 0, 1), 1.4));
-  p.wedge(S, 0, pr, PI / 2, PI, { fill: SIGNAL });
-  p.group({ clip: [S - pr, 0, pr, pr] }, q => q.dots(S - pr, 0, pr, pr, { cell: S * 0.02, fill: INK, from: 1, alpha: 0.45 }));
-
-  // Cyan telemetry aperture ring centered around the receiver corridor
-  drawAperture(p, S * 0.86, S * 0.14, S * 0.12 * k, {
-    sides: 8, progress: k, rot: settled ? 0 : t * 0.25, color: apertureCol, accent: PAPER, alpha: 0.65, reducedMotion: reduced, low,
+    q.micro('NULL//PULSE  TR.01  130 BPM  F MINOR', S * .08, S * .93, { size: S * .018, fill: PAPER, alpha: .82 });
+    q.micro('01:28.6', S * .92, S * .93, { size: S * .018, fill: PAPER, align: 'right', alpha: .82 });
+    cropMarks(q, S * .025, S * .025, S * .95, S * .95, S * .018, { fill: PAPER, width: lw });
   });
-
-  // The signal arc
-  const tip = signalFigure(p, { ox: S * 0.02, oy: S * 1.02, R: S * 0.56, wMax: S * 0.13, grow: k, seed: 11 });
-  if (tip) {
-    const sq = S * 0.035 * (1 + bass * 0.25);
-    p.line(tip.x, tip.y, S * 0.86, S * 0.14, { stroke: PAPER, width: 1, dash: [3, 5], alpha: 0.8 });
-    drawAperture(p, tip.x, tip.y, sq * 1.45, {
-      sides: 4, progress: 1, rot: PI / 4, color: apertureCol, accent: SIGNAL, alpha: 0.75, reducedMotion: reduced, low,
-    });
-    if (p.ctx && !low) safeBloomRing(p.ctx, tip.x, tip.y, sq * 1.1, { color: apertureCol, maxAlpha: 0.32, rings: 1, reducedMotion: reduced, low });
-    p.rect(S * 0.86 - 4, S * 0.14 - 4, 8, 8, { fill: INK, stroke: apertureCol, width: lw });
-    p.rect(tip.x - sq / 2, tip.y - sq / 2, sq, sq, { fill: SIGNAL });
-    p.micro('F5 / LAST NOTE', tip.x + sq * 1.2, tip.y - sq, { size: S * 0.017, fill: PAPER });
-  }
-
-  // Telemetry carrier oscilloscope trace & ruler across lower-left
-  drawOscLine(p, S * 0.06, S * 0.885, S * 0.54, S * 0.885, {
-    t: settled ? 0 : t, amp: S * 0.014 * (1 + bass * 0.8), freq: 3.5, color: apertureCol, alpha: 0.52, reducedMotion: reduced, low,
-  });
-  drawTelemetryRule(p, S * 0.06, S * 0.905, S * 0.48, S * 0.014, {
-    count: 16, majorEvery: 4, progress: k, color: pal.fg, accent: apertureCol, alpha: 0.55, low,
-  });
-
-  // Lettering
-  const size = S * 0.25;
-  p.word('LOST', S * 0.06, S * 0.07, size, { fill: PAPER });
-  p.word('SIGNAL', S * 0.06, S * 0.07 + size + S * 0.028, size * 0.46, { fill: PAPER, mode: 'stencil', gap: S * 0.005 });
-  p.word('01', S * 0.95, S * 0.66, S * 0.24, { align: 'right', fill: PAPER, mode: 'wire', width: Math.max(1, S / 420) });
-
-  // Editorial registration & metadata
-  cropMarks(p, S * 0.035, S * 0.035, S * 0.93, S * 0.93, S * 0.035, { fill: PAPER, width: Math.max(1, S / 320) });
-  p.micro('NULL//PULSE  TR.01  130 BPM  F MINOR  01:28.6', S * 0.06, S * 0.955, { size: S * 0.018, fill: PAPER, alpha: 0.85 });
-  p.micro('EMOTIONAL ELECTRONIC / PIANO GLITCH', S * 0.975, S * 0.5, { size: S * 0.016, fill: PAPER, rotate: PI / 2, alpha: 0.7 });
 }
 
 /** Library backdrop: collapsing obsidian coordinate grid, drifting signal arc, cyan telemetry aperture. */
@@ -269,67 +241,33 @@ export function backdrop(p, W, H, t = 1e9, o = {}) {
   brokenNumeral(p, '01', W - size * 0.95, H * 0.07, size, -size * 0.06, { fill: PAPER, mode: 'wire', width: 1, alpha: 0.07 * k });
 }
 
-/** Result poster composition (preserves SIGNAL nn/18 and SIGNAL RESTORED 18/18 contracts). */
+/** Result poster: the number of aligned pieces matches the public 18-part
+ * contract exactly. S alone aligns the lost piece; practice is an unscored proof.
+ * Keep the figure in the right-hand column, clear of the shared data and score block.
+ */
 export function result(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
-  const segs = 18, LOST = 11, lw = Math.max(1, W / 540);
-  const sync = o.practice ? 0 : clamp(o.syncRate ?? 0, 0, 1);
-  const accuracy = clamp(o.accuracy ?? 0, 0, 1);
-  const connected = rank === 'S' ? segs : o.practice ? 0 : Math.max(rank === 'F' ? 2 : 4, Math.min(segs - 1, Math.round(segs * sync)));
-  const ox = W * 0.4, oy = H * 0.6, R = W * 0.5, a0 = -PI / 2, span = (PI / 2) / segs, wMax = W * 0.1, seam = 1.6 / R;
-  const grow = settle ? 1 : k, collapse = rank === 'F' ? 1 : 0;
-  const at = (a, r = R) => [ox + Math.cos(a) * r, oy + Math.sin(a) * r];
-  const apertureCol = safeAccent(CYAN, bg, fg, 3);
-
-  // Subtle cyan aperture calibration lines behind the arc
-  drawTelemetryRule(p, W * 0.06, H * 0.055, W * 0.28, H * 0.009, {
-    count: 18, majorEvery: 6, progress: o.practice ? 0 : connected / segs, color: fg, accent: apertureCol, alpha: 0.45 * grow,
+  const segs = HOOK.length;
+  const practice = Boolean(o.practice);
+  const sync = practice ? 0 : clamp(safeNum(o.syncRate, 0), 0, 1);
+  const accuracy = clamp(safeNum(o.accuracy, 0), 0, 1);
+  const connected = practice ? 0 : rank === 'S' ? segs :
+    Math.max(rank === 'F' ? 2 : 4, Math.min(segs - 1, Math.round(segs * sync)));
+  const grow = settle || o.reduced || o.low ? 1 : clamp(safeNum(k, 1), 0, 1);
+  const x = W * .57, w = W * .37, y = H * .30;
+  const h = Math.min(H * .12, W * .23);
+  const accent = safeAccent(acc, bg, fg, 3);
+  p.group({ clip: [W * .55, H * .10, W * .40, H * .40] }, q => {
+    engravedCarrier(q, { x, y, w, h, fg, accent, connected, progress: grow,
+      accuracy, practice, low: Boolean(o.low), failure: rank === 'F' });
+    drawTelemetryRule(q, x, H * .43, w, H * .012, {
+      count: segs, majorEvery: 6, progress: practice ? null : connected / segs,
+      color: fg, accent, alpha: .48 * grow, low: Boolean(o.low),
+    });
+    if (!practice) {
+      const label = rank === 'S' ? 'SIGNAL RESTORED 18/18' : `SIGNAL ${String(connected).padStart(2, '0')}/18`;
+      q.micro(label, x + w, H * .478, { size: Math.min(H * .014, w / 14), fill: fg, align: 'right', alpha: .88 });
+    }
   });
-
-  let lostMid = null;
-  for (let i = 0; i < segs * grow; i++) {
-    const w = lerp(2, wMax, ease(i / segs)), s0 = a0 + i * span + seam, s1 = a0 + (i + 1) * span - seam;
-    if (i === LOST) lostMid = { s0, s1, w };
-    if (o.practice) {
-      p.band(ox, oy, R, w, s0, s1, { stroke: fg, width: lw, alpha: 0.6 });
-      continue;
-    }
-    if (i === LOST && rank !== 'S') continue;
-    if (i < connected) {
-      const drop = collapse * h01(i, 21) * H * 0.05;
-      p.band(ox, oy + drop, R, w, s0, s1, { fill: rank === 'S' && i === LOST ? acc : fg });
-      continue;
-    }
-    const lost = (i - connected + 1) / (segs - connected + 1);
-    for (let c = 0; c < 4; c++) {
-      const a = lerp(s0, s1, (c + 0.5) / 4), sz = w * (0.25 + h01(i, c, 3) * 0.35);
-      const [x, y] = at(a), drop = (h01(i, c, 4) * 0.6 + lost) * H * 0.12 * grow;
-      p.rect(x - sz / 2 + (h01(i, c, 5) - 0.5) * W * 0.03, y - sz / 2 + drop, sz, sz, { fill: fg, alpha: 0.8 - lost * 0.45 });
-    }
-  }
-
-  const rx = W * 0.9, ry = H * 0.1, rs = W * 0.03;
-  if (lostMid && !o.practice) {
-    const gap = rank === 'S' ? 0 : wMax * (0.5 + (1 - accuracy) * 0.9) * grow, r = R + gap, mid = (lostMid.s0 + lostMid.s1) / 2;
-    if (rank !== 'S') {
-      const tilt = rank === 'F' ? 0.5 : 0.2 + (1 - accuracy) * 0.6;
-      p.band(ox, oy, r, lostMid.w, lostMid.s0 + span * tilt, lostMid.s1 + span * tilt, { fill: acc });
-      if (bg === PAPER) p.band(ox, oy, r, lostMid.w, lostMid.s0 + span * tilt, lostMid.s1 + span * tilt, { stroke: INK, width: lw });
-    }
-    const [lx, ly] = at(mid + (rank === 'S' ? 0 : span * 0.2), r + lostMid.w / 2);
-    if (rank === 'S') p.line(lx, ly, rx, ry, { stroke: fg, width: lw * 2.5 });
-    else if (rank === 'A') p.line(lx, ly, rx, ry, { stroke: fg, width: lw * 1.5, dash: [lw * 5, lw * 6] });
-    else if (rank === 'B') p.line(lx, ly, lerp(lx, rx, 0.55), lerp(ly, ry, 0.55), { stroke: fg, width: lw * 1.5, dash: [lw * 5, lw * 6] });
-    p.rect(lx - rs * 0.3, ly - rs * 0.3, rs * 0.6, rs * 0.6, { fill: rank === 'S' ? bg : fg });
-    drawAperture(p, lx, ly, rs * 1.4, { sides: 4, progress: grow, rot: PI / 4, color: apertureCol, accent: fg, alpha: 0.55 * grow, reducedMotion: true });
-  }
-
-  if (o.practice) return;
-  const reached = rank === 'S' || rank === 'A';
-  drawAperture(p, rx, ry, rs * 1.65, { sides: 8, progress: connected / segs, color: apertureCol, accent: fg, alpha: 0.5 * grow, reducedMotion: true });
-  p.rect(rx - rs / 2, ry - rs / 2, rs, rs, reached ? { fill: rank === 'S' ? fg : acc } : { stroke: fg, width: lw * 1.5 });
-  if (reached && bg === PAPER) p.rect(rx - rs / 2, ry - rs / 2, rs, rs, { stroke: INK, width: lw });
-  const label = rank === 'S' ? `SIGNAL RESTORED ${segs}/${segs}` : `SIGNAL ${String(connected).padStart(2, '0')}/${segs}`;
-  p.micro(label, rx + rs / 2, ry + rs * 1.6, { size: Math.max(8, H * 0.014), fill: fg, align: 'right', alpha: 0.85 });
 }
 
 export const ART = { album, backdrop, result };
