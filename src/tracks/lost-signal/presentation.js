@@ -428,26 +428,63 @@ const SCENES = {
 
 // ------------------------------------------------------------------ DROP presets
 function dropCentripetal(k) {
-  const { ctx, rect, span, calm, W, H, fg, beat, barIn } = k;
-  const kb = k.motion ? V.kickBody(k.kick, 0.07) : 0;
-  const flip = beat.bar % 2;
-  // deep pink mass behind, full strength where it spills past the field
-  S.signalField(ctx, rect, W, H, c => { const x = flip ? rect.l + rect.w * 0.12 : rect.r - rect.w * 0.12; c.moveTo(x + span * 0.7, rect.b); c.arc(x, rect.b, span * 0.7, 0, TAU); }, { alpha: calm });
-  // hero: a broken donut that turns a step per beat and overshoots on the kick
-  const turn = k.motion ? Math.floor(k.bf) + V.hold(beat.phase, 6, V.backOut) - 1 : Math.floor(k.bf);
-  const r = span * 0.33 * (1 + kb + k.bass * 0.03);
-  S.donut(ctx, k.cx, k.cy, r, span * 0.15, { n: 3, fill: 0.74, rot: turn * Math.PI / 6, color: fg, alpha: calm });
-  S.donut(ctx, k.cx, k.cy, r * 0.52, span * 0.035, { n: 12, fill: 0.5, rot: -turn * Math.PI / 12, color: fg, alpha: 0.8 * calm });
-  S.bigCross(ctx, k.cx, k.cy, W, H, r * 0.36, { width: 2, color: fg, alpha: 0.5 * calm });
-  S.cropMarks(ctx, k.cx - r - span * 0.08, k.cy - r - span * 0.08, (r + span * 0.08) * 2, (r + span * 0.08) * 2, 22, { width: 3, color: fg, alpha: 0.9 * calm, out: 4 });
-  // LOST over SIGNAL, cropped by the edges, swapping corners every bar, cut by the snare
-  const size = T.fit('SIGNAL', rect.h * 0.3, rect.w * 1.12, { aspect: 0.72 }), cut = sliceOnSnare(k, 16);
-  const split = textEvent(k, 'LOST SIGNAL');
-  const off = split && k.motion ? 46 * Math.exp(-split.u / 0.22) : 0;
-  const enter = off > 0.5 ? (gi, pi, p) => ({ dx: p.row < 2.5 ? -off : off }) : null;
-  T.draw(ctx, 'LOST', flip ? rect.r + size * 0.08 : rect.l - size * 0.08, rect.t + 6, { size: size * 1.05, align: flip ? 'right' : 'left', color: fg, alpha: calm, part: enter ?? cut });
-  T.draw(ctx, 'SIGNAL', flip ? rect.l - size * 0.06 : rect.r + size * 0.06, rect.b - size - 6, { size, align: flip ? 'left' : 'right', color: fg, alpha: calm, mode: 'stencil', gap: 4, part: enter ?? cut });
-  readout(k, [`HOOK A  ${String(barIn + 1).padStart(2, '0')}/12`, `SUB ${k.bass.toFixed(2)}`, 'CARRIER LOCKED'], flip ? rect.l + 20 : rect.r - 20, k.cy + r + 22, { align: flip ? 'left' : 'right' });
+  const { ctx, rect, span, calm, fg, beat, barIn, m, t, sec } = k;
+  // RM-03: carrier engraving. The phrase itself defines the silhouette; a kick
+  // opens the plate's seams, rather than spinning a generic wheel on every beat.
+  // Everything is clipped to the arena and remains behind interactive geometry.
+  const phraseFrom = sec.start;
+  const phraseTo = m.at(21);
+  const notes = m.notes.slice(Math.max(0, lastIndex(m.noteTimes, phraseFrom - 1e-6) + 1),
+    lastIndex(m.noteTimes, phraseTo - 1e-6) + 1);
+  const x0 = rect.l + rect.w * .12, x1 = rect.r - rect.w * .12;
+  const cy = rect.t + rect.h * .49;
+  const kb = k.motion ? V.kickBody(k.kick, .035) : 0;
+  const plateHeight = Math.min(rect.h * .27, span * .48);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(rect.l, rect.t, rect.w, rect.h); ctx.clip();
+  // Offset inscription is intentionally fixed over the four-bar phrase.
+  const size = T.fit('SIGNAL', rect.h * .17, rect.w * .88, { aspect: .72 });
+  T.draw(ctx, 'LOST', x0, rect.t + rect.h * .09, { size: size * 1.16, aspect: .72, color: fg, alpha: .62 * calm });
+  T.draw(ctx, 'SIGNAL', x1, rect.b - size - rect.h * .07,
+    { size, aspect: .72, align: 'right', color: fg, mode: 'wire', lineWidth: 1.2, alpha: .62 * calm });
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = fg;
+  ctx.globalAlpha = .16 * calm;
+  ctx.beginPath(); ctx.moveTo(x0, cy); ctx.lineTo(x1, cy); ctx.stroke();
+  const range = Math.max(.001, phraseTo - phraseFrom);
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    const x = x0 + (n.t - phraseFrom) / range * (x1 - x0);
+    const nextX = x0 + (Math.min(n.end, phraseTo) - phraseFrom) / range * (x1 - x0);
+    const w = Math.max(2, nextX - x - 1);
+    const pitch = clamp((n.midi - 60) / 36, 0, 1);
+    const h = plateHeight * (.23 + .77 * pitch);
+    const active = n.t <= t && t < n.end;
+    const elapsed = n.t <= t;
+    const seam = active ? (k.motion ? 3 + kb * span : 3) : 1;
+    ctx.fillStyle = fg;
+    ctx.globalAlpha = (active ? .78 : elapsed ? .34 : .10) * calm;
+    // Mirrored, slanted engraved segments read as one asymmetrical transmission.
+    ctx.beginPath();
+    ctx.moveTo(x, cy - seam);
+    ctx.lineTo(x + w, cy - seam - h * .25);
+    ctx.lineTo(x + w, cy - h - seam);
+    ctx.lineTo(x, cy - h * .66 - seam);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha *= .56;
+    ctx.beginPath();
+    ctx.moveTo(x, cy + seam);
+    ctx.lineTo(x + w, cy + seam + h * .12);
+    ctx.lineTo(x + w, cy + h * .45 + seam);
+    ctx.lineTo(x, cy + h * .72 + seam);
+    ctx.closePath(); ctx.fill();
+  }
+  // A single playhead indicates phrase position, not a new interactive note.
+  const cursor = x0 + clamp((t - phraseFrom) / range, 0, 1) * (x1 - x0);
+  ctx.strokeStyle = '#38BDF8'; ctx.globalAlpha = .48 * calm; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(cursor, cy - plateHeight - 10); ctx.lineTo(cursor, cy + plateHeight * .8); ctx.stroke();
+  ctx.restore();
+  readout(k, [`CARRIER / 0${barIn + 1}`, 'FREQUENCY ENGRAVING'], x0, cy + plateHeight + 25);
 }
 
 function dropEditorial(k) {
