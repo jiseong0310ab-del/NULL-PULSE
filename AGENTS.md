@@ -3,7 +3,7 @@
 Read this before making changes. Owner priority: depth, evidence and quality over phase count. Do not assume any agent's previous design or test claims are correct. A phase is not one task. For owner-assigned upper-model creative work, follow the cost-efficient execution profile below.
 
 ## Upper-model creative execution profile (owner-approved)
-Read [CREATIVE_DIRECTION.md](docs/CREATIVE_DIRECTION.md), especially M01–M06, before delegated creative work. For such work, this profile overrides the generic workflow below where it specifies different verification timing, Git responsibilities, reasoning depth or batching. All data safety, scope, release and user-approval gates remain in force.
+Read the relevant section of [CREATIVE_DIRECTION.md](docs/CREATIVE_DIRECTION.md) (M01–M06) when delegated creative work requires it. For such work, this profile overrides the generic workflow below where it specifies different verification timing, Git responsibilities, reasoning depth or batching. All data safety, scope, release and user-approval gates remain in force.
 - Spend reasoning and tokens on difficult design, graphics, music, charting and code. Resolve straightforward errors directly with proportionate investigation; hand off non-blocking issues. No redundant self-audits or exhaustive tests when GPT can verify later. Run only checks essential to unblock work; never claim unrun tests succeeded.
 - Do not routinely create/manage/review/merge PRs, poll CI or deploy. Preserve recoverable commits on the approved branch and push if possible; hand off branch/SHA and concise changes, known issues and unverified work to GPT. Use an existing or platform-required PR; avoid duplicates. Exceptions: necessary branch integration/conflict resolution or explicit owner request. Production/main promotion remains separately authorized.
 - Avoid excessive subagents. Delegate genuinely independent work with distinct file/module ownership and shared contracts; never assign multiple agents the same full-file analysis by default. One owner coordinates shared files and integration. Reuse analysis instead of replicating context.
@@ -13,7 +13,7 @@ Read [CREATIVE_DIRECTION.md](docs/CREATIVE_DIRECTION.md), especially M01–M06, 
 
 ## Start each session
 1. Inspect main HEAD, open PRs and relevant branch HEAD. Compare changes since last handoff. Do not overwrite another agent's work.
-2. Read docs/NEXT_GENERATION_PLAN.md and the specific linked work item if present. During IX-0, consult docs/audit/IX-0.1c_DECISION_LEDGER.md on the planning branch. Treat historical audit reports as evidence, not authoritative implementation instructions.
+2. Read the assigned current work index and task card only: CINEGRAPH tasks use docs/cinegraph/README.md; RE:MASTER tasks use the planning/chat-session-remaster task cards. Consult docs/NEXT_GENERATION_PLAN.md or historical audit/creative documents only when the task requires their contracts. Treat historical reports as evidence, not current instructions.
 3. Identify the approved, reviewable objective(s), including related phases that can be batched under the creative execution profile. Read the complete relevant functions, callers, tests and data contracts before writing. Record assumptions, competing approaches, selected design, scope and non-goals.
 4. Preserve current playable tracks and historical record data. Do not begin tracks 06–13 before the owner-approved V2 foundation and reference track quality gates.
 
