@@ -7,7 +7,7 @@
 //
 //   INTRO      SIGNAL ACQUISITION   negative space → asymmetric. A heavy arc is assembled note by note.
 //   BUILD      SYSTEM FORMATION     diagonal → fragmented. Objects dock, frames contract, pink arrives.
-//   DROP       SIGNAL RUPTURE       centripetal → editorial → diagonal, re-cut on every crash.
+//   DROP       SIGNAL RUPTURE       carrier engraving → raised reflection → ascending terraces.
 //   BREAKDOWN  PAPER VOID           its own paper-ground poster: ink disc, halftone, one piano staff.
 //   FINAL      TOTAL DECONSTRUCTION fragmented → centripetal → peak → collapse.
 //   OUTRO      TRANSMISSION END     letters and arc break into pixels; the last frame is a poster.
@@ -319,15 +319,19 @@ const SCENES = {
 
   // ============================================================ DROP — SIGNAL RUPTURE
   drop(k) {
-    const { barIn } = k;
     k.st.band.bottom = SIGNAL;
-    if (k.crash.age < k.spb * 2) k.st.band.top = SIGNAL;
-    if (barIn < 4) dropCentripetal(k);
-    else if (barIn < 8) dropEditorial(k);
-    else dropDiagonal(k);
-    rupture(k, k.m.snares, k.cx, k.cy, {});
-    rupture(k, k.m.crashes, k.cx, k.cy, { count: 26, life: 0.8, speed: 1.1, big: true });
-    glitchOn(k, k.snare, 10);
+    if (k.t < k.m.at(29) && k.crash.age < k.spb * 2) k.st.band.top = SIGNAL;
+    // Use exact score boundaries: barIn may round down on a phrase's first frame.
+    if (k.t < k.m.at(21)) {
+      dropCentripetal(k);
+      rupture(k, k.m.snares, k.cx, k.cy, {});
+      rupture(k, k.m.crashes, k.cx, k.cy, { count: 26, life: 0.8, speed: 1.1, big: true });
+      glitchOn(k, k.snare, 10);
+    } else {
+      // The new plates are the accent; no competing snare debris, ghost flashes or
+      // full-field glitch. An outgoing DROP during the PAPER transition holds its last plate.
+      dropRaisedCarrier(k, k.t < k.m.at(25) ? 21 : 25);
+    }
   },
 
   // ============================================================ BREAKDOWN — PAPER VOID
@@ -487,69 +491,106 @@ function dropCentripetal(k) {
   readout(k, [`CARRIER / 0${barIn + 1}`, 'FREQUENCY ENGRAVING'], x0, cy + plateHeight + 25);
 }
 
-function dropEditorial(k) {
-  const { ctx, rect, calm, W, H, fg, bg, beat } = k;
-  const kickShift = k.motion ? V.backOut(clamp(k.kick.age / 0.2, 0, 1)) : 1;
-  // vertical SIGNAL along the left edge, cropped top and bottom
-  const size = Math.min(rect.w * 0.44, T.fit('SIGNAL', rect.w, rect.h * 1.05, { aspect: 0.74 }));
-  ctx.save(); ctx.translate(rect.l - size * 0.1, rect.b + 10); ctx.rotate(-Math.PI / 2);
-  T.draw(ctx, 'SIGNAL', 0, 0, { size, aspect: 0.74, color: fg, alpha: calm, part: sliceOnSnare(k, 20) });
-  ctx.restore();
-  // pink column outside the field on the right
-  S.signalField(ctx, rect, W, H, c => c.rect(rect.r - rect.w * 0.14, 0, rect.w * 0.14 + 20, H), { alpha: calm });
-  // editorial block: paper rectangle with ink type
-  const bx = rect.l + rect.w * 0.5, by = rect.t + 26, bw = rect.w * 0.46, bh = rect.h * 0.2;
-  ctx.save(); ctx.globalAlpha = calm; ctx.fillStyle = fg; ctx.fillRect(bx, by, bw, bh); ctx.restore();
-  T.draw(ctx, 'HOOK', bx + 10, by + 12, { size: bh * 0.38, color: bg, alpha: calm });
-  T.draw(ctx, beat.bar >= 23 ? 'A2' : 'A1', bx + bw - 10, by + 12, { size: bh * 0.38, align: 'right', color: SIGNAL, alpha: calm });
-  M.micro(ctx, `BARS 21-24 / LEAD +8VA / ${(k.bass * 100).toFixed(0)}% SUB`, bx + 10, by + bh - 12, { size: 7, color: bg, alpha: calm, weight: 800 });
-  // rules that jump on the kick
-  ctx.save(); ctx.fillStyle = fg; ctx.globalAlpha = calm;
-  for (let i = 0; i < 3; i++) {
-    const y = by + bh + 22 + i * 26 + (i === (k.kick.i % 3) ? -6 * (1 - kickShift) : 0);
-    ctx.fillRect(bx, y, bw * (1 - i * 0.22), i === 0 ? 5 : 2);
-  }
-  ctx.restore();
-  // the bar number as a huge wire numeral
-  T.draw(ctx, String(beat.bar), bx + bw, rect.b - rect.h * 0.36, { size: rect.h * 0.3, align: 'right', color: fg, mode: 'wire', lineWidth: 1.5, alpha: calm });
-  S.arrows(ctx, bx, rect.b - 40, 4, 26, 0, { color: fg, alpha: calm, advance: k.motion && k.note.age < 0.15 ? 8 * (1 - k.note.age / 0.15) : 0 });
-  S.checker(ctx, bx, rect.b - rect.h * 0.4 - 30, 6, 2, 10, { color: fg, alpha: 0.9 * calm, step: Math.floor(k.bf) });
-}
+/** T01B: A' raises the engraved reflection, B lifts its spine into four terraces.
+ * Score geometry is fixed in phrase space: duration -> width, MIDI -> height.
+ * No chart positions, input, frame counters or random state enter this composition.
+ */
+function dropRaisedCarrier(k, firstBar) {
+  const { ctx, rect, span, fg, m } = k;
+  const climb = firstBar === 25;
+  const from = m.at(firstBar), to = m.at(firstBar + 4);
+  const t = clamp(k.t, from, to);
+  const calm = clamp(safeNum(k.calm, 1), 0, 1);
+  const animate = k.motion && !k.low;
+  const detail = animate && k.rich;
+  const notes = m.notes.slice(lastIndex(m.noteTimes, from - 1e-6) + 1,
+    lastIndex(m.noteTimes, to - 1e-6) + 1);
+  const left = rect.l + rect.w * .12, right = rect.r - rect.w * .12;
+  const xAt = time => lerp(left, right, clamp((time - from) / (to - from), 0, 1));
+  // Match the original A pitch scale and maximum plate height. A' is recognisable
+  // as the same carrier; its upper plate rises while the lower reflection thins.
+  const height = Math.min(rect.h * .27, span * .48);
+  const hAt = midi => height * (.23 + .77 * clamp((midi - 60) / 36, 0, 1));
+  const spine = rect.t + rect.h * (climb ? .57 : .49);
+  const firstPitches = Array.from({ length: 4 }, (_, i) =>
+    notes.find(n => Math.abs(n.t - m.at(firstBar + i)) < 1e-6)?.midi ?? 72);
+  const terrace = index => spine - (climb ? (firstPitches[index] - firstPitches[0]) * Math.min(span * .016, rect.h * .012) : 0);
+  const resolveAt = m.at(28, 8);
+  // The score's F6 -> E6 is a one-semitone descent. The E plate folds locally;
+  // rolls do not generate repeated flashes, and reduced/low mode uses the settled shape.
+  const resolution = climb && t >= resolveAt
+    ? (animate ? V.smooth((t - resolveAt) / .18) : 1) : 0;
 
-function dropDiagonal(k) {
-  const { ctx, rect, span, calm, W, H, fg, t, m } = k;
-  const ang = -Math.PI / 6;
-  // half disc of pink anchoring the lower-left, outside the field at full strength
-  S.signalField(ctx, rect, W, H, c => { c.moveTo(-20 + span * 0.8, rect.b + 20); c.arc(-20, rect.b + 20, span * 0.8, 0, TAU); }, { alpha: calm });
-  // thick rising rails + CARRIER on the rising baseline, climbing a step with every melody note
-  ctx.save(); ctx.translate(k.cx, k.cy); ctx.rotate(ang);
-  for (const [off, h] of [[-span * 0.42, 10], [span * 0.36, 4], [span * 0.46, 18]]) { ctx.globalAlpha = calm; ctx.fillStyle = fg; ctx.fillRect(-W, off, W * 2, h); }
-  const climb = Math.min(8, Math.max(0, k.note.i - lastIndex(m.noteTimes, m.at(25)))) * 6;
-  const size = T.fit('CARRIER', span * 0.36, W * 1.25, { aspect: 0.74 });
-  T.draw(ctx, 'CARRIER', -W * 0.62 + climb, -size / 2, { size, aspect: 0.74, color: fg, alpha: calm, mode: 'stencil', gap: 4, part: sliceOnSnare(k, 14) });
+  ctx.save();
+  ctx.beginPath(); ctx.rect(rect.l, rect.t, rect.w, rect.h); ctx.clip();
+  const title = climb ? 'CARRIER' : 'SIGNAL';
+  const size = T.fit(title, rect.h * .115, rect.w * .76, { aspect: .72 });
+  T.draw(ctx, title, climb ? left : right, rect.t + rect.h * .11, {
+    size, aspect: .72, align: climb ? 'left' : 'right', color: fg,
+    mode: 'wire', lineWidth: 1, alpha: .40 * calm,
+  });
+  // A' uses the old horizontal registration; B rises precisely with each bar's
+  // first melody note (Db6, Eb6, F6, F6), not an onset counter or rotating rail.
+  ctx.globalAlpha = .16 * calm; ctx.strokeStyle = fg; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(left, terrace(0));
+  for (let i = 0; i < 4; i++) {
+    const x = xAt(m.at(firstBar + i + 1));
+    ctx.lineTo(x, terrace(i));
+    if (i < 3) ctx.lineTo(x, terrace(i + 1));
+  }
+  ctx.stroke();
+
+  for (const n of notes) {
+    let index = 0;
+    while (index < 3 && n.t >= m.at(firstBar + index + 1) - 1e-6) index++;
+    const cy = terrace(index);
+    const x = xAt(n.t), xEnd = xAt(Math.min(n.end, to));
+    const gap = Math.min(1.5, (xEnd - x) * .22);
+    const w = Math.max(0, xEnd - x - gap);
+    const h = hAt(n.midi);
+    const active = n.t <= t && t < n.end;
+    const elapsed = n.t <= t;
+    const body = active && animate ? clamp(V.kickBody(k.kick, .018) * span, -1, 2) : 0;
+    const seam = (active ? 3 : 1) + body;
+    const fold = climb && Math.abs(n.t - resolveAt) < 1e-6 ? resolution * h * .14 : 0;
+    // The B plate is a forward-leaning terrace; A' remains the paired engraving.
+    ctx.fillStyle = fg;
+    ctx.globalAlpha = (active ? .62 : elapsed ? .34 : .10) * calm;
+    ctx.beginPath();
+    ctx.moveTo(x, cy - seam);
+    ctx.lineTo(x + w, cy - seam - h * (climb ? .12 : .25));
+    ctx.lineTo(x + w, cy - seam - h + fold);
+    ctx.lineTo(x + w * (climb ? .22 : 0), cy - seam - h * (climb ? .88 : .66) + fold);
+    ctx.closePath(); ctx.fill();
+    // Low and reduced retain a readable silhouette, just a lighter reflection.
+    ctx.globalAlpha *= climb ? .30 : .42;
+    ctx.beginPath();
+    ctx.moveTo(x, cy + seam);
+    ctx.lineTo(x + w, cy + seam + h * .08);
+    ctx.lineTo(x + w, cy + seam + h * (climb ? .24 : .34));
+    ctx.lineTo(x, cy + seam + h * (climb ? .38 : .52));
+    ctx.closePath(); ctx.fill();
+  }
+
+  // One quiet cyan registration cursor, confined to the plate. Low/reduced mode
+  // omits this moving detail; the score-driven silhouette and note states remain.
+  if (detail) {
+    const index = Math.min(3, Math.max(0, Math.floor((t - from) / (to - from) * 4)));
+    const cursor = xAt(t), cy = terrace(index);
+    ctx.strokeStyle = safeAccent('#38BDF8', k.bg, fg, 3);
+    ctx.globalAlpha = .40 * calm; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cursor, cy - height - 4); ctx.lineTo(cursor, cy + height * .52); ctx.stroke();
+  }
+  // A short etched seam marks the resolved E, not a pulse for each roll hit.
+  if (climb && t >= resolveAt) {
+    ctx.strokeStyle = fg; ctx.globalAlpha = .22 * calm; ctx.lineWidth = 1;
+    const y = terrace(3) + 6;
+    ctx.beginPath(); ctx.moveTo(xAt(resolveAt), y); ctx.lineTo(right, y); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  M.micro(ctx, climb ? 'B / CARRIER ASCENT' : "A' / RAISED CARRIER",
+    left, rect.b - rect.h * .10, { size: 7, color: fg, alpha: .40 * calm, weight: 700 });
   ctx.restore();
-  // arrow clusters pointing up the diagonal, advancing on notes
-  const push = k.motion && k.note.age < 0.18 ? V.backOut(k.note.age / 0.18) : 1;
-  S.arrows(ctx, rect.l + rect.w * 0.12, rect.t + rect.h * 0.3, 5, span * 0.16, ang, { color: fg, alpha: calm, advance: 14 * push });
-  S.arrows(ctx, rect.l + rect.w * 0.5, rect.b - rect.h * 0.22, 4, span * 0.11, ang, { color: fg, alpha: calm * 0.9, advance: 10 * push });
-  // CARRIER ↑ ticker (bar 25)
-  const tick = textEvent(k, 'CARRIER ↑');
-  if (tick) {
-    const y = rect.t + 30, h = 24;
-    ctx.save(); ctx.fillStyle = fg; ctx.globalAlpha = calm; ctx.fillRect(0, y, W, h);
-    M.monoFont(ctx, 12, 800); ctx.fillStyle = k.bg; ctx.textBaseline = 'middle';
-    const chunk = 'CARRIER UP  /  HOOK B  /  25.0  /  ', cw = M.measure(ctx, chunk), off = k.motion ? (tick.u * 90) % cw : 0;
-    for (let x = -off; x < W; x += cw) ctx.fillText(chunk, x, y + h / 2 + 1);
-    ctx.restore();
-  }
-  // 28.8: SIGNAL turns with the grid
-  const huge = textEvent(k, 'SIGNAL');
-  if (huge && k.beat.bar >= 28) {
-    const sz = T.fit('SIGNAL', rect.h * 0.3, rect.w * 1.1);
-    ctx.save(); ctx.translate(k.cx, k.cy); ctx.rotate(Math.PI / 4 * (k.motion ? ease(huge.u / 0.35) : 1));
-    T.draw(ctx, 'SIGNAL', 0, 0, { size: sz, align: 'center', valign: 'middle', color: fg, mode: 'wire', lineWidth: 2, alpha: calm });
-    ctx.restore();
-  }
 }
 
 // ------------------------------------------------------------------ FINAL presets
