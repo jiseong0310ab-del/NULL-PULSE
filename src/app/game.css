@@ -445,3 +445,20 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .resync-legend span { font-size: .8rem; line-height: 1.5; }
 .resync-legend b { display: block; font: 800 .78rem var(--mono); letter-spacing: .06em; margin-bottom: 3px; }
 
+
+/* RM-04: preserve album art and action hierarchy on short screens; use actual motion preferences. */
+@media (orientation: portrait) and (max-height: 640px) {
+  .title { min-height: 0; height: calc(100dvh - 55px - env(safe-area-inset-top)); }
+  .title-copy { bottom: max(14px, env(safe-area-inset-bottom)); gap: 8px; }
+  .pilot-switch button { min-height: 44px; }
+  #index-open { min-height: 44px; }
+  .pager .tick, .pager .door { min-height: 44px; }
+}
+/* On other heights the optional mode switches are still genuine touch controls. */
+.pilot-switch button { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-delay: 0ms !important; transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+}
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
+  animation-delay: 0ms !important; transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
+}
