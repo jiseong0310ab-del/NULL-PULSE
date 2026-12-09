@@ -5,8 +5,8 @@
 // NEGATIVE SPACE), the heavy shapes in shapes.js, NP GRID lettering and the fine furniture in
 // motifs.js.
 //
-//   INTRO      SIGNAL ACQUISITION   negative space → asymmetric. A heavy arc is assembled note by note.
-//   BUILD      SYSTEM FORMATION     diagonal → fragmented. Objects dock, frames contract, pink arrives.
+//   INTRO      SIGNAL ACQUISITION   weak carrier → acquired motif; engraved from the piano.
+//   BUILD      SYSTEM FORMATION     four score plates register → compress on the roll → hold.
 //   DROP       SIGNAL RUPTURE       carrier engraving → raised reflection → ascending terraces.
 //   BREAKDOWN  PAPER VOID           paper-ground inverted carrier, then quiet reconstruction.
 //   FINAL      TOTAL DECONSTRUCTION fragmented carrier → joined plate → C7 crown → release.
@@ -21,7 +21,6 @@
 // Hot pink inside the playfield is always a deep tint (shapes.signalField); full-strength pink
 // lives in the margins and HUD bands, so a solid pink shape inside the field is always a hazard.
 import * as M from '../../render/motifs.js';
-import * as S from '../../render/shapes.js';
 import * as T from '../../render/lettering.js';
 import * as V from '../../render/motion.js';
 import { telemetryTicks, safeBloomRing, phaseGate, boundedAlpha, safeAccent, safeNum } from '../../render/creative-lib.js';
@@ -44,6 +43,9 @@ function music(tempo) {
       crashes: times(drums.crash), at: (bar, step = 0) => tempo.posToSec(bar, step),
     };
     m.noteTimes = m.notes.map(n => n.t);
+    m.claps = times(drums.clap);
+    m.clicks = times(drums.click);
+    m.arpAccents = times(score.arp.filter(n => !n.layer && n.accent));
     m.harmony = new Map(score.lead.filter(n => n.voice === 'harmony').map(n => [at(n.pos), n.midi]));
     scores.set(tempo, m);
   }
@@ -123,24 +125,6 @@ export const presentation = {
 };
 
 // ------------------------------------------------------------------ helpers
-/** Active chart text event by its text, as { u: age, life: 0..1, e } or null. */
-function textEvent(k, text) {
-  for (const e of k.effects) {
-    if (e.type !== 'text' || e.text !== text) continue;
-    const u = k.t - e.tHit, dur = (e.dur || 2) * k.spb;
-    if (u >= 0 && u <= dur) return { u, life: u / dur, e };
-  }
-  return null;
-}
-const keyed = (k, text) => k.m.at(...(k.s.track.chart.find(e => e.type === 'text' && e.text === text)?.at ?? [1, 0]));
-
-/** Modules fly in from scattered positions, one after another, and overshoot into place. */
-const assemble = (u, seed, spread = 70) => (gi, pi) => {
-  const order = hash(seed + gi * 13, pi, 5), q = clamp((u - order * 0.55) / 0.45, 0, 1);
-  if (q <= 0) return null;
-  const b = V.backOut(q, 2.2), j = 1 - b;
-  return { dx: (hash(seed, gi, pi) - 0.5) * spread * j, dy: (hash(seed + 1, gi, pi) - 0.5) * spread * j, s: 0.35 + 0.65 * b };
-};
 function readout(k, lines, x, y, { align = 'left', alpha = 0.7, color = k.fg } = {}) {
   lines.forEach((line, i) => M.micro(k.ctx, line, x, y + i * 11, { size: 7, align, alpha: alpha * k.calm, color, weight: 700 }));
 }
@@ -167,139 +151,108 @@ function rupture(k, list, x, y, { count = 14, life = 0.45, speed = 1.4, big = fa
   ctx.restore();
 }
 
-/**
- * The signal arc: a heavy band assembled from the melody. Note i adds the segment up to note
- * i+1, growing from a hairline to a heavy stroke across the window — a crescendo drawn as form.
+// ------------------------------------------------------------------ T01F-1: acquire and register the carrier
+/** Intro/build use the same duration-width and MIDI-height engraving as the drop.
+ * Four bars form one print. B13–16 closes its registration offsets with the
+ * actual authored roll; the score gap freezes every local time-dependent input.
  */
-function signalArc(k, { from, to, ox, oy, R, a0, a1, maxW, alpha = 1, keep = 1, pix = 0, tip = true, color = k.fg }) {
-  const { ctx, t, m } = k;
-  const i0 = lastIndex(m.noteTimes, from - 1e-6) + 1, i1 = lastIndex(m.noteTimes, Math.min(t, to));
-  if (i1 < i0) return null;
-  const N = Math.max(1, lastIndex(m.noteTimes, to) - i0 + 1);
-  const ang = time => a0 + (a1 - a0) * clamp((time - from) / (to - from), 0, 1);
-  let tipAt = null;
-  for (let i = i0; i <= i1; i++) {
-    if (keep < 1 && hash(i, 21) > keep) continue;
-    const n = m.notes[i], end = i < i1 ? m.notes[i + 1].t : Math.min(t, to);
-    const grow = k.motion ? V.backOut(clamp((t - n.t) / 0.22, 0, 1), 2.4) : 1;
-    const w = lerp(2.5, maxW, ease((i - i0) / N)) * grow, r = R + (n.midi - 82) * 0.9 - (maxW - w) * 0.25;
-    const seam = 1.6 / r, s0 = ang(n.t) + seam, s1 = Math.max(s0 + 0.002, ang(end) - seam);
-    if (pix > 0) { // dissolve: segment breaks into squares
-      const q = clamp(pix * 1.4 - hash(i, 3) * 0.4, 0, 1), cells = 4;
-      for (let c = 0; c < cells; c++) {
-        const a = lerp(s0, s1, (c + 0.5) / cells), sz = Math.max(2, w * (1 - q) + 4 * q);
-        const px = ox + Math.cos(a) * r + (hash(i, c) - 0.5) * 50 * q, py = oy + Math.sin(a) * r + hash(i, c, 2) * 70 * q;
-        ctx.save(); ctx.globalAlpha = alpha * (1 - q * 0.6); ctx.fillStyle = color;
-        ctx.fillRect(Math.round(px - sz / 2), Math.round(py - sz / 2), Math.round(sz), Math.round(sz)); ctx.restore();
-      }
-    } else S.band(ctx, ox, oy, r, w, s0, s1, color, alpha);
-    if (i === i1) tipAt = { x: ox + Math.cos(s1) * r, y: oy + Math.sin(s1) * r, n, w };
+function acquireCarrier(k, first, mode) {
+  const { ctx, rect, m, fg, span } = k;
+  const intro = mode === 'intro', compression = first === 13;
+  const rich = k.motion && !k.low && k.rich;
+  const calm = clamp(safeNum(k.calm, 1), 0, 1);
+  const from = m.at(first), to = m.at(first + 4);
+  const stop = compression ? m.at(16, 14) : to;
+  const t = clamp(k.t, from, stop), held = compression && t >= stop;
+  const notes = m.notes.slice(lastIndex(m.noteTimes, from - 1e-6) + 1,
+    lastIndex(m.noteTimes, to - 1e-6) + 1);
+  const margin = first === 1 ? .26 : first === 5 ? .19 : first === 9 ? .16 : .12;
+  const left = rect.l + rect.w * margin, right = rect.r - rect.w * margin;
+  const xAt = time => lerp(left, right, clamp((time - from) / (to - from), 0, 1));
+  const spine = rect.t + rect.h * (intro ? .56 : .49);
+  const height = Math.min(rect.h * (first === 1 ? .12 : first === 5 ? .18 : first === 9 ? .21 : .27),
+    span * (first === 1 ? .26 : first === 5 ? .34 : first === 9 ? .40 : .48));
+  const rolls = compression ? m.rolls.filter(time => time >= m.at(15) && time < stop) : [];
+  const rollProgress = rolls.length ? rolls.filter(time => time <= t).length / rolls.length : 0;
+  // First two BUILD phrases are separate registrations; their offsets settle
+  // score-step by score-step even on a reduced-motion display (no interpolation).
+  const formation = compression ? 1 - rollProgress : 1 - clamp((t - from) / (to - from), 0, 1);
+  const offset = bar => intro ? 0 : (bar - 1.5) * span * .025 * formation;
+  const cyan = safeAccent('#38BDF8', k.bg, fg, 3);
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(rect.l, rect.t, rect.w, rect.h); ctx.clip();
+  const word = first === 1 ? 'LOST SIGNAL' : first === 5 ? (t < m.at(7) ? 'LOST' : 'SIGNAL') : held ? 'SIGNAL FOUND' : 'SYNC';
+  const size = T.fit(word, rect.h * (held ? .13 : .11), rect.w * .76, { aspect: .72 });
+  T.draw(ctx, word, left, rect.t + rect.h * .11, { size, aspect: .72,
+    color: fg, mode: first === 1 ? 'wire' : 'fill', alpha: (held ? .62 : .38) * calm });
+  ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.globalAlpha = .16 * calm;
+  for (let bar = 0; bar < 4; bar++) {
+    const y = spine + offset(bar);
+    ctx.beginPath(); ctx.moveTo(xAt(m.at(first + bar)), y);
+    ctx.lineTo(xAt(m.at(first + bar + 1)), y); ctx.stroke();
   }
-  if (tip && tipAt && alpha > 0.05) {
-    const age = t - tipAt.n.t, sz = 9 + 6 * Math.max(0, 1 - age / 0.25);
-    ctx.save(); ctx.fillStyle = SIGNAL; ctx.globalAlpha = alpha; ctx.fillRect(tipAt.x - sz / 2, tipAt.y - sz / 2, sz, sz); ctx.restore();
-    M.micro(ctx, tipAt.n.name, tipAt.x + 12, tipAt.y - 8, { size: 8, weight: 800, alpha: alpha * 0.9, color: k.fg }); // note only: numbers by the player read as HUD
+  for (const n of notes) {
+    const elapsed = n.t <= t, active = elapsed && t < n.end && !held;
+    if (first === 1 && !elapsed) continue; // the first signal really is acquired note by note
+    const bar = Math.min(3, Math.floor((n.t - from + 1e-6) / ((to - from) / 4)));
+    const y = spine + offset(bar);
+    const x = xAt(n.t), end = xAt(n.end);
+    const w = Math.max(0, end - x - Math.min(1.5, (end - x) * .22));
+    const h = height * (.23 + .77 * clamp((n.midi - 60) / 36, 0, 1));
+    const seam = active ? 2 : 1;
+    ctx.fillStyle = fg; ctx.globalAlpha = (active ? .62 : elapsed ? .34 : .08) * calm;
+    ctx.beginPath(); ctx.moveTo(x, y - seam); ctx.lineTo(x + w, y - seam - h * .18);
+    ctx.lineTo(x + w, y - seam - h); ctx.lineTo(x + w * .15, y - seam - h * .78);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha *= .35;
+    ctx.beginPath(); ctx.moveTo(x, y + seam); ctx.lineTo(x + w, y + seam + h * .08);
+    ctx.lineTo(x + w, y + seam + h * .28); ctx.lineTo(x, y + seam + h * .40);
+    ctx.closePath(); ctx.fill();
   }
-  return tipAt;
+  // Authored 3+3+2 click / arp accents are quiet etched ticks, not targets.
+  const accents = (intro ? m.clicks : m.arpAccents).filter(time => time >= from && time < stop);
+  ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.globalAlpha = .20 * calm;
+  for (const time of accents) {
+    if (time > t) break;
+    const x = xAt(time), y = spine + height * .62;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + Math.min(5, height * .06)); ctx.stroke();
+  }
+  // One local clap seam, never a ghost-driven flash. Roll energy only affects
+  // the registration above; no extra strobe, global glitch or screen transform.
+  if (rich && !held && t < to) {
+    const x = xAt(t);
+    ctx.strokeStyle = cyan; ctx.globalAlpha = .26 * calm;
+    ctx.beginPath(); ctx.moveTo(x, spine - height - 4);
+    ctx.lineTo(x, spine + height * .48); ctx.stroke();
+    const clap = V.hits(m.claps, t);
+    if (compression && clap.i >= 0 && clap.age < .10) {
+      const cx = xAt(m.claps[clap.i]);
+      ctx.globalAlpha = .28 * (1 - clap.age / .10) * calm;
+      ctx.beginPath(); ctx.moveTo(cx, spine - 4); ctx.lineTo(cx, spine + 4); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  const label = held ? '16.14 / HOLD' : first === 1 ? 'CARRIER / SEARCH' :
+    first === 5 ? 'CARRIER / ACQUIRED' : compression ? 'REGISTER / ' + rolls.filter(time => time <= t).length + '/' + rolls.length : 'FORMATION / 3+3+2';
+  M.micro(ctx, label, left, rect.b - rect.h * .10, { size: 7, color: fg, alpha: .42 * calm, weight: 700 });
+  ctx.restore();
 }
 
 // ------------------------------------------------------------------ scenes
 const SCENES = {
   // ============================================================ INTRO — SIGNAL ACQUISITION
   intro(k) {
-    const { ctx, rect, t, span, calm, sec, W, fg, barIn, spb } = k;
-    // anticipation into BUILD: the whole poster draws back over the last half bar
-    const pre = clamp((t - (sec.end - spb * 2)) / (spb * 2), 0, 1);
-    if (pre > 0 && k.motion) { const sc = 1 - 0.03 * V.backIn(pre); ctx.translate(k.cx, k.cy); ctx.scale(sc, sc); ctx.rotate(-0.02 * V.backIn(pre)); ctx.translate(-k.cx, -k.cy); }
-    const R = Math.min(W * 0.78, rect.h * 0.66), ox = rect.l - 6, oy = rect.b - rect.h * 0.04;
-    // ghost arcs: the structure the signal will become
-    M.arc(ctx, ox, oy, R * 1.1, -Math.PI * 0.52, Math.PI * 0.02, { alpha: 0.28 * calm, ticks: 3, tickLen: 5, majorEvery: 5, color: fg });
-    M.arc(ctx, ox, oy, R * 0.78, -Math.PI * 0.52, Math.PI * 0.02, { alpha: 0.18 * calm, dash: [2, 7], color: fg });
-    signalArc(k, { from: sec.start, to: sec.end, ox, oy, R, a0: -Math.PI * 0.5, a1: 0, maxW: span * 0.15, alpha: calm });
-    // NEGATIVE SPACE (1–4): one coordinate, everything else is air
-    M.crosshair(ctx, k.cx, k.cy, 16, { gap: 5, alpha: 0.6 * calm, box: 2.5, color: fg });
-    readout(k, [`SCAN ${String(barIn + 1).padStart(2, '0')}/08`, `CARRIER ${barIn < 4 ? '- - -' : 'WEAK'}`, `GAIN -${(24 - k.p * 18).toFixed(1)}dB`, 'MOTIF S  F / Ab / C'], rect.l + 20, rect.t + 34);
-    // ASYMMETRIC (5–8): the name assembles in the upper right, against the arc's weight
-    const lost = textEvent(k, 'LOST') ?? (t >= keyed(k, 'LOST') ? { u: 9 } : null);
-    const signal = textEvent(k, 'SIGNAL') ?? (t >= keyed(k, 'SIGNAL') ? { u: 9 } : null);
-    const size = T.fit('SIGNAL', rect.h * 0.2, rect.w * 0.66, { aspect: 0.66 });
-    const x = rect.r - 8, y = rect.t + rect.h * 0.08;
-    if (lost) T.draw(ctx, 'LOST', x, y, { size: size * 1.18, aspect: 0.66, align: 'right', color: fg, alpha: calm, part: k.motion ? assemble(lost.u / spb, 3) : null });
-    if (signal) T.draw(ctx, 'SIGNAL', x, y + size * 1.18 + 10, { size, aspect: 0.66, align: 'right', color: fg, alpha: calm, mode: 'stencil', gap: 3, part: k.motion ? assemble(signal.u / spb, 7) : null });
-    if (lost) M.micro(ctx, '05.0 / ACQUIRED', x, y - 6, { size: 7, align: 'right', alpha: 0.75 * calm, color: fg, weight: 700 });
-    const type = textEvent(k, 'LOST SIGNAL');
-    if (type) M.micro(ctx, 'LOST SIGNAL'.slice(0, Math.floor(type.u * 22)), rect.l + 20, rect.t + 22, { size: 11, weight: 800, alpha: 0.95, color: fg });
+    const first = k.t < k.m.at(5) ? 1 : 5;
+    acquireCarrier(k, first, 'intro');
   },
 
   // ============================================================ BUILD — SYSTEM FORMATION
   build(k) {
-    const { ctx, rect, t, span, calm, barIn, beat, spb, fg, W, H, m, sec } = k;
-    const holdAt = m.at(16, 14), frozen = t >= holdAt; // the pre-drop gap: everything holds
-    const tt = frozen ? holdAt : t;
-    const along = f => [rect.l + rect.w * f, rect.t + rect.h * f];
-    // positions move once per bar, overshooting into place
-    const barU = k.motion ? V.backOut(clamp(((tt - sec.start) / (spb * 4)) % 1 * 4, 0, 1)) : 1;
-    const step = (from, to) => lerp(from, to, Math.min(1, (barIn + barU) / 4));
-    const kb = k.motion ? V.kickBody(k.kick, 0.06) : 0;
-
-    // pink arrives: footer from bar 13, header from bar 15, a deep wedge on the lower right
-    if (barIn >= 4) k.st.band.bottom = SIGNAL;
-    if (barIn >= 6) k.st.band.top = SIGNAL;
-    S.signalField(ctx, rect, W, H, c => { const [x, y] = along(0.86); c.moveTo(x - 30, y + 80); c.lineTo(W + 40, y - 160); c.lineTo(W + 40, H); c.lineTo(x - 140, H); c.closePath(); }, { alpha: calm * (0.4 + 0.6 * k.p) });
-
-    // the diagonal axis
-    ctx.save(); ctx.strokeStyle = fg; ctx.globalAlpha = 0.4 * calm; ctx.setLineDash([3, 6]);
-    ctx.beginPath(); ctx.moveTo(rect.l, rect.t); ctx.lineTo(rect.r, rect.b); ctx.stroke(); ctx.restore();
-    // arp accents (3+3+2) march down the axis
-    const acc = [0, 3, 6, 8, 11, 14];
-    for (let i = 0; i < 16; i++) {
-      const [x, y] = along(0.06 + i * 0.058), on = i === beat.step, a = acc.includes(i);
-      ctx.save(); ctx.fillStyle = on ? SIGNAL : fg; ctx.globalAlpha = (on ? 1 : a ? 0.6 : 0.25) * calm;
-      const s = on ? 10 : a ? 6 : 3; ctx.fillRect(x - s / 2 + 26, y - s / 2 - 14, s, s); ctx.restore();
-    }
-
-    if (barIn < 4) {
-      // ---------------- DIAGONAL: half-donut A and circle/square B travel the axis and dock
-      const fa = step(0.18, 0.42), fb = step(0.72, 0.5);
-      const [ax, ay] = along(fa), [bx, by] = along(fb), sz = span * 0.3 * (1 + kb);
-      const rot = Math.floor(k.bf) * Math.PI / 2;
-      S.band(ctx, ax, ay, sz * 0.5, sz * 0.32, rot, rot + Math.PI, fg, calm);
-      S.hybrid(ctx, bx - sz / 2, by - sz / 2, sz, Math.floor(k.bf) % 4, fg, calm, 0.5);
-      M.micro(ctx, `OBJ.A ${fa.toFixed(2)}`, ax + sz * 0.6, ay - 6, { size: 7, color: fg, alpha: 0.8 * calm, weight: 700 });
-      M.micro(ctx, `OBJ.B ${fb.toFixed(2)}`, bx + sz * 0.62, by + 4, { size: 7, color: fg, alpha: 0.8 * calm, weight: 700 });
-      S.cropMarks(ctx, bx - sz / 2, by - sz / 2, sz, sz, 14, { width: 2, color: fg, alpha: 0.8 * calm, out: 6 });
-      readout(k, [`FORMATION ${String(barIn + 9).padStart(2, '0')}`, `DOCK ${(1 - Math.abs(fa - fb) / 0.54).toFixed(2)}`], rect.r - 20, rect.t + 34, { align: 'right' });
-    } else {
-      // ---------------- FRAGMENTED: frames contract, the docked object comes apart
-      const level = (barIn - 4) + (barIn >= 7 ? (beat.beat - 1) / 4 : 0);
-      for (let i = 0; i <= barIn - 4; i++) {
-        const lv = i === barIn - 4 ? level : i, ix = rect.w * 0.07 * (lv + 1), iy = rect.h * 0.07 * (lv + 1);
-        M.frame(ctx, rect.l + ix, rect.t + iy, rect.w - ix * 2, rect.h - iy * 2, { segs: 3 + i, gapFrac: 0.24, width: i === barIn - 4 ? 5 : 1, alpha: (i === barIn - 4 ? 0.95 : 0.3) * calm, seed: i, color: fg });
-      }
-      const [cx, cy] = along(0.46), sz = span * 0.34 * (1 + kb), spread = (barIn - 4 + ((tt - sec.start) / (spb * 4)) % 1) * 9;
-      for (let q = 0; q < 4; q++) { // the docked form, quartered and drifting apart
-        const dx = (q % 2 ? 1 : -1) * spread, dy = (q < 2 ? -1 : 1) * spread;
-        ctx.save(); ctx.translate(dx, dy); ctx.beginPath(); ctx.rect(cx + (q % 2 ? 0 : -sz), cy + (q < 2 ? -sz : 0), sz, sz); ctx.clip();
-        S.disc(ctx, cx, cy, sz * 0.62, fg, calm); S.disc(ctx, cx, cy, sz * 0.26, k.bg, calm);
-        ctx.restore();
-      }
-      S.checker(ctx, rect.l + 8, rect.b - 8 - 6 * 12, 3 + (barIn - 4) * 2, 6, 12, { color: fg, alpha: 0.85 * calm, step: frozen ? 0 : Math.floor(k.bf * 2), holes: 0.15 });
-      S.checker(ctx, rect.r - 8 - 4 * 10, rect.t + 40, 4, 2 + (barIn - 4), 10, { color: fg, alpha: 0.7 * calm, step: frozen ? 1 : Math.floor(k.bf) });
-      // SYNC assembles on the snare rolls (bars 15–16)
-      if (barIn >= 6 && !frozen) {
-        const u = clamp((tt - m.at(15)) / (spb * 7), 0, 1), size = T.fit('SYNC', rect.h * 0.22, rect.w * 0.8, { aspect: 0.8 });
-        T.draw(ctx, 'SYNC', k.cx, k.cy - size / 2, { size, aspect: 0.8, align: 'center', color: fg, alpha: calm, mode: 'stencil', gap: 3, part: k.motion ? assemble(u, 11, 110) : null });
-      }
-      readout(k, [`FRAME ${String(barIn - 3).padStart(2, '0')}/04`, `LOCK ${'#'.repeat(barIn + 1)}${'.'.repeat(7 - barIn)}`], rect.r - 20, rect.t + 34, { align: 'right' });
-      glitchOn(k, k.kick, 5, 0.05);
-    }
-    if (frozen) {
-      // SIGNAL FOUND — held, stamped, pink
-      const size = T.fit('SIGNAL', rect.h * 0.2, rect.w * 0.92);
-      T.draw(ctx, 'SIGNAL', k.cx, k.cy - size - 4, { size, align: 'center', color: fg, mode: 'stencil', gap: 3 });
-      T.draw(ctx, 'FOUND', k.cx, k.cy + 4, { size, align: 'center', color: SIGNAL, mode: 'wire', lineWidth: 2 });
-      M.micro(ctx, '16.14  HOLD', k.cx, k.cy + size + 20, { size: 8, align: 'center', color: fg, weight: 800 });
-    }
+    const first = k.t < k.m.at(13) ? 9 : 13;
+    if (first === 13) k.st.band.bottom = SIGNAL;
+    if (k.t >= k.m.at(15)) k.st.band.top = SIGNAL;
+    acquireCarrier(k, first, 'build');
   },
 
   // ============================================================ DROP — SIGNAL RUPTURE

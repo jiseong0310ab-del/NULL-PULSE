@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TempoMap } from '../src/engine/tempo-map.js';
 import { presentation } from '../src/tracks/lost-signal/presentation.js';
-import { BPM, MELODY, stepOf } from '../src/tracks/lost-signal/score.js';
+import { BPM, MELODY, stepOf, buildScore } from '../src/tracks/lost-signal/score.js';
 
 const tempo = new TempoMap({ bpm: BPM });
 const at = (bar, step = 0) => tempo.posToSec(bar, step);
@@ -156,6 +156,56 @@ test('late carrier finite clipped calm shapes, deterministic and low/reduced acr
         assert.ok(p.alpha<=.62*.42+1e-9);
         assert.ok(p.path.every(([x,y])=>x>=full.rect.l&&x<=full.rect.r&&y>=full.rect.t&&y<=full.rect.b));
       }
+    }
+  }
+});
+
+const intro = section('intro',1,8), build = section('build',9,16);
+test('intro acquires actual piano onsets, then reveals a wider carrier at B5',()=>{
+  const start=late(1,0,intro,{reduced:true}), third=late(1,6,intro,{reduced:true});
+  assert.equal(upper(start).length,1);
+  assert.equal(upper(third).length,3);
+  assert.equal(upper(late(4,15,intro)).length,notes(1).length);
+  assert.equal(upper(late(5,0,intro)).length,notes(5).length);
+  assert.ok(caption(late(5,0,intro)).includes('CARRIER / ACQUIRED'));
+  assert.deepEqual(late(9,0,intro),late(9,1,intro));
+});
+test('build registers four plates on the actual snare roll, and holds every draw input from B16.14',()=>{
+  const a=upper(late(13,0,build)), b=upper(late(16,14,build));
+  const ns=notes(13), idx=[13,14,15,16].map(bar=>ns.findIndex(n=>n.pos===stepOf(bar)));
+  const base=(p)=>p.path[0][1]+(p.alpha===.62?2:1);
+  assert.ok(base(a[idx[0]])!==base(a[idx[3]]));
+  for(const j of idx) assert.equal(base(b[j]),base(b[idx[0]]));
+  const rolls=buildScore().drums.snare.filter(n=>n.roll&&n.pos>=stepOf(15)&&n.pos<stepOf(16,14));
+  assert.equal(rolls.length,24);
+  assert.ok(caption(late(15,0,build)).includes('REGISTER / 1/24'));
+  assert.ok(caption(late(16,13.5,build)).includes('REGISTER / 24/24'));
+  for(const options of [{},{low:true},{reduced:true}]){
+    const hold=late(16,14,build,options);
+    assert.ok(caption(hold).includes('16.14 / HOLD'));
+    assert.deepEqual(hold,late(16,15,build,options));
+    assert.deepEqual(hold,late(17,0,build,options));
+    assert.deepEqual(hold,late(17,1,build,options));
+  }
+});
+test('four actual pickup onsets have duration widths and pitch-ordered heights',()=>{
+  const ns=notes(13), plate=upper(late(16,13,build,{reduced:true})), rect=late(16,13,build).rect;
+  const picks=[10,11,12,13].map(step=>ns.findIndex(n=>n.pos===stepOf(16,step)));
+  const hs=picks.map(i=>plate[i].path[0][1]-plate[i].path[2][1]);
+  assert.ok(hs.every((h,i)=>i===0||h>hs[i-1]));
+  for(const i of picks){
+    const w=rect.w*.76*ns[i].len/64;
+    assert.ok(Math.abs(plate[i].path[1][0]-plate[i].path[0][0]-(w-Math.min(1.5,w*.22)))<1e-7);
+  }
+});
+test('intro and build stay clipped, finite, calm and deterministic across four fields and modes',()=>{
+  for(const [W,H] of [[234,300],[320,418],[390,664],[430,900]])for(const [bar,step,scene] of [[1,0,intro],[3,6,intro],[5,0,intro],[7,6,intro],[8,12,intro],[9,0,build],[12,8,build],[13,0,build],[14,4,build],[15,12,build],[16,13,build],[16,14,build]]){
+    const o={W,H,calm:.42}, full=late(bar,step,scene,o), low=late(bar,step,scene,{...o,low:true}), reduced=late(bar,step,scene,{...o,reduced:true});
+    assert.deepEqual(full,late(bar,step,scene,o)); assert.deepEqual(low,reduced);
+    assert.equal(full.glitch,0); assert.ok(full.ops.every(x=>x[0]!=='rotate'));
+    for(const p of full.polygons){
+      assert.ok(p.alpha<=.62*.42+1e-9);
+      assert.ok(p.path.every(([x,y])=>x>=full.rect.l&&x<=full.rect.r&&y>=full.rect.t&&y<=full.rect.b));
     }
   }
 });
