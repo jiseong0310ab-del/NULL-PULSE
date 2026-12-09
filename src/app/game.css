@@ -74,17 +74,22 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; user-sel
 canvas.poster { touch-action: auto; }
 
 /* ---------------------------------------------------------------- title: the poster is the screen */
-.scene.title { position: relative; padding: 0; height: calc(100vh - 55px - env(safe-area-inset-top)); height: calc(100dvh - 55px - env(safe-area-inset-top)); min-height: 460px; overflow: hidden; }
+.scene.title { position: relative; padding: 0; height: calc(100vh - 63px - env(safe-area-inset-top)); height: calc(100dvh - 63px - env(safe-area-inset-top)); min-height: 0; min-width: 0; overflow: hidden; }
+/* Fit the actual navigation row (including text scaling) rather than guessing its height.
+   Scoped to the visible title; other scenes keep their existing scrolling/layout. */
+#shell:has(> #title:not([hidden])) { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; }
+#shell:has(> #title:not([hidden])) > #title { height: auto; }
 .title .poster { position: absolute; inset: 0; }
 .title-copy { position: absolute; left: var(--pad); right: var(--pad); bottom: max(22px, env(safe-area-inset-bottom)); display: grid; gap: 12px; max-width: 420px; }
-.title:not([hidden]) .title-copy { animation: copy-in .36s steps(4, end) .12s both; }
-@keyframes copy-in { from { translate: 0 18px; opacity: 0; } }
+/* PLAY is available from frame one; only the canvas assembles. The cut corner
+   clips an outer focus outline, so keep the focus ring inside the control. */
+#enter { min-height: 54px; }
+#enter:focus-visible { outline-offset: -5px; }
 .title.leaving .title-copy { animation: copy-out .3s steps(4, end) forwards; pointer-events: none; }
 @keyframes copy-out { to { translate: 0 24px; opacity: 0; } }
 /* short landscape: the poster is the whole screen, the logo holds the left, PLAY sits bottom-right in view */
 @media (orientation: landscape) and (max-height: 600px) {
-  .scene.title { min-height: 300px; }
-  .title-copy { left: auto; width: min(340px, 40vw); right: max(var(--pad), env(safe-area-inset-right)); }
+  .title-copy { left: auto; width: min(340px, 40vw); right: var(--pad); }
 }
 .lede { font: 700 .78rem/1.5 var(--mono); color: var(--paper); background: var(--ink); width: max-content; max-width: 100%; padding: 6px 10px; border-left: 3px solid var(--accent); word-break: keep-all; }
 
@@ -451,7 +456,6 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 
 /* RM-04: preserve album art and action hierarchy on short screens; use actual motion preferences. */
 @media (orientation: portrait) and (max-height: 640px) {
-  .title { min-height: 0; height: calc(100dvh - 55px - env(safe-area-inset-top)); }
   .title-copy { bottom: max(14px, env(safe-area-inset-bottom)); gap: 8px; }
   .pilot-switch button { min-height: 44px; }
   #index-open { min-height: 44px; }

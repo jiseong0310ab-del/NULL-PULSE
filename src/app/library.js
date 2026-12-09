@@ -33,7 +33,7 @@ export class Library {
     Object.assign(this, o);
     this.$ = id => document.getElementById(id);
     this.track = this.$('shelf-track');
-    this.focus = 0; this.committed = -1; this.settle = 0;
+    this.focus = 0; this.committed = -1; this.settle = 0; this.entryFrame = 0;
     this.steering = null; // album a programmatic scroll is heading to (keys, taps, index)
     this.cards = []; this.stages = [];
     this.scene = { id: null, prev: null, changed: 0, idle: performance.now() };
@@ -164,16 +164,23 @@ export class Library {
 
   /** Enter the screen with album `i` selected (instantly centred, then committed). */
   enter(i) {
-    this.focus = -1; this.committed = -1;
+    cancelAnimationFrame(this.entryFrame);
+    clearTimeout(this.settle);
+    this.focus = -1; this.committed = -1; this.steering = null;
     this.mark(i);
-    requestAnimationFrame(() => { this.centre(i, true); this.commit(); });
+    this.entryFrame = requestAnimationFrame(() => {
+      this.entryFrame = 0;
+      if (!this.visible || this.focus !== i) return;
+      this.centre(i, true); this.commit();
+    });
     this.backdrop.play();
     // Synchronously paint frame 0 after sizing so { alpha: false } never flashes #000 on paper tracks
     this.backdrop.draw(1e9);
   }
 
   leave() {
-    clearTimeout(this.settle);
+    cancelAnimationFrame(this.entryFrame); this.entryFrame = 0;
+    clearTimeout(this.settle); this.steering = null;
     this.backdrop.stop();
     for (const s of this.stages) s.stop();
   }
@@ -199,7 +206,9 @@ export class Library {
 
   /** Move the shelf to album `i` (wraps); the scroll handler commits when it arrives. */
   select(i, { instant = false, focusCard = false } = {}) {
-    if (!this.cards.length) return;
+    if (!this.visible || !this.cards.length) return;
+    cancelAnimationFrame(this.entryFrame); this.entryFrame = 0;
+    clearTimeout(this.settle); // never let a previous swipe settle a new smooth selection
     i = (i + this.cards.length) % this.cards.length;
     this.mark(i);
     const moved = this.centre(i, instant || this.reduced());
@@ -219,6 +228,7 @@ export class Library {
   }
 
   scrolled() {
+    if (!this.visible) return;
     clearTimeout(this.settle);
     this.settle = setTimeout(() => this.commit(), 160);
     if (this.steering != null) return; // heading somewhere on purpose: the passing albums are not selections
@@ -232,6 +242,7 @@ export class Library {
   }
 
   commit() {
+    if (!this.visible) return;
     if (this.steering != null) {
       this.steering = null;
       const i = this.centred();
@@ -242,9 +253,15 @@ export class Library {
     this.onCommit(this.focus);
   }
 
+  /** A failed current bundle may be retried via its pager/index selection. */
+  allowRetry(i) {
+    if (i === this.focus && i === this.committed) this.committed = -1;
+  }
+
   /** Visual selection: card states, art stages, index strip, backdrop. */
   mark(i) {
     const changed = i !== this.focus;
+    if (changed) this.committed = -1; // an A → B → A round trip needs a fresh commit
     this.focus = i;
     this.cards.forEach((li, n) => {
       const d = n - i, button = li.firstChild;

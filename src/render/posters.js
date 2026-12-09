@@ -460,22 +460,31 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
   const settled = t > 1e8, beat = 60 / 130, b = t / beat;
   const te = settled ? 1e9 : t * (o.speed ?? 1), power = o.intensity ?? 1, enter = clamp(te / 0.85, 0, 1);
   const ex = o.exit == null ? 0 : clamp(o.exit / 0.36, 0, 1), xe = V.backIn(ex, 1.2);
+  // The poster owns the upper/left reading area; the DOM owns the bottom/right PLAY zone.
+  const wide = W > H * 1.25, top = H * .07;
+  const reserve = wide ? 0 : Math.min(150, H * .42);
+  const cap = Math.max(4, Math.min(H * (wide ? .24 : .19), (H - top - reserve - 54) / 2.4));
+  const size = T.fit('PULSE', cap, W * (wide ? .26 : .66));
+  const y = top + size * 2.4;
+  const slash = T.fit('//', H * (wide ? .38 : .28), W * (wide ? .13 : .23));
+  const slashX = W * (wide ? .46 : .94);
   p.rect(0, 0, W, H, { fill: INK });
   for (let i = 1; i < 8; i++) p.rect(W * i / 8, 0, 1, H, { fill: PAPER, alpha: 0.05 * (1 - ex) });
   // pink mass, lower right — on exit it contracts toward where the album will be
-  const dr = W * 0.62 * V.backOut(clamp((te - 0.1) / 0.52, 0, 1), 1.3) * (1 - xe * 0.85);
-  const dx = lerp(W * 0.92, W * 0.5, V.smooth(ex)), dy = lerp(H * 0.8, H * 0.3, V.smooth(ex));
+  // Keep the pink mass below the roster in portrait, and in the CTA lane in landscape.
+  const radius = wide ? Math.min(W * .31, H * .82)
+    : Math.min(W * .62, Math.max(W * .18, H * .86 - y - 54));
+  const dr = radius * clamp(V.backOut(clamp((te - .1) / .52, 0, 1), 1.3), 0, 1) * (1 - xe * .85);
+  const dx = lerp(W * .96, W * .5, V.smooth(ex)), dy = lerp(H * .86, H * .3, V.smooth(ex));
   p.disc(dx, dy, dr, { fill: SIGNAL });
   if (!ex) p.group({ clip: [W * 0.3, H * 0.5, W * 0.7, H * 0.5] }, q => q.dots(W * 0.3, H * 0.5, W * 0.7, H * 0.5, { cell: 9, fill: INK, from: 2, alpha: 0.4 }));
   // the arc grows in, then advances one segment every two beats (rhythmic hold); on exit it drops
   const grow = settled ? 1 : clamp(0.32 + enter * 0.56 + (Math.floor(b / 2) % 8) / 40, 0, 1);
   // on wide screens anchor the arc to the lower-center-right so it frames rather than crowds PLAY
-  const wide = W > H * 1.25, portrait = W < H;
   const R = wide ? H * 0.24 : Math.min(W * 0.82, H * 0.34), wMax = wide ? H * 0.068 : W * 0.14;
   const arcOx = wide ? W * 0.50 : -W * 0.04;
   p.group({ translate: [0, xe * H * 0.5], alpha: 1 - ex }, q => signalFigure(q, { ox: arcOx, oy: H * 1.01, R, wMax, grow, seed: 5, broken: 12 }));
   // wordmark: NULL / PULSE, with the // as two giant pink cuts (scaled cleanly on portrait)
-  const size = portrait ? T.fit('PULSE', H * 0.155, W * 0.68) : T.fit('PULSE', H * 0.2, W * 0.94);
   const asm = ex ? (gi, pi) => ({ dx: (hash(gi, pi) - 0.5) * W * 1.1 * xe, dy: (hash(pi, gi) - 0.35) * H * 0.7 * xe, r: (hash(gi, pi, 7) - 0.5) * 2.4 * xe })
     : settled ? null : (gi, pi) => {
       const q = clamp((te - 0.06 - hash(gi, pi, 4) * 0.36) / 0.28, 0, 1);
@@ -483,16 +492,14 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
       const j = (1 - V.backOut(q, 2)) * power;
       return { dx: (hash(gi, pi) - 0.5) * 110 * j, dy: (hash(pi, gi) - 0.5) * 72 * j };
     };
-  const slash = portrait ? T.fit('//', H * 0.28, W * 0.26) : T.fit('//', H * 0.5, W * 0.42);
   const drop = (settled ? 0 : -H * 0.55 * power * (1 - V.backOut(clamp((te - 0.18) / 0.36, 0, 1), 1.6))) + xe * H;
   const snap = settled || ex ? 0 : (b % 4 < 0.12 ? 6 : 0);
-  p.word('//', W * 0.96 + snap, H * 0.06 + drop, slash, { align: 'right', fill: SIGNAL });
-  p.word('NULL', W * 0.05, H * 0.07, size * 1.08, { fill: PAPER, part: asm });
-  p.word('PULSE', W * 0.05, H * 0.07 + size * 1.08 + size * 0.12, size, { fill: PAPER, mode: 'stencil', gap: Math.max(2, size * 0.03), part: asm });
-  const y = H * 0.07 + size * 2.4;
+  p.word('//', slashX + snap, top + drop, slash, { align: 'right', fill: SIGNAL });
+  p.word('NULL', W * .05, top, size * 1.08, { fill: PAPER, part: asm });
+  p.word('PULSE', W * .05, top + size * 1.2, size, { fill: PAPER, mode: 'stencil', gap: Math.min(size / 10, Math.max(1.2, size * .03)), part: asm });
   p.group({ alpha: 1 - ex }, q => {
     // Rhythmic signal telemetry strip above the title rule
-    const barW = portrait ? W * 0.74 : W * 0.5;
+    const barW = W * (wide ? .40 : .74);
     for (let i = 0; i < 16; i++) {
       const active = !settled && i === (Math.floor(b * 2) % 16);
       const h = active ? 8 : i % 4 === 0 ? 5 : 2;

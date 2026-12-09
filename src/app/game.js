@@ -94,7 +94,7 @@ function motion() { return settings.reduced || reducedMotion.matches; }
 // The title assembles from far away on a first visit and settles quickly on a return; a tap skips
 // it, PLAY breaks it apart before the library assembles.
 const visitedKey = 'nullpulse.v4.visited';
-const firstVisit = !read(visitedKey, false);
+let firstVisit = !read(visitedKey, false);
 let resultState = {}, titleExit = null;
 const posters = {
   title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t, {
@@ -107,8 +107,11 @@ const posters = {
 function show(next) {
   const previous = scene;
   scene = next;
-  if (next === 'title') applyTheme(null); // the title is the brand poster: hot pink
-  if (previous === 'library' && next !== 'library') { stopPreview(); library.leave(); }
+  if (next === 'title') {
+    if (previous !== 'title') firstVisit = false; // return within this page also uses the shorter entrance
+    applyTheme(null); // the title is the brand poster: hot pink
+  }
+  if (previous === 'library' && next !== 'library') { ++revision; stopPreview(); library.leave(); }
   for (const name of ['title', 'library', 'game', 'result']) $(name).hidden = name !== next;
   for (const [name, stage] of Object.entries(posters)) if (name !== next) stage.stop();
   if (posters[next] && !posters[next].running) posters[next].play();
@@ -147,8 +150,12 @@ function loading(message = '', delay = 0) {
   if (message && delay) loadingTimer = setTimeout(set, delay); else set();
 }
 
+function selectedTrackReady() {
+  return !!track && track.id === entries[selection]?.id && !!difficulty && track.difficulties.includes(difficulty);
+}
+
 function libraryButtons() {
-  for (const id of ['start', 'practice']) $(id).disabled = !track || controller.busy;
+  for (const id of ['start', 'practice']) $(id).disabled = !selectedTrackReady() || controller.busy;
   $('sample').disabled = controller.busy;
 }
 
@@ -249,7 +256,14 @@ function songTitle(entry) {
 /** The centred album changed: everything the registry knows is shown at once (no loading). */
 function showEntry(i) {
   const entry = entries[i], root = $('library');
+  // Focus precedes settlement. Even A → B → A invalidates the first A request.
+  const changed = selection !== i || (!!track && track.id !== entry.id);
+  ++revision;
   selection = i;
+  if (track?.id !== entry.id) { track = null; difficulty = null; }
+  stopPreview(); // preserve the user's preview opt-in
+  if (changed && controller.busy) controller.abort();
+  if (!controller.busy) loading();
   applyTheme(entry.theme);
   root.dataset.entrance = uiOf(entry.theme).entrance;
   $('track-number').textContent = `TR.${entry.no}`;
@@ -262,7 +276,6 @@ function showEntry(i) {
   // records can have changed since the last visit (a stage just ended): always re-read them
   if (track?.id === entry.id) renderDifficulties(entry, track.difficulties.map(difficultyView));
   else {
-    track = null;
     renderDifficulties(entry, entry.levels.map((level, k) => ({ id: DIFFICULTY_IDS[k], label: DIFFICULTY_IDS[k].toUpperCase(), level })));
   }
   libraryButtons();
@@ -274,13 +287,24 @@ function showEntry(i) {
 
 /** The shelf settled on album i: load its bundle, keep the difficulty, preview it. */
 async function commitEntry(i) {
-  const request = ++revision, entry = entries[i];
+  const entry = entries[i];
+  if (scene !== 'library' || selection !== i || !entry) return;
+  const request = ++revision;
+  const current = () => request === revision && scene === 'library' && selection === i;
   store(libraryKey, { track: entry.id, difficulty: chosen });
-  if (track?.id === entry.id) { track = audioPilot.applyToTrack(track); autoPreview(); return; }
+  if (track?.id === entry.id) {
+    track = audioPilot.applyToTrack(track);
+    choose(track.difficulties.find(d => d.id === chosen) ?? track.difficulties[0]);
+    if (!controller.busy) loading();
+    libraryButtons();
+    autoPreview();
+    return;
+  }
   loading('곡 정보를 불러오는 중…', 250);
   try {
     const loaded = await controller.loadTrackBundle(entry);
-    if (request !== revision) return;
+    if (!current()) return;
+    if (loaded?.id !== entry.id) throw new Error('Selected track bundle mismatch');
     const resyncOn = isResync(loaded);
     track = audioPilot.applyToTrack(resyncOn ? releaseResync(loaded) : loaded);
     if (resyncOn) identityCache.set(loaded.id, new Map(track.difficulties.map(d => [d.id, d])));
@@ -289,9 +313,13 @@ async function commitEntry(i) {
     loading();
     autoPreview();
   } catch {
-    if (request === revision) loading('곡 정보를 불러오지 못했습니다. 다시 선택해 주세요.');
+    if (current()) {
+      track = null; difficulty = null;
+      library.allowRetry(i);
+      loading('곡 정보를 불러오지 못했습니다. 다시 선택해 주세요.');
+    }
   } finally {
-    if (request === revision) libraryButtons();
+    if (current()) libraryButtons();
   }
 }
 
@@ -402,7 +430,7 @@ function stopPreview() {
 
 /** Start the selected album's highlight if the player wants previews and audio is allowed. */
 async function autoPreview() {
-  if (!settings.preview || scene !== 'library' || !track || controller.busy || document.hidden) return;
+  if (!settings.preview || scene !== 'library' || !selectedTrackReady() || controller.busy || document.hidden) return;
   // iOS Safari: audio starts only after a gesture resumed the context; until then, wait for a tap
   if (!audio.ctx || audio.ctx.state !== 'running') return;
   if (previewer.trackId === track.id) return;
@@ -411,7 +439,7 @@ async function autoPreview() {
   previewState();
   try {
     const decoded = await audio.load(song);
-    if (request !== previewRevision || song !== track || scene !== 'library' || !settings.preview) return;
+    if (request !== previewRevision || song !== track || scene !== 'library' || !settings.preview || !selectedTrackReady() || controller.busy || document.hidden) return;
     watchContext();
     previewer.play(song, decoded);
   } catch (error) {
@@ -562,7 +590,7 @@ const controller = new SessionController({
 
 async function start(mode = 'stage', section = null, overrideDifficulty = null) {
   const activeDiff = overrideDifficulty ?? difficulty;
-  if (controller.busy || !track || !activeDiff) return;
+  if (controller.busy || !track || !activeDiff || (scene === 'library' && !selectedTrackReady())) return;
   ++revision;
   stopPreview();
   $('practice-picker').close();
@@ -953,7 +981,11 @@ $('enter').onclick = () => {
 };
 // skip the entrance: a tap on the poster or any key
 $('title-poster').addEventListener('pointerdown', () => posters.title.skip(3));
-window.addEventListener('keydown', e => { if (scene === 'title' && e.target === document.body) posters.title.skip(3); });
+window.addEventListener('keydown', e => {
+  if (scene !== 'title' || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+  // The returned title focuses its heading, not body. Never swallow a focused control's key.
+  if (e.target === document.body || e.target === $('title-name') || e.target === $('title-poster')) posters.title.skip(3);
+});
 $('title-back').onclick = () => {
   ++revision;
   controller.stopSession();
@@ -965,6 +997,7 @@ $('library-settings').onclick = () => { settingsUI(); $('settings').showModal();
 $('settings-calibrate').onclick = () => { $('settings').close(); start('calibration'); };
 $('next-track').onclick = () => browse(selection + 1);
 $('start').onclick = () => {
+  if (!selectedTrackReady() || controller.busy) return;
   lessonRetry = false;
   if(difficulty?.rhythmRules==='resync-1'){
     if(!read('nullpulse.resync.guide',false))$('resync-guide').showModal();else start('stage');return;
@@ -998,7 +1031,7 @@ $('tap-cal').onpointerdown = e => {
 };
 // Practice: the song's sections as a timeline — each at its real position and length.
 $('practice').onclick = () => {
-  if (!track) return;
+  if (!selectedTrackReady() || controller.busy) return;
   const showcaseBox = $('showcase-box');
   if (showcaseBox) {
     const spec = getShowcase(track.id);
