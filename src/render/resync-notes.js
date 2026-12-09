@@ -695,9 +695,10 @@ function drawResolved(c, rect, t, s, st, fg, bg, accStroke) {
 
 const noteIndexCache = new WeakMap();
 
-function getNoteIndex(allNotes) {
+// Full chart arrays are stable for a session; visible() reuses a mutable frame array.
+function getNoteIndex(allNotes, cacheable) {
   if (!Array.isArray(allNotes)) return { ordered: [], byGroup: new Map() };
-  const cached = noteIndexCache.get(allNotes);
+  const cached = cacheable ? noteIndexCache.get(allNotes) : null;
   if (cached && cached.len === allNotes.length) return cached;
   const ordered = [...allNotes].sort((a, b) => a.at - b.at);
   const byGroup = new Map();
@@ -708,14 +709,15 @@ function getNoteIndex(allNotes) {
     list.push(n);
   }
   const entry = { len: allNotes.length, ordered, byGroup };
-  noteIndexCache.set(allNotes, entry);
+  if (cacheable) noteIndexCache.set(allNotes, entry);
   return entry;
 }
 
 export function drawResyncNotes(c, rect, t, s, st) {
   const notes = s.notes ?? [];
-  const allNotes = (s.track?.rhythm?.length ? s.track.rhythm : notes);
-  const { ordered: orderedFlowNotes, byGroup } = getNoteIndex(allNotes);
+  const chartNotes = s.track?.rhythm;
+  const hasChart = Array.isArray(chartNotes) && chartNotes.length > 0 && chartNotes !== notes;
+  const { ordered: orderedFlowNotes, byGroup } = getNoteIndex(hasChart ? chartNotes : notes, hasChart);
   const fg = st.scheme.fg, bg = st.scheme.bg;
   const acc = st.accent ?? M.SIGNAL;
   const accStroke = contrast(acc, bg) < 3 ? fg : acc;
