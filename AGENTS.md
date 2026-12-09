@@ -13,11 +13,12 @@ Read the relevant section of [CREATIVE_DIRECTION.md](docs/CREATIVE_DIRECTION.md)
 
 ## Start each session
 1. Inspect main HEAD, open PRs and relevant branch HEAD. Compare changes since last handoff. Do not overwrite another agent's work.
-2. Read the assigned current work index and task card only: CINEGRAPH tasks use docs/cinegraph/README.md; RE:MASTER tasks use the planning/chat-session-remaster task cards. Consult docs/NEXT_GENERATION_PLAN.md or historical audit/creative documents only when the task requires their contracts. Treat historical reports as evidence, not current instructions.
+2. Read the assigned current work index and task card only: Read docs/DEVELOPMENT_CHECKPOINT_2026-12-10.md for the current checkpoint. TITLE tasks use docs/title/README.md; CINEGRAPH tasks use docs/cinegraph/README.md; RE:MASTER tasks use the planning/chat-session-remaster task cards (historical time limits superseded). Consult docs/NEXT_GENERATION_PLAN.md or historical audit/creative documents only when the task requires their contracts. Treat historical reports as evidence, not current instructions.
 3. Identify the approved, reviewable objective(s), including related phases that can be batched under the creative execution profile. Read the complete relevant functions, callers, tests and data contracts before writing. Record assumptions, competing approaches, selected design, scope and non-goals.
 4. Preserve current playable tracks and historical record data. Do not begin tracks 06–13 before the owner-approved V2 foundation and reference track quality gates.
 
 ## Development discipline
+- Owner decision: no artificial task/session time limit or code/asset-size quota. Preserve recoverable progress and proportionate scope; actual device memory, performance and safety constraints still apply. Historical 10-minute task caps are superseded.
 - Work on a branch; narrow commits with clear purposes; no unrelated refactoring. Pin baseline, inspect diffs and verify resulting branch SHA. Keep recoverable progress if a session stops.
 - Define input/output, timing units, state transitions, invariants, cancellation and failure behavior. Add positive, negative and boundary fixtures; cross-check rendering/physics/validator geometry. Change chart versions when gameplay content changes.
 - Prefer existing vanilla ESM, audio clock, chart compiler and Canvas system. Do not add runtime dependencies, overwrite original media, remove legacy record keys or introduce speculative frameworks without a justified decision.
