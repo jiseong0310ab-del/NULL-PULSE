@@ -1,0 +1,75 @@
+/* NULL//PULSE — TITLE : RE:DESIGN (TRANSFORMING POSTER)
+   The GL canvas fills the title scene; the DOM overlay is the poster's typography and the touch
+   target. Until the first GL frame is on screen the Canvas 2D poster stays visible (no blank). */
+
+.title-gl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .18s steps(3, end); touch-action: manipulation; }
+.title-gl-ready .title-gl-canvas { opacity: 1; }
+.title-gl-ready > .poster,
+.title-gl-ready > .title-copy > :not(h1) { visibility: hidden; }
+.title-gl-ready > .title-copy { pointer-events: none; }
+
+.title-gl-ui {
+  --reveal: 0; --activator: 0; --core-x: 50%; --core-y: 46%; --core-d: 120px;
+  --ink: #09090B; --paper: #FFFFFF; --signal: #FF1E56;
+  --pad: max(16px, env(safe-area-inset-left));
+  position: absolute; inset: 0; pointer-events: none; color: var(--paper);
+  font-family: var(--mono, "NP Mono", ui-monospace, Menlo, monospace);
+  opacity: 0; transition: opacity .12s;
+}
+.title-gl-ready .title-gl-ui { opacity: 1; }
+
+.tgl-word { position: absolute; left: var(--pad); right: var(--pad); line-height: 0; }
+.tgl-word svg { width: 100%; height: auto; display: block; overflow: visible; }
+.tgl-word svg path { fill: currentColor; }
+.tgl-null { top: max(10px, 1.6vh); color: var(--paper);
+  clip-path: inset(0 0 calc((1 - var(--reveal)) * 100%) 0); }
+.tgl-pulse { bottom: max(10px, env(safe-area-inset-bottom)); color: var(--ink);
+  clip-path: inset(calc((1 - var(--reveal)) * 100%) 0 0 0); }
+/* phones: the words own the width; landscape: keep them to a column so the form stays central */
+@media (min-aspect-ratio: 4/5) {
+  .tgl-word { left: auto; right: auto; width: min(44vh, 46vw); left: 50%; transform: translateX(-50%); }
+}
+
+.tgl-meta { position: absolute; left: var(--pad); right: var(--pad); top: calc(max(10px, 1.6vh) + var(--null-h, 23vw) + 6px); margin: 0;
+  display: flex; justify-content: space-between; font-size: 9px; letter-spacing: .14em; opacity: calc(var(--reveal) * .8); }
+@media (min-aspect-ratio: 4/5) { .tgl-meta { display: none; } }
+
+.tgl-activator {
+  position: absolute; left: var(--core-x); top: var(--core-y); width: var(--core-d); height: var(--core-d);
+  transform: translate(-50%, -50%) scale(calc(.6 + var(--activator) * .4));
+  border: 0; border-radius: 50%; background: transparent; padding: 0; margin: 0; color: var(--paper);
+  pointer-events: auto; cursor: pointer; opacity: var(--activator);
+  -webkit-tap-highlight-color: transparent;
+}
+.title-gl-ui[data-phase="opening"] .tgl-activator { pointer-events: none; }
+.tgl-activator:focus-visible { outline: 2px solid var(--signal); outline-offset: 6px; }
+.tgl-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .5s; }
+.tgl-ring circle, .tgl-ring line { fill: none; vector-effect: non-scaling-stroke; }
+.tgl-ring-outer { stroke: var(--paper); stroke-width: 1; opacity: .9; }
+.tgl-ring-dash { stroke: var(--paper); stroke-width: 1; stroke-dasharray: 1 5; opacity: .55; transform-origin: center; animation: tgl-spin 9s linear infinite; }
+.tgl-ring-progress { stroke: var(--signal); stroke-width: 2.5; stroke-dasharray: 9 91; transform: rotate(-90deg); transform-origin: center; animation: tgl-orbit 1.846s cubic-bezier(.6,0,.2,1) infinite; }
+.tgl-tick { stroke: var(--paper); stroke-width: 1.5; }
+.tgl-sync { position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); white-space: nowrap;
+  font-size: 10px; font-weight: 700; letter-spacing: .34em; padding-left: .34em; color: var(--paper);
+  text-shadow: 0 0 6px rgba(0,0,0,.65); }
+.tgl-activator:active .tgl-ring { transform: scale(.94); }
+.title-gl-ui[data-phase="sync"] .tgl-ring { transform: scale(2.6); opacity: 0; }
+.title-gl-ui[data-phase="sync"] .tgl-sync { opacity: 0; transition: opacity .2s; }
+
+.tgl-hint { position: absolute; left: var(--pad); right: var(--pad); bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--pulse-h, 23vw) + 8px); margin: 0;
+  display: flex; justify-content: space-between; gap: 8px; font-size: 9px; letter-spacing: .14em; color: var(--ink);
+  opacity: calc(var(--activator) * .9); }
+.tgl-hint .tgl-sound { letter-spacing: .02em; }
+.title-gl-ui[data-phase="sync"] .tgl-hint { opacity: 0; }
+
+.tgl-skip { position: absolute; right: var(--pad); top: 50%; pointer-events: auto; font: inherit; font-size: 10px; letter-spacing: .2em;
+  color: var(--paper); background: rgba(9,9,11,.55); border: 1px solid rgba(255,255,255,.4); padding: 8px 10px; min-height: 44px; }
+.tgl-skip[hidden] { display: none; }
+
+@keyframes tgl-spin { to { transform: rotate(360deg); } }
+@keyframes tgl-orbit { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .tgl-ring-dash, .tgl-ring-progress { animation: none; }
+  .tgl-ring { transition: none; }
+}
+.title-gl-reduced .tgl-ring-dash, .title-gl-reduced .tgl-ring-progress { animation: none; }
