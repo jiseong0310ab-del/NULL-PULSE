@@ -12,7 +12,7 @@
 4. **미완성은 미완성으로 보인다.** 매니페스트 `status`는 P4 게이트를 통과하기 전까지 `playable`이 될 수 없으며, 성숙도는 `TECHNICAL_IMPL` · `PLAYABLE` · `ARTISTIC_PASS` · `HUMAN_QA_PASSED` · `RELEASE_READY` 5단계로 분리해 기록한다.
 5. **기존 곡을 깨지 않는다.** 어떤 단계든 `npm test`와 `npm run validate:all`이 그대로 통과해야 병합한다.
 6. **공정성·안전·권리는 모든 단계의 조건이다.** 예고 없는 공격·피할 수 없는 공격 없음, 색만으로 위험 구분 금지(위험 = 핫핑크 면 + 45° 사선 + 이중 외곽선), 과도한 점멸 금지(초당 3회 미만), 외부 음원/생성 에셋 상업 권리 투명화.
-7. **음원·에셋 예산 정책(RE:FOUNDATION):** 기존 `tools/track-gate.mjs`의 `MAX_AUDIO_BYTES = 3.5e6`은 현재 자동 호환 게이트로 유지 중이나(`RF-02 Phase 2`에서 모바일 실측 로딩/메모리 예산 경고제로 전환 예정), 음질·예술성을 해치는 인위적 압축 대신 실제 모바일 안정성 기준으로 판단한다.
+7. **음원·에셋 예산 정책(RE:FOUNDATION 최종):** `tools/track-gate.mjs`는 인위적 `3.5 MB` 고정 상한을 폐지하고 실측 모바일 안정성 기준(`AUDIO_WARN_BYTES = 4.5 MB` 권고, `AUDIO_HARD_CEILING_BYTES = 12 MB` OOM/로딩 안전 상한 + `AssetLifecycleManager` 메모리 LRU)으로 관리한다.
 
 ## 0-1. RE:FOUNDATION 12단계 트랙 제작 규격 (12-Stage Production Spec)
 
@@ -37,25 +37,26 @@
 
 ```
 src/tracks/<id>/
-  manifest.js        P- 메타데이터 (이미 13곡 모두 존재). status/stage만 단계에 따라 바뀜
+  manifest.js        P- 메타데이터 (이미 13곡 모두 존재). status/stage/resyncVersion만 단계에 따라 바뀜
   score.js           P0 작곡 데이터: BPM, BARS, SECTIONS, 선율·화성·드럼, buildScore()
   audio-meta.js      P0 렌더러가 생성 (손으로 고치지 않음)
   stage-source.js    P1/P3 템포맵(tempo), clearAt, endAt, 난이도별 공격 채보 sources()
-  presentation.js    P2 섹션 연출(판정 무관)
+  presentation.js    P2 섹션 연출(판정 무관) + 선택적 onResonance()
   art.js             P2 ART = { album, backdrop?, result? } (src/render/track-art.js)
   chart.js           P3 공격 채보 원본(곡에 따라 stage-source에 포함)
-  rhythm.js          P3 리듬 노트 선택 규칙
+  rhythm.js          P3 클래식 리듬 노트 선택 규칙
   rhythm-data.js     P3 build-rhythm이 생성
+  resync.js          P3 RE:SYNC V2 전용 안무 채보 (TrackCapability.resync)
   challenges.js      P3 연습·도전 과제(선택)
-  track.js           P1–P3 TRACK 번들 (기존 3곡과 같은 형태)
+  track.js           P1–P3 TRACK 번들 (resync 능력 선언 포함)
 tools/dsp/<id>.mjs   P0 곡 전용 음색(공용 dsp 모듈은 수정하지 않음 — 필요하면 RFC)
 tools/render-<id>.mjs P0 렌더러 (render-track.mjs가 이름으로 찾음)
-assets/audio/<id>.mp3 P0 192 kbps 스테레오, ≤ 3.5 MB
+assets/audio/<id>.mp3 P0 고품질 스테레오 MP3 (권고 ≤ 4.5 MB, 하드 상한 12 MB)
 tests/<id>-*.test.mjs P0–P3 곡별 테스트
 docs/tracks/NN-<id>.md 명세 + 제작 기록
 ```
 
-`TRACK` 번들의 필드는 `src/tracks/afterlight/track.js`가 기준 예다: `id, no, title, bpm, bars, key, genre, difficulty, mood, space, audio, tempo, presentation, theme(= MANIFEST.theme), sfxRoot, sections, chart, rhythm, difficulties[3], sample{at, duration}, clearAt, endAt`.
+`TRACK` 번들의 필드는 `src/tracks/afterlight/track.js`가 기준 예다: `id, no, title, bpm, bars, key, genre, difficulty, mood, space, audio, tempo, presentation, theme(= MANIFEST.theme), sfxRoot, sections, chart, rhythm, difficulties[3], resync?, sample{at, duration}, clearAt, endAt`.
 
 ## 2. 단계별 기준
 
@@ -64,7 +65,7 @@ docs/tracks/NN-<id>.md 명세 + 제작 기록
 | 항목 | 내용 |
 |---|---|
 | 산출물 | `score.js`, `tools/dsp/<id>.mjs`, `tools/render-<id>.mjs`, `assets/audio/<id>.mp3`, `audio-meta.js`, 명세의 "제작 기록" 절(실제 화성·구조·측정값), `tests/<id>-score.test.mjs` |
-| 완료 기준 (자동) | 게이트 P0: 음원 바이트·해시 = audio-meta, ≤ 3.5 MB, `songSec` = 박 수 × 60 / BPM(±0.01 s), `fileSec ≥ leadIn + song`, 섹션이 1–마지막 마디를 빈틈없이 덮음, 매니페스트 BPM·마디와 일치 |
+| 완료 기준 (자동) | 게이트 P0: 음원 바이트·해시 = audio-meta, `≤ AUDIO_HARD_CEILING_BYTES` (12 MB OOM 상한, 4.5 MB 초과 시 모바일 로딩 권고), `songSec` = 박 수 × 60 / BPM(±0.01 s), `fileSec ≥ leadIn + song`, 섹션이 1–마지막 마디를 빈틈없이 덮음, 매니페스트 BPM·마디와 일치 |
 | 완료 기준 (사람) | ① 모티프 S가 들린다(마스터 플랜 §5의 연산) ② 앞뒤 곡과의 이음(§6)이 들린다 ③ 음악 감독(또는 사용자)의 청취 승인 |
 | 측정 | 통합 LUFS, 피크, 섹션별 음량 곡선(명세 §2 믹스 목표), 온셋으로 1마디 기준점 복원(`detectOnset`, ±15 ms) |
 | 테스트 | 악보 형식(마디 수·섹션·모티프 위치), 음원 메타 일치(기존 `audio.test.mjs` 패턴), ffmpeg가 있으면 디코드 온셋·클리핑 |

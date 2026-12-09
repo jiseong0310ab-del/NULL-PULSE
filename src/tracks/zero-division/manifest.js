@@ -14,6 +14,7 @@ export const MANIFEST = {
   space: 'recursive subdivision — the arena divides into halves, quarters, eighths and reassembles',
   engine: ['E1', 'E2'], // shared engine extensions this track needs (docs/ENGINE_EXTENSIONS.md)
   art: 'module', // ships its own src/tracks/zero-division/art.js (src/render/track-art.js), not edits to src/render
+  resyncVersion: 'zd-resync-v2-1',
   doc: 'docs/tracks/04-zero-division.md',
   theme: { id: 'zero-division', name: 'INK + ELECTRIC BLUE', ink: INK, paper: PAPER, accent: '#2F5BFF', accentInk: PAPER, hazard: HAZARD, ground: 'dark',
     motifs: ['division sign', 'recursive subdivision', 'split cover', 'odd-meter grid'],

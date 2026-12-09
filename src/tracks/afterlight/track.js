@@ -6,6 +6,7 @@ import { tempo, clearAt, endAt, sources } from './stage-source.js';
 import { RHYTHM_DATA } from './rhythm-data.js';
 import { applyRhythmData } from '../../chart/rhythm-data.js';
 import { THEMES } from '../../render/theme.js';
+import { AFTERLIGHT_RESYNC } from './resync.js';
 
 export { tempo };
 
@@ -49,6 +50,7 @@ export const TRACK = {
   audio: { ...AUDIO_META, url: new URL(`../../../${AUDIO_META.file}`, import.meta.url).href },
   tempo,
   presentation,
+  resync: AFTERLIGHT_RESYNC,
   theme: THEMES.afterlight,
   // B♭3 (58): PERFECT sounds B♭4 → F5, warm consonant major feedback in key
   sfxRoot: () => 58,

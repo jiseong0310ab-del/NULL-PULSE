@@ -24,6 +24,7 @@ import { drawPulseNotes } from './pulse-notes.js';
 import { drawResyncNotes } from './resync-notes.js';
 import { expoOut } from './motion.js';
 import { contrast } from './theme.js';
+import { ResonanceField, normalizeResonanceEvent } from './creative-lib.js';
 
 export const PALETTE = { bg: M.INK, fg: M.PAPER, acc: M.SIGNAL };
 const { INK, PAPER, SIGNAL, TAU, clamp, ease, hash } = M;
@@ -46,6 +47,8 @@ export class ArenaRenderer {
     this.rippleCursor = 0;
     this.W = 390; this.H = 600; this.dpr = 1; this.rect = arenaRect(390, 600);
     this.memo = {};
+    this.resonance = new ResonanceField();
+    this.resonanceEvents = [];
   }
   resize(W, H, dpr = 1) {
     this.W = W; this.H = H; this.dpr = Math.min(2, dpr);
@@ -60,10 +63,41 @@ export class ArenaRenderer {
     }
   }
 
+  reset() {
+    this.resetEffects();
+  }
+
   resetEffects() {
     for (const p of this.particles) p.until = -Infinity;
     for (const r of this.ripples) r.until = -Infinity;
     this.memo = {};
+    this.resonance?.clear();
+    this.resonanceEvents = [];
+  }
+
+  /**
+   * Feed a normalized (or raw) player feedback event into the visual ResonanceField.
+   * Purely visual and post-judgement — never modifies gameplay timing or scoring.
+   */
+  resonate(feedbackEvent, metaOrOpts = null, opts = null) {
+    let meta = null;
+    let ctxOpts = opts;
+    if (ctxOpts == null && metaOrOpts && typeof metaOrOpts === 'object') {
+      const hasCtxKey = ['trackId', 'root', 'combo', 't', 'player', 'rect'].some(k => k in metaOrOpts);
+      if (hasCtxKey) ctxOpts = metaOrOpts;
+      else meta = metaOrOpts;
+    } else {
+      meta = metaOrOpts;
+    }
+    const normalized = normalizeResonanceEvent(feedbackEvent, {
+      ...(ctxOpts ?? {}),
+      meta,
+      rect: ctxOpts?.rect ?? this.rect,
+    });
+    const entry = this.resonance.trigger(normalized, { rect: this.rect });
+    this.resonanceEvents.push(entry);
+    while (this.resonanceEvents.length > this.resonance.maxEvents) this.resonanceEvents.shift();
+    return entry;
   }
 
   /** Judgement feedback from StageRun: pixel shards + a remembered event for local FX. */
@@ -203,6 +237,12 @@ export class ArenaRenderer {
 
     // Full-field inversion is opt-in and limited to a single chart accent.
     if (s.flash && s.invertUntil != null && t < s.invertUntil) M.invertRect(main, 0, 0, W, H);
+
+    this.resonance.prune(t);
+    if (this.resonanceEvents.length) {
+      const liveSeqs = new Set(this.resonance.items.map(it => it.seq));
+      this.resonanceEvents = this.resonanceEvents.filter(ev => liveSeqs.has(ev.seq));
+    }
   }
 
   /**
@@ -269,6 +309,22 @@ export class ArenaRenderer {
     if (st.shake > 0.2) ctx.translate((hash(Math.floor(t * 60)) - 0.5) * st.shake, (hash(Math.floor(t * 60), 7) - 0.5) * st.shake);
     this.drawSpace(t, s, st.d, st.spb, st.space, st.effects, sch);
     tr.presentation?.draw(ctx, this.rect, t, s, st.d, st.space, st.effects, st, sec);
+    const activeResonance = this.resonance.active(t);
+    const resonanceHandled = tr.presentation?.onResonance?.(ctx, this.rect, t, st, activeResonance, this.resonance);
+    if (resonanceHandled !== true) {
+      this.resonance.draw(ctx, this.rect, t, {
+        bg: sch.bg,
+        fg: sch.fg,
+        accent: st.accent ?? this.accent,
+        hazard: this.hazard,
+        second: tr.theme?.second,
+        scheme: sch,
+      }, {
+        reducedMotion: !st.motion,
+        low: st.low,
+        calm: st.calm,
+      });
+    }
     this.drawFurniture(t, s, st, sch, sec);
     ctx.restore();
     st.scheme = prev;

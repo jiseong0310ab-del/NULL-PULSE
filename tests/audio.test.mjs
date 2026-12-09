@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { AUDIO_META } from '../src/tracks/lost-signal/audio-meta.js';
 import { detectOnset } from '../src/engine/sync-onset.js';
 import { TRACK } from '../src/tracks/lost-signal/track.js';
+import { AUDIO_HARD_CEILING_BYTES } from '../tools/track-gate.mjs';
 
 const mp3 = new URL(`../${AUDIO_META.file}`, import.meta.url);
 const hasFfmpeg = (() => { try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } })();
@@ -17,7 +18,7 @@ test('audio asset exists and matches audio-meta.js', () => {
   const buf = readFileSync(mp3);
   assert.equal(buf.length, AUDIO_META.mp3Bytes);
   assert.equal(createHash('sha256').update(buf).digest('hex').slice(0, 16), AUDIO_META.mp3Sha256_16);
-  assert.ok(statSync(mp3).size < 3.5e6, 'keep the asset small for mobile');
+  assert.ok(statSync(mp3).size < AUDIO_HARD_CEILING_BYTES, 'keep the asset within mobile OOM ceiling');
 });
 
 test('timeline constants agree: 48 bars @130 = song length, lead-in anchors bar 1', () => {
@@ -71,7 +72,7 @@ test('SYNAPTIC ERROR: asset exists, matches its metadata, stays small', () => {
   const buf = readFileSync(seMp3);
   assert.equal(buf.length, SE_META.mp3Bytes);
   assert.equal(createHash('sha256').update(buf).digest('hex').slice(0, 16), SE_META.mp3Sha256_16);
-  assert.ok(buf.length < 3.5e6);
+  assert.ok(buf.length < AUDIO_HARD_CEILING_BYTES);
   assert.equal(SE_META.renderedWith, 'tools/render-synaptic-error.mjs');
 });
 
@@ -123,7 +124,7 @@ test('AFTERLIGHT: asset exists, matches its metadata, stays small', () => {
   const buf = readFileSync(alMp3);
   assert.equal(buf.length, AL_META.mp3Bytes);
   assert.equal(createHash('sha256').update(buf).digest('hex').slice(0, 16), AL_META.mp3Sha256_16);
-  assert.ok(buf.length < 3.5e6);
+  assert.ok(buf.length < AUDIO_HARD_CEILING_BYTES);
   assert.equal(AL_META.renderedWith, 'tools/render-afterlight.mjs');
 });
 

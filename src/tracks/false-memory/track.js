@@ -20,6 +20,7 @@ import { presentation } from './presentation.js';
 import { tempo, clearAt, endAt, sources } from './stage-source.js';
 import { RHYTHM_DATA } from './rhythm-data.js';
 import { applyRhythmData } from '../../chart/rhythm-data.js';
+import { FALSE_MEMORY_RESYNC } from './resync.js';
 
 export { tempo };
 
@@ -66,6 +67,7 @@ export const TRACK = {
   audio: { ...AUDIO_META, url: new URL(`../../../${AUDIO_META.file}`, import.meta.url).href },
   tempo,
   presentation,
+  resync: FALSE_MEMORY_RESYNC,
   theme: MANIFEST.theme,
   chartVersion: CHART_VERSION,
   // F4 (65): the judgement tones sit on the tonic of F minor (the recording's measured key)

@@ -17,6 +17,7 @@ export const MANIFEST = {
   engine: ['E3', 'E8'], // E3 CHART MACROS (RECALL), E8 EXTERNAL AUDIO (docs/ENGINE_EXTENSIONS.md)
   source: 'external', license: 'unverified',
   art: 'module', // ships its own src/tracks/false-memory/art.js (src/render/track-art.js), not edits to src/render
+  resyncVersion: 'fm-resync-v2-2f800e4dfaee2bb7',
   doc: 'docs/tracks/05-false-memory.md',
   theme: { id: 'false-memory', name: 'PHOTO PAPER + PERIWINKLE / PALE MINT', ink: '#1B1724', paper: '#F3EEE6', accent: '#8E9BFF', second: '#CFE3C8', accentInk: '#1B1724', hazard: HAZARD, ground: 'paper',
     motifs: ['misregistered photo frames', 'double exposure', 'tape wobble', 'recalled afterimages'],

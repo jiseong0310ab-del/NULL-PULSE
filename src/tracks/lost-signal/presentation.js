@@ -24,6 +24,7 @@ import * as M from '../../render/motifs.js';
 import * as S from '../../render/shapes.js';
 import * as T from '../../render/lettering.js';
 import * as V from '../../render/motion.js';
+import { telemetryTicks, safeBloomRing, phaseGate, boundedAlpha, safeAccent, safeNum } from '../../render/creative-lib.js';
 import { MELODY, buildScore } from './score.js';
 
 const { INK, SIGNAL, TAU, clamp, ease, hash, lerp } = M;
@@ -79,6 +80,44 @@ export const presentation = {
       SCENES[sec.id]?.(k);
     }
     ctx.restore();
+  },
+  onResonance(ctx, rect, t, st, events = []) {
+    if (!ctx || !rect || !st || !events?.length) return false;
+    const fg = st.scheme?.fg ?? M.PAPER;
+    const bg = st.scheme?.bg ?? M.INK;
+    const cyan = safeAccent('#38BDF8', bg, fg, 3);
+    const calm = safeNum(st.calm, 1);
+    const motion = st.motion !== false;
+    const span = Math.min(rect.w, rect.h);
+    let maxCombo = 0;
+    let lastEnergy = 0;
+    const slice = events.slice(-6);
+    for (const ev of slice) {
+      if (!ev || ev.isHit || !ev.isPositive) continue;
+      const age = Math.max(0, t - safeNum(ev.t, t));
+      const life = age / (ev.action === 'phase' ? 0.55 : 0.36);
+      if (life < 0 || life >= 1) continue;
+      const env = (1 - life) * (1 - life);
+      const px = safeNum(ev.px, rect.l + safeNum(ev.x, 0.5) * rect.w);
+      const py = safeNum(ev.py, rect.t + safeNum(ev.y, 0.5) * rect.h);
+      const r = (ev.action === 'phase' ? 28 : 16) + (motion ? 18 * life : 4);
+      const alpha = boundedAlpha(0.32 * env * calm, 0.38);
+      if (ev.action === 'phase') {
+        phaseGate(ctx, px, py, r, { sides: 4, progress: 1 - life * 0.25, rot: motion ? life * 0.45 : 0, color: fg, accent: cyan, alpha, reducedMotion: !motion });
+      } else {
+        safeBloomRing(ctx, px, py, r, { color: fg, accent: cyan, bg, alpha, maxAlpha: 0.36, rings: ev.cadence ? 2 : 1, reducedMotion: !motion, low: Boolean(st.low) });
+        if (!st.low && alpha > 0.05) M.crosshair(ctx, px, py, Math.max(8, r * 0.48), { gap: 4, color: cyan, alpha: boundedAlpha(alpha * 0.85, 0.32), box: 1.5 });
+      }
+      if (ev.combo > maxCombo) maxCombo = ev.combo;
+      lastEnergy = Math.max(lastEnergy, env);
+    }
+    if (lastEnergy > 0.04 && !st.low) {
+      const progress = clamp(maxCombo / 48, 0.08, 1);
+      telemetryTicks(ctx, rect.l + 14, rect.b - 18, Math.min(110, span * 0.28), 7, {
+        count: 10, majorEvery: 5, progress, color: fg, accent: cyan, alpha: boundedAlpha(0.28 * lastEnergy * calm, 0.32), low: Boolean(st.low),
+      });
+    }
+    return false;
   },
 };
 

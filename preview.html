@@ -21,7 +21,10 @@ h1 span { color:var(--acc); }
 .meta { font-size:10px; color:var(--dim); letter-spacing:.02em; }
 #arenaWrap { position:relative; flex:1 1 auto; min-height:300px; touch-action:none; }
 #arena { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
-#gate { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(9,9,11,.86); }
+#dashBtn { position:absolute; right:10px; bottom:10px; z-index:2; min-height:42px; min-width:78px; font-weight:bold; letter-spacing:.06em; border:1px solid var(--fg); background:rgba(9,9,11,.88); }
+#dashBtn[data-ready="false"] { opacity:.45; border-color:rgba(255,255,255,.35); }
+#dashBtn[data-ready="true"] { border-color:var(--acc); color:var(--acc); }
+#gate { position:absolute; inset:0; z-index:3; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(9,9,11,.86); }
 #gate[hidden] { display:none; }
 .panel { position:relative; width:100%; max-width:360px; border:1px solid var(--fg); background:var(--bg); padding:18px 16px 14px; }
 .panel::before,.panel::after { content:""; position:absolute; width:12px; height:12px; background:var(--fg); }
@@ -61,6 +64,7 @@ button.wide b { color:var(--acc); }
   </header>
   <section id="arenaWrap">
     <canvas id="arena" aria-label="Chart playback arena"></canvas>
+    <button id="dashBtn" type="button" hidden data-ready="true" aria-label="RE:SYNC Dash">DASH</button>
     <div id="gate">
       <div class="panel">
         <div class="kicker"><span>SIGNAL_LINK</span><span id="gateTag" class="hot">● IDLE</span></div>
@@ -85,6 +89,7 @@ button.wide b { color:var(--acc); }
     <div class="row" id="sections"></div>
     <div class="row">
       <button id="modeBtn" class="tog" aria-pressed="false">MODE / WATCH</button>
+      <button id="engineBtn" class="tog" aria-pressed="false">ENGINE / CLASSIC</button>
       <button id="flashBtn" class="tog" aria-pressed="true">FLASH / ON</button>
       <button id="metroBtn" class="tog" aria-pressed="false">METRO / OFF</button>
     </div>
@@ -99,9 +104,15 @@ button.wide b { color:var(--acc); }
 <script type="module">
 import { TRACKS } from './src/tracks/registry.js';
 import { GameAudio } from './src/app/audio.js';
+import * as mfx from './src/app/musical-sfx.js';
 import { StageRun, MAX_CLOCK_GAP } from './src/engine/stage.js';
 import { bindControls } from './src/engine/controls.js';
-import { judgementFeedback, judgementTone } from './src/app/judgement.js';
+import { bindResync, eventAudioTime } from './src/engine/rhythm/input.js';
+import { releaseResync, resyncVersion } from './src/chart/resync-release.js';
+import { compileResyncDifficulty } from './src/chart/resync-adapter.js';
+import { PROFILES } from './src/chart/resync-profiles.js';
+import { createPlayerFeedbackEvent, createRenderSnapshot } from './src/core/contracts.js';
+import { judgementFeedback } from './src/app/judgement.js';
 import { ArenaRenderer, PALETTE } from './src/render/arena-renderer.js';
 import { SCORING } from './src/engine/scoring.js';
 
@@ -110,22 +121,57 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const read = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
 const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return `${String(m).padStart(2, '0')}:${r.toFixed(1).padStart(4, '0')}`; };
-// ?track=synaptic-error&difficulty=hard — any playable track of the registry
+
+// ?track=zero-division&difficulty=hard&engine=resync — any playable track of the registry
 const query = new URLSearchParams(location.search);
 const entry = TRACKS.find(t => t.id === query.get('track') && t.load) ?? TRACKS.find(t => t.load);
 const BUNDLE = await entry.load();
-const variant = BUNDLE.difficulties.find(d => d.id === query.get('difficulty')) ?? BUNDLE.difficulties[0];
-const TRACK = { ...BUNDLE, chart: variant.chart, rhythm: variant.rhythm };
-{
+const baseVariant = BUNDLE.difficulties.find(d => d.id === query.get('difficulty')) ?? BUNDLE.difficulties[0];
+
+function buildResyncVariant(bundle, diff) {
+  if (resyncVersion(bundle)) {
+    const released = releaseResync(bundle);
+    return released.difficulties.find(d => d.id === diff.id) ?? released.difficulties[0];
+  }
+  if (PROFILES[bundle.id]) {
+    return compileResyncDifficulty(bundle, diff, PROFILES[bundle.id]);
+  }
+  return null;
+}
+
+const resyncVariant = buildResyncVariant(BUNDLE, baseVariant);
+const hasResync = Boolean(resyncVariant);
+const reqEngine = query.get('engine');
+let engineMode = reqEngine === 'classic'
+  ? 'classic'
+  : reqEngine === 'resync' && hasResync
+    ? 'resync'
+    : resyncVersion(BUNDLE)
+      ? 'resync'
+      : 'classic';
+
+let TRACK = null;
+let variant = baseVariant;
+let hazards = [];
+
+function applyVariant() {
+  variant = engineMode === 'resync' && resyncVariant ? resyncVariant : baseVariant;
+  const rhythmById = new Map((variant.rhythm ?? []).map(n => [n.id, n]));
+  TRACK = { ...BUNDLE, chart: variant.chart, rhythm: variant.rhythm, rhythmRules: variant.rhythmRules, rhythmById };
+  hazards = TRACK.chart.filter(e => e.hazard);
   const [first, ...rest] = BUNDLE.title.split(' '), sec = BUNDLE.audio.songSec;
   document.title = `NULL//PULSE — TRACK ${BUNDLE.no} ${BUNDLE.title} // PREVIEW`;
   $('app').setAttribute('aria-label', `${BUNDLE.title} audio and chart preview`);
   document.querySelector('header h1').innerHTML = `${BUNDLE.no} ${first}<span>//</span>${rest.join(' ')}`;
-  document.querySelector('.meta').textContent = [`${BUNDLE.bpm} BPM`, BUNDLE.key.toUpperCase(), '4/4', `${BUNDLE.bars} BARS`,
-    `${String(Math.floor(sec / 60)).padStart(2, '0')}:${(sec % 60).toFixed(1).padStart(4, '0')}`, `${variant.label} LV${variant.level}`, BUNDLE.genre.toUpperCase()].join(' · ');
+  const meterLabel = BUNDLE.tempo?.hasMeters ? 'METER MAP' : '4/4';
+  document.querySelector('.meta').textContent = [
+    `${BUNDLE.bpm} BPM`, BUNDLE.key.toUpperCase(), meterLabel, `${BUNDLE.bars} BARS`,
+    `${String(Math.floor(sec / 60)).padStart(2, '0')}:${(sec % 60).toFixed(1).padStart(4, '0')}`,
+    `${variant.label} LV${variant.level}`, engineMode.toUpperCase(), BUNDLE.genre.toUpperCase(),
+  ].join(' · ');
 }
+applyVariant();
 const spb = TRACK.tempo.spb(0);
-const hazards = TRACK.chart.filter(e => e.hazard);
 
 // ------------------------------------------------------------------ state
 let conductor = null, audio = null, busy = false, revision = 0;
@@ -133,6 +179,7 @@ let mode = 'watch', flash = read('nullpulse.flash', '0') === '1';
 let metro = false, offsetMs = Number(read('nullpulse.v2.offsetMs', 0)) || 0;
 let run = null; // practice run state
 let feedback = null; // last judgement, shown by the poster HUD
+let lastTone = -Infinity;
 const arena = new ArenaRenderer($('arena'));
 const transport = new GameAudio({ music: 100, sfx: 70, offset: offsetMs });
 let previousFrame = 0, clockReady = false;
@@ -159,13 +206,31 @@ TRACK.sections.forEach(s => {
   b.onclick = () => seek(Math.max(-spb * 4, s.start - (s.from > 1 ? spb * 4 : 0)), true);
   b.dataset.id = s.id; $('sections').append(b);
 });
+
+function syncDashBtn() {
+  $('dashBtn').hidden = !(mode === 'practice' && engineMode === 'resync' && $('gate').hidden);
+}
+
 function settingsUI() {
-  $('modeBtn').textContent = `MODE / ${mode.toUpperCase()}`; $('modeBtn').setAttribute('aria-pressed', String(mode === 'practice'));
-  $('flashBtn').textContent = `FLASH / ${flash ? 'ON' : 'OFF'}`; $('flashBtn').setAttribute('aria-pressed', String(flash));
-  $('metroBtn').textContent = `METRO / ${metro ? 'ON' : 'OFF'}`; $('metroBtn').setAttribute('aria-pressed', String(metro));
+  $('modeBtn').textContent = `MODE / ${mode.toUpperCase()}`;
+  $('modeBtn').setAttribute('aria-pressed', String(mode === 'practice'));
+  $('engineBtn').textContent = `ENGINE / ${engineMode === 'resync' ? 'RE:SYNC' : 'CLASSIC'}`;
+  $('engineBtn').setAttribute('aria-pressed', String(engineMode === 'resync'));
+  $('engineBtn').disabled = !hasResync;
+  $('flashBtn').textContent = `FLASH / ${flash ? 'ON' : 'OFF'}`;
+  $('flashBtn').setAttribute('aria-pressed', String(flash));
+  $('metroBtn').textContent = `METRO / ${metro ? 'ON' : 'OFF'}`;
+  $('metroBtn').setAttribute('aria-pressed', String(metro));
   $('offsetVal').textContent = `AV_OFFSET ${offsetMs >= 0 ? '+' : '−'}${String(Math.abs(offsetMs)).padStart(3, '0')}ms`;
   transport.settings.offset = offsetMs;
+  if ($('gate') && !$('gate').hidden && !run?.result) {
+    $('gateText').innerHTML = engineMode === 'resync'
+      ? '오디오를 켜고 곡과 채보를 같은 시간축에서 재생합니다.<br>WATCH = 감상 / PRACTICE = PULSE 터치·FLOW 드래그·TRACE 추적·DASH.'
+      : '오디오를 켜고 곡과 채보를 같은 시간축에서 재생합니다.<br>WATCH = 감상 / PRACTICE = 드래그 이동, 플릭·더블 탭 대시.';
+  }
+  syncDashBtn();
 }
+
 function setMode(next) {
   const position = conductor?.audibleTime() ?? 0;
   pause();
@@ -174,7 +239,23 @@ function setMode(next) {
   if (conductor) conductor.pausedAt = position - offsetMs / 1000;
   settingsUI();
 }
+
+function setEngineMode(next) {
+  if (next === 'resync' && !hasResync) return;
+  const position = conductor?.audibleTime() ?? 0;
+  pause();
+  engineMode = next;
+  run = null;
+  feedback = null;
+  arena.resetEffects();
+  applyVariant();
+  if (conductor) conductor.pausedAt = position - offsetMs / 1000;
+  settingsUI();
+  drawWave();
+}
+
 $('modeBtn').onclick = () => setMode(mode === 'watch' ? 'practice' : 'watch');
+$('engineBtn').onclick = () => setEngineMode(engineMode === 'resync' ? 'classic' : 'resync');
 $('flashBtn').onclick = () => { flash = !flash; write('nullpulse.flash', +flash); settingsUI(); };
 $('metroBtn').onclick = () => {
   metro = !metro;
@@ -193,7 +274,9 @@ settingsUI();
 
 function tag(text, hot = true) { $('tag').textContent = text; $('tag').className = hot ? 'hot' : ''; }
 function gate(show, head, text, action, result = null) {
-  $('gate').hidden = !show; if (!show) return;
+  $('gate').hidden = !show;
+  syncDashBtn();
+  if (!show) return;
   $('gateHead').textContent = head; $('gateText').textContent = text; $('gateAction').textContent = action;
   $('resultGrid').hidden = !result;
   if (result) { $('rRank').textContent = result.rank; $('rSync').textContent = `${(result.syncRate * 100).toFixed(1)}%`; $('rScore').textContent = String(result.score).padStart(6, '0'); $('rHits').textContent = `${result.hits} / ${result.phaseBreaks}`; }
@@ -212,13 +295,13 @@ async function play(from) {
     if (!conductor) {
       conductor = transport.attach(TRACK, audio, {
         interrupt: () => pause('INTERRUPTED'),
-        end: () => { transport.silence(); tag('■ END', false); updatePlay(); },
+        end: () => { transport.silence(); mfx.resetSustains?.(transport); tag('■ END', false); updatePlay(); },
       });
       const deviceChange = () => pause('OUTPUT CHANGED');
       transport.ctx.addEventListener('sinkchange', deviceChange);
       navigator.mediaDevices?.addEventListener?.('devicechange', deviceChange);
       const latency = transport.ctx.outputLatency || transport.ctx.baseLatency || 0;
-      $('diag').textContent = `AUDIO: ${transport.ctx.sampleRate}Hz · DECODER Δ ${(audio.decoderOffsetSec * 1000).toFixed(1)}ms${audio.suspicious ? ' (?)' : ''} · REPORTED LATENCY ${Math.round(latency * 1000)}ms · ${hazards.length} HAZARDS`;
+      $('diag').textContent = `AUDIO: ${transport.ctx.sampleRate}Hz · DECODER Δ ${(audio.decoderOffsetSec * 1000).toFixed(1)}ms${audio.suspicious ? ' (?)' : ''} · REPORTED LATENCY ${Math.round(latency * 1000)}ms · ${hazards.length} HAZARDS · ${engineMode.toUpperCase()}`;
     }
     const resuming = from == null && run && !run.result;
     conductor.userOffsetSec = offsetMs / 1000;
@@ -233,14 +316,60 @@ async function play(from) {
       resize();
       arena.resetEffects();
       feedback = null;
-      run = new StageRun({ track: TRACK, rect: arena.rect, from: position, mode: 'practice', endAt:TRACK.endAt,
+      lastTone = -Infinity;
+      run = new StageRun({
+        track: TRACK,
+        rect: arena.rect,
+        from: position,
+        mode: 'practice',
+        endAt: TRACK.endAt,
         feedback: (event, t, player) => {
+          const meta = TRACK.rhythmById?.get(event.id) ?? null;
+          const root = TRACK.sfxRoot?.(t) ?? 65;
+          const combo = run?.rhythm?.combo ?? run?.keeper?.combo ?? 0;
+          const fb = createPlayerFeedbackEvent(event, meta, {
+            trackId: TRACK.id,
+            root,
+            combo,
+            t,
+            player,
+            rect: run?.rect ?? arena.rect,
+          });
+          arena.resonate?.(fb);
           if (event.kind === 'rhythm') {
-            if (event.rating !== 'MISS') arena.burst(player.x, player.y, t, event.rating === 'PERFECT' || event.action === 'phase' ? 'just' : 'good', false);
-            transport.tone(judgementTone(event), undefined, false, TRACK.sfxRoot?.(t) ?? 65);
-          } else if (event.kind !== 'denied') arena.burst(player.x, player.y, t, event.kind, false);
+            const phase = event.action === 'phase' && event.rating !== 'MISS';
+            if (event.rating !== 'MISS' && event.rating !== 'RELEASE') {
+              arena.burst(player.x, player.y, t, event.rating === 'PERFECT' || event.rating === 'HOLD' || phase ? 'just' : 'good', false);
+            }
+            if (event.rating === 'RELEASE') {
+              const sustainKey = fb.id ?? fb.group;
+              if (sustainKey != null) mfx.releaseSustain?.(transport, sustainKey);
+              transport.musicalHit(fb, { trackId: TRACK.id, root, combo, sfxPalette: TRACK.sfxPalette });
+            } else {
+              if (event.rating === 'MISS' || event.rating === 'HOLD') {
+                const sustainKey = fb.id ?? fb.group;
+                if (sustainKey != null) mfx.releaseSustain?.(transport, sustainKey);
+              }
+              const tracePts = run?.rhythm?.trace?.group === fb.group ? run.rhythm.trace.points : null;
+              const isTraceEnd = fb.action === 'trace-point' && Boolean(tracePts && tracePts.at(-1)?.id === fb.id);
+              const hitPayload = isTraceEnd ? Object.freeze({ ...fb, sustainEnd: true }) : fb;
+              transport.musicalHit(hitPayload, { trackId: TRACK.id, root, combo, sfxPalette: TRACK.sfxPalette });
+            }
+          } else if (event.kind !== 'denied') {
+            arena.burst(player.x, player.y, t, event.kind, false);
+            if (event.kind !== 'dash' && (event.kind !== 'graze' || t - lastTone > 0.075)) {
+              transport.tone(event.kind);
+              lastTone = t;
+            } else if (event.kind === 'dash') {
+              transport.tone(event.kind);
+            }
+          } else {
+            transport.tone('denied', undefined, false, root);
+          }
           if (event.kind !== 'dash') feedback = judgementFeedback(event, t);
-        } });
+        },
+      });
+      $('dashBtn').dataset.ready = 'true';
     }
     transport.metronome(TRACK, metro);
     gate(false);
@@ -260,6 +389,7 @@ function pause(reason) {
     conductor.pause(time);
   }
   transport.silence();
+  mfx.resetSustains?.(transport);
   clockReady = false;
   resetInput();
   tag(reason ? `Ⅱ ${reason}` : 'Ⅱ PAUSED', false);
@@ -305,9 +435,19 @@ function inputTime(stamp) {
   return conductor.audibleTime() - clamp(lag, 0, 0.1);
 }
 
-const resetInput = bindControls($('arena'), {
+function resyncSnapshot(stamp) {
+  if (mode !== 'practice' || !run?.v2 || !clockReady || !conductor?.playing) return null;
+  const now = conductor.audibleTime();
+  const t = eventAudioTime(stamp, performance.now(), now, performance.timeOrigin);
+  if (t === null) return null;
+  if (performance.now() - previousFrame > MAX_CLOCK_GAP * 1000) { pause('SYNC PAUSED'); return null; }
+  if (!advance(now)) return null;
+  return t;
+}
+
+const resetLegacy = bindControls($('arena'), {
   ready: () => {
-    if (!clockReady || !conductor?.playing || !run) return false;
+    if (mode !== 'practice' || run?.v2 || !clockReady || !conductor?.playing || !run) return false;
     if (performance.now() - previousFrame > MAX_CLOCK_GAP * 1000) { pause('SYNC PAUSED'); return false; }
     return advance(conductor.audibleTime());
   },
@@ -315,6 +455,46 @@ const resetInput = bindControls($('arena'), {
   dashTo: (x, y, stamp) => run.dashTo(x, y, inputTime(stamp)),
   dash: (x, y, stamp) => run.dash(x, y, inputTime(stamp)),
   release: () => run?.release(),
+});
+
+const resetResync = bindResync($('arena'), {
+  snapshot: resyncSnapshot,
+  down: e => run?.tap(e),
+  traceMove: e => run?.traceMove(e),
+  traceActive: id => run?.rhythm?.trace?.pointerId === id,
+  drag: (dx, dy) => run?.drag(dx, dy),
+  release: () => run?.release(),
+  releasePointer: id => {
+    if (run?.rhythm?.trace?.pointerId === id) {
+      const tr = run.rhythm.trace;
+      const sustainKey = tr.group ?? tr.points?.[0]?.id;
+      if (sustainKey != null) mfx.releaseSustain?.(transport, sustainKey);
+    }
+    run?.releasePointer(id);
+  },
+  resetTrace: () => {
+    mfx.resetSustains?.(transport);
+    run?.resetRhythmInput();
+  },
+});
+
+const resetInput = () => {
+  resetLegacy();
+  resetResync();
+  mfx.resetSustains?.(transport);
+};
+
+function v2Dash(e) {
+  const t = resyncSnapshot(e.timeStamp);
+  if (t !== null) run.dash(0, 0, t);
+}
+$('dashBtn').addEventListener('pointerdown', e => { e.preventDefault(); v2Dash(e); });
+$('dashBtn').addEventListener('click', e => { if (e.detail === 0) v2Dash(e); });
+window.addEventListener('keydown', e => {
+  if (e.repeat || e.code !== 'Space' || mode !== 'practice' || !run || !conductor?.playing || !clockReady) return;
+  e.preventDefault();
+  if (run.v2) v2Dash(e);
+  else if (advance(conductor.audibleTime())) run.dash(0, 0, inputTime(e.timeStamp));
 });
 
 // ------------------------------------------------------------------ waveform / lane
@@ -349,7 +529,7 @@ function drawLane(t) {
     const x = sx(e.tHit), hot = e.tHit <= t;
     g.fillStyle = hot ? PALETTE.acc : PALETTE.fg;
     if (e.type === 'block') g.fillRect(x - 3 * k, H * 0.55, 6 * k, 6 * k); else if (e.type === 'clear') g.fillRect(x - k, 0, 2 * k, H); else g.fillRect(x - k / 2, H * 0.45, Math.max(1, k), H * 0.45);
-    if (x - lastLabelX > 44 * k) { g.fillText(CUE_LABEL[e.cue] || e.cue.toUpperCase(), x + 2 * k, H * 0.36); lastLabelX = x; }
+    if (x - lastLabelX > 44 * k) { g.fillText(CUE_LABEL[e.cue] || String(e.cue ?? e.type).toUpperCase(), x + 2 * k, H * 0.36); lastLabelX = x; }
   }
   g.fillStyle = 'rgba(255,255,255,.6)'; g.fillText('CUE', 4 * k, H * 0.62);
 }
@@ -365,16 +545,43 @@ function frame(ts) {
   previousFrame = ts;
   if (run) t = Math.max(run.t, conductor?.playing ? t : run.t);
   if (conductor?.playing && t >= TRACK.endAt + 1.5 && mode === 'watch') { pause(); tag('■ END', false); }
-  const s = { track: TRACK, flash, clearT: TRACK.clearAt, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, lastHitT: run?.lastHitT };
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const invertAt = TRACK.presentation?.invertAt;
-  if (flash && !s.reduced && Array.isArray(invertAt)) {
+  let invertUntil = -Infinity;
+  if (!run?.v2 && flash && !reduced && Array.isArray(invertAt)) {
     const inversion = TRACK.tempo.posToSec(...invertAt);
-    if (t >= inversion) s.invertUntil = inversion + 0.055;
+    if (t >= inversion) invertUntil = inversion + 0.055;
   }
-  if (run) Object.assign(s, { notes: run.rhythm.visible(t), player: run.player, mercyUntil: run.keeper.mercyUntil,
-    hud: { score: run.score, combo: run.rhythm.combo, accuracy: run.rhythm.accuracy, integrity: run.keeper.integrityLeft, integrityMax: SCORING.integrity,
-      dash: run.charge(t), difficulty: `PREVIEW ${variant.label}`, feedback } });
-  arena.draw(t, s);
+  const dash = run ? run.charge(t) : 1;
+  if (run?.v2) $('dashBtn').dataset.ready = String(dash >= 1);
+  const snapshot = createRenderSnapshot({
+    track: TRACK,
+    game: mode === 'practice',
+    flash: !run?.v2 && flash && !reduced,
+    reduced,
+    bass: conductor?.playing && !reduced ? transport.bass() : 0,
+    clearT: TRACK.clearAt,
+    lastHitT: run?.lastHitT,
+    invertUntil,
+    ...(run ? {
+      notes: run.rhythm.visible(t),
+      resolved: run.rhythm.resolved(t),
+      trace: run.v2 ? run.rhythm.trace : null,
+      player: run.player,
+      mercyUntil: run.keeper.mercyUntil,
+      hud: {
+        score: run.score,
+        combo: run.rhythm.combo,
+        accuracy: run.rhythm.liveAccuracy ?? run.rhythm.accuracy,
+        integrity: run.keeper.integrityLeft,
+        integrityMax: run.keeper.integrity ?? SCORING.integrity,
+        dash,
+        difficulty: `PREVIEW ${variant.label}`,
+        feedback,
+      },
+    } : {}),
+  });
+  arena.draw(t, snapshot);
   drawLane(t);
   if (ts - lastWave > 120) { drawWave(); lastWave = ts; }
   const d = TRACK.tempo.describe(Math.max(0, t)), sec = TRACK.sections.find(x => t >= x.start && t < x.end);
@@ -384,7 +591,15 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 resize(); requestAnimationFrame(frame);
-window.__preview = { TRACK, get conductor() { return conductor; }, get audio() { return audio; }, get run() { return run; }, play, pause, seek, setMode };
+window.__preview = {
+  get TRACK() { return TRACK; },
+  get engineMode() { return engineMode; },
+  setEngineMode,
+  get conductor() { return conductor; },
+  get audio() { return audio; },
+  get run() { return run; },
+  play, pause, seek, setMode,
+};
 </script>
 </body>
 </html>

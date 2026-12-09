@@ -20,17 +20,30 @@ test('remaining four track candidates keep source onsets and hazards, using actu
  }
 });
 
-import {releaseResync,resyncVersion} from '../src/chart/resync-release.js';
-import {performResync} from '../src/engine/rhythm/reference-player.js';
-import {arenaRect} from '../src/chart/geometry.js';
-test('rollout allowlist and AFTERLIGHT actual hazards across all three difficulties and four fields',async()=>{
- assert.equal(resyncVersion('false-memory'),null);assert.equal(resyncVersion('zero-division'),null);assert.equal(resyncVersion('synaptic-error'),null);
- const original=await TRACKS.find(t=>t.id==='afterlight').load(),converted=releaseResync(original);
- for(const d of converted.difficulties){
-  assert.equal(d.chartVersion,resyncVersion('afterlight'));
-  for(const [w,h] of [[320,418],[390,664],[430,900],[669,1180]]){
-   const {result}=performResync({...converted,chart:d.chart,rhythm:d.rhythm,rhythmRules:d.rhythmRules},arenaRect(w,h));
-   assert.equal(result.counts.MISS,0,d.id+' '+w);assert.equal(result.hits,0,d.id+' '+w);
+import { releaseResync, resyncVersion } from '../src/chart/resync-release.js';
+import { performResync } from '../src/engine/rhythm/reference-player.js';
+import { arenaRect } from '../src/chart/geometry.js';
+
+const RELEASED_TRACKS = ['lost-signal', 'synaptic-error', 'afterlight', 'zero-division', 'false-memory'];
+
+test('all five playable tracks release via TrackCapability.resync with 0 hits / 0 misses across 3 difficulties x 4 fields', async () => {
+  for (const id of RELEASED_TRACKS) {
+    const version = resyncVersion(id);
+    assert.equal(typeof version, 'string', `${id} resyncVersion`);
+    assert.ok(version.length > 0, `${id} resyncVersion non-empty`);
+    const original = await TRACKS.find(t => t.id === id).load();
+    assert.equal(resyncVersion(original), version, `${id} loaded resyncVersion`);
+    const converted = releaseResync(original);
+    for (const [idx, d] of converted.difficulties.entries()) {
+      assert.equal(d.chartVersion, version, `${id} ${d.id} chartVersion`);
+      assert.equal(d.chart, original.difficulties[idx].chart, `${id} ${d.id} preserves hazards`);
+      validateRhythmV2(d.rhythm);
+      for (const [w, h] of [[320, 418], [390, 664], [430, 900], [669, 1180]]) {
+        const { result, missed } = performResync({ ...converted, chart: d.chart, rhythm: d.rhythm, rhythmRules: d.rhythmRules }, arenaRect(w, h), { hazards: true });
+        assert.equal(result.counts.MISS, 0, `${id} ${d.id} ${w}x${h} MISS`);
+        assert.equal(missed.length, 0, `${id} ${d.id} ${w}x${h} missed`);
+        assert.equal(result.hits, 0, `${id} ${d.id} ${w}x${h} hits`);
+      }
+    }
   }
- }
 });

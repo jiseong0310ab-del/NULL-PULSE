@@ -36,6 +36,7 @@ import * as M from '../../render/motifs.js';
 import * as S from '../../render/shapes.js';
 import * as T from '../../render/lettering.js';
 import * as V from '../../render/motion.js';
+import { phaseGate, telemetryTicks, safeBloomRing, boundedAlpha, safeAccent, safeNum } from '../../render/creative-lib.js';
 import { buildScore } from './score.js';
 
 const { TAU, clamp, ease, lerp } = M;
@@ -444,5 +445,58 @@ export const presentation = {
     else if (!sec || t >= s.track.clearAt) finalPoster(k);
     else (SCENES[sec.id] ?? SCENES.init)(k);
     ctx.restore();
+  },
+  onResonance(ctx, rect, t, st, events = []) {
+    if (!ctx || !rect || !st || !events?.length) return false;
+    const fg = st.scheme?.fg ?? M.PAPER;
+    const bg = st.scheme?.bg ?? M.INK;
+    const accent = safeAccent(st.accent ?? '#2F5BFF', bg, fg, 3);
+    const calm = safeNum(st.calm, 1);
+    const motion = st.motion !== false;
+    const low = Boolean(st.low);
+    const span = Math.min(rect.w, rect.h);
+    let maxCombo = 0;
+    let peakEnergy = 0;
+
+    for (const ev of events.slice(-6)) {
+      if (!ev || ev.isHit || !ev.isPositive) continue;
+      const age = Math.max(0, t - safeNum(ev.t, t));
+      const life = age / (ev.action === 'phase' ? 0.52 : 0.34);
+      if (life < 0 || life >= 1) continue;
+      const env = (1 - life) * (1 - life);
+      const px = safeNum(ev.px, rect.l + safeNum(ev.x, 0.5) * rect.w);
+      const py = safeNum(ev.py, rect.t + safeNum(ev.y, 0.5) * rect.h);
+      const r = (ev.action === 'phase' ? 30 : 16) + (motion ? 18 * life : 3);
+      const alpha = boundedAlpha(0.32 * env * calm, 0.38);
+
+      if (ev.action === 'phase') {
+        phaseGate(ctx, px, py, r, {
+          sides: 4, progress: 1 - life * 0.25, rot: Math.PI / 4 + (motion ? life * 0.35 : 0), color: fg, accent, alpha, ticks: !low, reducedMotion: !motion,
+        });
+      } else {
+        safeBloomRing(ctx, px, py, r, {
+          color: accent, accent: fg, bg, alpha, maxAlpha: 0.34, rings: 1, reducedMotion: !motion, low,
+        });
+        // Orthogonal quotient cleave tick
+        const arm = r * 0.52;
+        ctx.save();
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 1.1;
+        ctx.globalAlpha = boundedAlpha(alpha * 0.85, 0.32);
+        ctx.beginPath();
+        ctx.moveTo(px - arm, py); ctx.lineTo(px + arm, py);
+        ctx.moveTo(px, py - arm); ctx.lineTo(px, py + arm);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (ev.combo > maxCombo) maxCombo = ev.combo;
+      peakEnergy = Math.max(peakEnergy, env);
+    }
+    if (peakEnergy > 0.05 && !low) {
+      telemetryTicks(ctx, rect.r - 12 - Math.min(96, span * 0.24), rect.t + 14, Math.min(96, span * 0.24), 6, {
+        count: 8, majorEvery: 4, progress: clamp(maxCombo / 48, 0.1, 1), color: fg, accent, alpha: boundedAlpha(0.28 * peakEnergy * calm, 0.32), low,
+      });
+    }
+    return false;
   },
 };

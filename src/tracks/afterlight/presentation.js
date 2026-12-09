@@ -23,6 +23,7 @@
 import * as M from '../../render/motifs.js';
 import * as T from '../../render/lettering.js';
 import * as V from '../../render/motion.js';
+import { phaseGate, safeBloomRing, boundedAlpha, safeNum } from '../../render/creative-lib.js';
 import { THEMES } from '../../render/theme.js';
 import { drawCollageFrame, preloadAfterlightPlates } from '../../render/afterlight-plates.js';
 import { buildScore } from './score.js';
@@ -779,5 +780,40 @@ export const presentation = {
     if (t < 0) { countIn(k); return; }
     if (s.clearT != null && t >= s.clearT + 0.5) { finalPoster(k); return; }
     (SCENES[sec?.id] ?? SCENES.fade)(k);
+  },
+  onResonance(ctx, rect, t, st, events = []) {
+    if (!ctx || !rect || !st || !events?.length) return false;
+    const calm = safeNum(st.calm, 1);
+    const motion = st.motion !== false;
+    const low = Boolean(st.low);
+    const slice = events.slice(-6);
+    for (const ev of slice) {
+      if (!ev || ev.isHit || !ev.isPositive) continue;
+      const age = Math.max(0, t - safeNum(ev.t, t));
+      const life = age / (ev.action === 'phase' ? 0.58 : 0.42);
+      if (life < 0 || life >= 1) continue;
+      const env = (1 - life) * (1 - life);
+      const px = safeNum(ev.px, rect.l + safeNum(ev.x, 0.5) * rect.w);
+      const py = safeNum(ev.py, rect.t + safeNum(ev.y, 0.5) * rect.h);
+      const r = (ev.action === 'phase' ? 28 : 15) + (motion ? 18 * life : 3);
+      const alpha = boundedAlpha(0.28 * env * calm, 0.34);
+      const drift = motion ? 11 * life : 3;
+      if (!low) {
+        safeBloomRing(ctx, px + drift, py - drift * 0.35, r * 0.88, {
+          color: SKY, accent: FG, bg: BG, alpha: boundedAlpha(alpha * 0.85, 0.3), maxAlpha: 0.3, rings: 1, reducedMotion: !motion, low,
+        });
+      }
+      if (ev.action === 'phase' || ev.cadence) {
+        phaseGate(ctx, px, py, r, {
+          sides: 6, progress: 1 - life * 0.2, rot: motion ? life * 0.35 : 0, color: FG, accent: GOLD, alpha: boundedAlpha(alpha * 0.9, 0.32), ticks: !low, reducedMotion: !motion,
+        });
+      }
+      if (alpha > 0.04) {
+        star4(ctx, px, py, Math.max(4, (ev.cadence ? 9 : 6.5) * (1 - life * 0.5)), {
+          fill: GOLD, stroke: FG, width: 0.75, alpha: boundedAlpha(alpha * 0.95, 0.34),
+        });
+      }
+    }
+    return false;
   },
 };

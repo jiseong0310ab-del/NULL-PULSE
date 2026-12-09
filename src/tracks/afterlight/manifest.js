@@ -12,7 +12,8 @@ export const MANIFEST = {
   mood: '찬란한 노스탤지어 — 폭주 뒤의 잔광, 안도, 여운',
   space: 'afterimage — light bands and gold rules on a pale field (docs/AFTERLIGHT_CONCEPT.md)',
   engine: [],
-  art: 'builtin', // album art, backdrop, entry and result poster live in src/render (shipped before plug-ins)
+  art: 'module', // ships its own src/tracks/afterlight/art.js (src/render/track-art.js)
+  resyncVersion: 'al-resync-candidate-7-394d7579ddb8ec29',
   doc: 'docs/AFTERLIGHT_CONCEPT.md',
   theme: THEMES['afterlight'],
 };
