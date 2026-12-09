@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>NULL//PULSE — TITLE LOOK LAB</title>
+  <link rel="stylesheet" href="../src/title/title.css">
+  <style>
+    :root { color-scheme: dark; --mono: "NP Mono", ui-monospace, Menlo, monospace; }
+    @font-face { font-family: "NP Mono"; src: url("../assets/fonts/np-mono-regular.woff") format("woff"); font-weight: 300 500; }
+    @font-face { font-family: "NP Mono"; src: url("../assets/fonts/np-mono-bold.woff") format("woff"); font-weight: 600 900; }
+    html, body { margin: 0; height: 100%; background: #050506; color: #fff; font: 12px/1.35 var(--mono); }
+    #stage { position: fixed; inset: 0; }
+    #stage canvas { width: 100%; height: 100%; display: block; }
+    #stage .title-gl-ui { pointer-events: none; }
+    #stage canvas[hidden], #panel[hidden] { display: none; }
+    #stage .title-gl-canvas, #stage .title-gl-ui { transition: none; }
+    .capture .tgl-ring-dash, .capture .tgl-ring-progress { animation: none; }
+    .capture .tgl-ring { transition: none; }
+    #panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 46vh; overflow: auto; background: rgba(9,9,11,.92); border-top: 1px solid #333; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); transform: translateY(0); transition: transform .2s; }
+    #panel.closed { transform: translateY(calc(100% - 38px)); }
+    #panel header { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; position: sticky; top: -8px; background: #09090b; padding: 4px 0; }
+    button, select { font: inherit; color: #fff; background: #17171b; border: 1px solid #3a3a40; padding: 6px 8px; border-radius: 0; }
+    button.on { background: #ff1e56; border-color: #ff1e56; }
+    fieldset { border: 0; border-top: 1px solid #2a2a2e; margin: 6px 0 0; padding: 6px 0 0; display: grid; grid-template-columns: 1fr; gap: 2px; }
+    legend { color: #ff1e56; padding: 0 4px 0 0; }
+    label { display: grid; grid-template-columns: 9.5em 1fr 3.6em; gap: 6px; align-items: center; }
+    input[type=range] { width: 100%; accent-color: #ff1e56; }
+    output { text-align: right; color: #aaa; }
+    #scrub { width: 100%; }
+    #note { color: #999; }
+    body.hide-ui #stage .title-gl-ui { display: none; }
+  </style>
+</head>
+<body>
+  <div id="stage" class="title-gl-host"></div>
+  <section id="panel" aria-label="Look Lab controls">
+    <header>
+      <button id="toggle" type="button">LAB ▾</button>
+      <select id="mode" aria-label="timeline"><option value="opening">OPENING</option><option value="sync">SHOT 06 SYNC</option></select>
+      <select id="shot" aria-label="shot"></select>
+      <button id="play" type="button">▶</button>
+      <select id="tier" aria-label="quality"><option value="">AUTO</option><option>high</option><option>mid</option><option>low</option></select>
+      <button id="ab" type="button" title="A = director defaults, B = your overrides">A/B: B</button>
+      <button id="ui" type="button">UI</button>
+      <button id="copy" type="button">COPY JSON</button>
+      <button id="reset" type="button">RESET</button>
+    </header>
+    <input id="scrub" type="range" min="0" max="3.4" step="0.001" value="3.4" aria-label="time">
+    <div id="note"></div>
+    <div id="controls"></div>
+  </section>
+  <script type="module" src="./title-lab.js"></script>
+</body>
+</html>
