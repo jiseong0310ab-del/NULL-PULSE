@@ -1,0 +1,8 @@
+# U — Product UI/UX, 7 sessions
+U01 — Audit title/library/entry/HUD/result in index.html, game.css, library.js, posters.js and actual device screenshots if available. Record 3 concrete prioritized defects with exact selectors/viewport, no sweeping redesign. Preserve current visual identity and language.
+U02 — Title only: use U01 evidence, adjust titlePoster / title CSS for 320×568,390×844,844×390; prioritize wordmark, PLAY visibility, first/revisit/skip. Touch target and reduced motion. Focused browser or poster test; do not rewrite library.
+U03 — Library shelf only: selected vs neighbor hierarchy, cover fit, scroll snap, preview audio cancellation; fix one behavior in library.js/game.css if evidenced. Preserve selection records/opt-in switches. Check library tests.
+U04 — Library details/difficulty only: readable title/track metadata, 3 difficulty buttons and records, safe area; no fake statuses, 44px controls where possible. Keep A/B/pilot accessible and language consistent. Check portrait/landscape.
+U05 — Stage entry & HUD: one entry transition and/or HUD hierarchy in stage-entry/poster-hud; preserve countdown and actual timing. No moving hitboxes; reduce decor during play. Test reduced and low. Split if two modules exceed budget.
+U06 — Results only: poster and score hierarchy, retry/navigation, rank and share, preserve record identity; validate tests/result-poster and library. No fabricated record or copyrighted audio export.
+U07 — UI integration QA: compare 320×568,390×844,844×390 (actual available browser), loading/errors/background resume, reduced motion, real device manual checklist. No pass claims for unrun checks. PR review with Q02.
