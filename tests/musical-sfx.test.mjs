@@ -649,3 +649,31 @@ test('FLOW preserves authored pitch at both ends of the envelope across the albu
     stopAll(audio);
   }
 });
+
+test('RM-01: dedicated gravity-well palette, anti-fatigue repeat modulation, and minimal A/B mode', () => {
+  stopAll();
+  const gw = paletteFor('gravity-well');
+  assert.equal(gw.name, 'SODIUM GRAVITY');
+  assert.equal(gw.mode, 'minor');
+  assert.notEqual(gw, paletteFor('afterlight'));
+
+  // Repeated identical-pitch strikes keep pitch 100% locked while alternating filter color
+  const audio = createMockAudio();
+  playMusicalHit(audio, { id: 'rep-1', action: 'pulse', rating: 'PERFECT', midi: 67, x: 0.5 }, { trackId: 'gravity-well', when: 1.0 });
+  const firstCut = audio.ctx.created.filters[0].frequency.value;
+  playMusicalHit(audio, { id: 'rep-2', action: 'pulse', rating: 'PERFECT', midi: 67, x: 0.5 }, { trackId: 'gravity-well', when: 1.18 });
+  const secondOsc = audio.ctx.created.oscillators.find(o => o.startedAt === 1.18);
+  const secondFilters = audio.ctx.created.filters.slice(-2);
+  assert.equal(secondOsc.frequency.events[0].v, midiToHz(67));
+  assert.notEqual(secondFilters[0].frequency.value, firstCut, 'consecutive identical hits vary filter color without detuning pitch');
+  stopAll(audio);
+
+  // Minimal A/B mode spawns clean pitch-locked sine without transient buffer sources
+  const abAudio = createMockAudio();
+  playMusicalHit(abAudio, { id: 'ab-1', action: 'pulse', rating: 'PERFECT', midi: 69, x: 0.5 }, { trackId: 'lost-signal', sfxMode: 'minimal', when: 2.0 });
+  assert.equal(abAudio.ctx.created.oscillators.length, 1);
+  assert.equal(abAudio.ctx.created.bufferSources.length, 0);
+  assert.equal(abAudio.ctx.created.oscillators[0].frequency.events[0].v, midiToHz(69));
+  stopAll(abAudio);
+});
+

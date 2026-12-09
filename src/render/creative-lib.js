@@ -493,6 +493,215 @@ export function safeBloomRing(ctx, cx, cy, r, {
 }
 
 /**
+ * Score-driven directional neural propagation cascade along authored normalized node coordinates.
+ * Reusable across cybernetic / breakbeat tracks (e.g., TR02 SYNAPTIC ERROR).
+ */
+export function synapticCascade(ctx, rect, nodes = [], {
+  activeIndex = 0,
+  progress = 0,
+  color = PAPER,
+  accent = null,
+  alpha = 0.42,
+  reducedMotion = false,
+  low = false,
+} = {}) {
+  const a = boundedAlpha(alpha, 0.56);
+  if (!ctx || a <= 0.004 || !Array.isArray(nodes) || nodes.length < 2) return;
+  const r = normRect(rect);
+  const pts = nodes.map(pt => [
+    r.l + clamp(safeNum(pt?.x ?? pt?.[0], 0.5), 0.04, 0.96) * r.w,
+    r.t + clamp(safeNum(pt?.y ?? pt?.[1], 0.5), 0.04, 0.96) * r.h,
+  ]);
+  const act = clamp(Math.round(safeNum(activeIndex, 0)), 0, pts.length - 1);
+  const prog = reducedMotion ? 1 : clamp(safeNum(progress, 0.5), 0, 1);
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'miter';
+  // Structural neural conduit hairlines
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    const hot = i === act || i === act - 1;
+    ctx.globalAlpha = a * (hot ? 0.95 : 0.28);
+    ctx.strokeStyle = hot && accent ? accent : color;
+    ctx.lineWidth = hot ? 1.8 : 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+
+    // Directional signal pulse travelling along the active synapse segment
+    if (i === act && !low) {
+      const px = lerp(x0, x1, prog), py = lerp(y0, y1, prog);
+      const tx = lerp(x0, x1, Math.max(0, prog - 0.22)), ty = lerp(y0, y1, Math.max(0, prog - 0.22));
+      ctx.globalAlpha = Math.min(0.7, a * 1.4);
+      ctx.strokeStyle = accent ?? color;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+    }
+  }
+  // Crisp square synapse nodes
+  for (let i = 0; i < pts.length; i++) {
+    const [x, y] = pts[i];
+    const isCurrent = i === act;
+    const sz = isCurrent ? 6 : 3.5;
+    ctx.globalAlpha = a * (isCurrent ? 1.2 : 0.6);
+    ctx.fillStyle = isCurrent && accent ? accent : color;
+    ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+  }
+  ctx.restore();
+}
+
+/**
+ * Architectural odd-meter column & subdivision diagram (e.g., 7/8 = [3, 2, 2], 5/8 = [3, 2]).
+ * Reusable across polyrhythmic / asymmetric tracks (TR04 ZERO DIVISION and future chapters).
+ */
+export function meterColumns(ctx, rect, {
+  subdivisions = [3, 2, 2],
+  activeStep = 0,
+  color = PAPER,
+  accent = null,
+  alpha = 0.34,
+  reducedMotion = false,
+  low = false,
+} = {}) {
+  const a = boundedAlpha(alpha, 0.48);
+  if (!ctx || a <= 0.004) return;
+  const r = normRect(rect);
+  const groups = Array.isArray(subdivisions) && subdivisions.length ? subdivisions.map(g => Math.max(1, Math.round(safeNum(g, 2)))) : [2, 2];
+  const total = groups.reduce((s, g) => s + g, 0);
+  if (total <= 0) return;
+  const step = ((Math.floor(safeNum(activeStep, 0)) % total) + total) % total;
+
+  ctx.save();
+  let cursor = 0;
+  for (let gi = 0; gi < groups.length; gi++) {
+    const len = groups[gi];
+    const x0 = r.l + (cursor / total) * r.w;
+    const w = (len / total) * r.w;
+    const activeInGroup = step >= cursor && step < cursor + len;
+
+    // Group architectural band
+    ctx.globalAlpha = a * (activeInGroup ? 0.24 : 0.06);
+    ctx.fillStyle = activeInGroup && accent ? accent : color;
+    ctx.fillRect(x0 + 1, r.t, Math.max(2, w - 2), r.h);
+
+    // Group divider rule
+    if (gi > 0) {
+      ctx.globalAlpha = a * 0.85;
+      ctx.fillStyle = accent ?? color;
+      ctx.fillRect(x0 - 0.75, r.t, 1.5, r.h);
+    }
+
+    // Internal eighth-note ticks
+    if (!low) {
+      for (let k = 0; k < len; k++) {
+        const idx = cursor + k;
+        const sx = r.l + (idx / total) * r.w;
+        const sw = r.w / total;
+        const isNow = idx === step;
+        if (k > 0) {
+          ctx.globalAlpha = a * 0.25;
+          ctx.fillStyle = color;
+          ctx.fillRect(sx, r.t + r.h * 0.08, 1, r.h * 0.84);
+        }
+        if (isNow) {
+          const barH = reducedMotion ? 6 : 10;
+          ctx.globalAlpha = Math.min(0.65, a * 1.6);
+          ctx.fillStyle = k === 0 && accent ? accent : color;
+          ctx.fillRect(sx + 2, r.t + 6, Math.max(2, sw - 4), barH);
+          ctx.fillRect(sx + 2, r.b - 6 - barH, Math.max(2, sw - 4), barH);
+        }
+      }
+    }
+    cursor += len;
+  }
+  ctx.restore();
+}
+
+/**
+ * Curved spacetime gravitational contour well + orbital rings around singularity `(cx, cy)`.
+ * Purely visual — never alters hitbox coordinates; reusable for TR06 GRAVITY WELL and future spatial chapters.
+ */
+export function gravitationalField(ctx, rect, cx, cy, {
+  pull = 0.5,
+  rings = 5,
+  spokes = 8,
+  phase = 0,
+  color = PAPER,
+  accent = null,
+  alpha = 0.36,
+  reducedMotion = false,
+  low = false,
+} = {}) {
+  const a = boundedAlpha(alpha, 0.52);
+  if (!ctx || a <= 0.004) return;
+  const r = normRect(rect);
+  const ox = safeNum(cx, r.cx);
+  const oy = safeNum(cy, r.cy);
+  const p = clamp(safeNum(pull, 0.5), 0, 1);
+  const ringN = low ? Math.min(3, Math.max(2, Math.round(rings * 0.6))) : clamp(Math.round(safeNum(rings, 5)), 2, 9);
+  const spokeN = low ? 4 : clamp(Math.round(safeNum(spokes, 8)), 4, 16);
+  const maxR = Math.min(r.w, r.h) * (0.46 - p * 0.06);
+  const rot = reducedMotion ? 0 : safeNum(phase, 0);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(r.l, r.t, r.w, r.h);
+  ctx.clip();
+
+  // Nonlinearly compressed orbital contour wells (tighter spacing near the singularity as `pull` rises)
+  for (let i = 1; i <= ringN; i++) {
+    const u = i / ringN;
+    const rad = Math.max(10, maxR * Math.pow(u, 1.15 + p * 0.55));
+    const isHorizon = i === 1;
+    ctx.globalAlpha = a * (isHorizon ? 1.25 : (1 - u * 0.45));
+    ctx.strokeStyle = isHorizon && accent ? accent : color;
+    ctx.lineWidth = isHorizon ? 1.8 : 1;
+    if (!isHorizon && i % 2 === 0) ctx.setLineDash([4, 6]);
+    else ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(ox, oy, rad, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Curved geodesic spokes bending gently into the gravity well
+  const twist = (reducedMotion ? 0.14 : 0.24 + p * 0.48);
+  for (let k = 0; k < spokeN; k++) {
+    const baseA = rot + (k / spokeN) * TAU;
+    const r0 = Math.max(12, maxR * 0.16);
+    const rMid = maxR * 0.56;
+    const r1 = maxR * 1.18;
+    const x0 = ox + Math.cos(baseA + twist) * r0;
+    const y0 = oy + Math.sin(baseA + twist) * r0;
+    const xm = ox + Math.cos(baseA + twist * 0.35) * rMid;
+    const ym = oy + Math.sin(baseA + twist * 0.35) * rMid;
+    const x1 = ox + Math.cos(baseA) * r1;
+    const y1 = oy + Math.sin(baseA) * r1;
+
+    ctx.globalAlpha = a * (k % 2 === 0 ? 0.46 : 0.24);
+    ctx.strokeStyle = k === 0 && accent ? accent : color;
+    ctx.lineWidth = k === 0 ? 1.25 : 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.bezierCurveTo(xm, ym, xm, ym, x0, y0);
+    ctx.stroke();
+  }
+
+  // Singularity core crosshair
+  if (accent) {
+    ctx.globalAlpha = Math.min(0.75, a * 1.6);
+    ctx.fillStyle = accent;
+    ctx.fillRect(ox - 2.5, oy - 2.5, 5, 5);
+  }
+  ctx.restore();
+}
+
+/**
  * Declarative stage/backdrop composer usable by Wave 2 `presentation.js` scenes.
  * Automatically honors `st.calm`, `st.motion` (`!reducedMotion`), and `st.low`.
  */
@@ -541,6 +750,15 @@ export function composeEditorialStage(ctx, rect, t, st = {}, layers = []) {
         break;
       case 'bloom':
         safeBloomRing(ctx, safeNum(layer.cx, r.cx), safeNum(layer.cy, r.cy), safeNum(layer.r, 32), { ...base, ...layer, color, accent, alpha });
+        break;
+      case 'synaptic':
+        synapticCascade(ctx, r, layer.nodes ?? [], { ...base, ...layer, color, accent, alpha });
+        break;
+      case 'meter':
+        meterColumns(ctx, r, { ...base, ...layer, color, accent, alpha });
+        break;
+      case 'gravity':
+        gravitationalField(ctx, r, safeNum(layer.cx, r.cx), safeNum(layer.cy, r.cy), { ...base, ...layer, color, accent, alpha });
         break;
       default:
         break;

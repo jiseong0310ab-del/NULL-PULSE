@@ -469,11 +469,13 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
   if (!ex) p.group({ clip: [W * 0.3, H * 0.5, W * 0.7, H * 0.5] }, q => q.dots(W * 0.3, H * 0.5, W * 0.7, H * 0.5, { cell: 9, fill: INK, from: 2, alpha: 0.4 }));
   // the arc grows in, then advances one segment every two beats (rhythmic hold); on exit it drops
   const grow = settled ? 1 : clamp(0.32 + enter * 0.56 + (Math.floor(b / 2) % 8) / 40, 0, 1);
-  // on a wide screen the arc is sized by height, so it stays under the copy instead of climbing into it
-  const wide = W > H * 1.25, R = wide ? H * 0.2 : Math.min(W * 0.86, H * 0.36), wMax = wide ? H * 0.07 : W * 0.16;
-  p.group({ translate: [0, xe * H * 0.5], alpha: 1 - ex }, q => signalFigure(q, { ox: -W * 0.04, oy: H * 0.99, R, wMax, grow, seed: 5, broken: 12 }));
-  // wordmark: NULL / PULSE, with the // as two giant pink cuts
-  const size = T.fit('PULSE', H * 0.2, W * 0.94);
+  // on wide screens anchor the arc to the lower-center-right so it frames rather than crowds PLAY
+  const wide = W > H * 1.25, portrait = W < H;
+  const R = wide ? H * 0.24 : Math.min(W * 0.82, H * 0.34), wMax = wide ? H * 0.068 : W * 0.14;
+  const arcOx = wide ? W * 0.50 : -W * 0.04;
+  p.group({ translate: [0, xe * H * 0.5], alpha: 1 - ex }, q => signalFigure(q, { ox: arcOx, oy: H * 1.01, R, wMax, grow, seed: 5, broken: 12 }));
+  // wordmark: NULL / PULSE, with the // as two giant pink cuts (scaled cleanly on portrait)
+  const size = portrait ? T.fit('PULSE', H * 0.155, W * 0.68) : T.fit('PULSE', H * 0.2, W * 0.94);
   const asm = ex ? (gi, pi) => ({ dx: (hash(gi, pi) - 0.5) * W * 1.1 * xe, dy: (hash(pi, gi) - 0.35) * H * 0.7 * xe, r: (hash(gi, pi, 7) - 0.5) * 2.4 * xe })
     : settled ? null : (gi, pi) => {
       const q = clamp((te - 0.06 - hash(gi, pi, 4) * 0.36) / 0.28, 0, 1);
@@ -481,32 +483,32 @@ export function titlePoster(p, W, H, t = 1e9, o = {}) {
       const j = (1 - V.backOut(q, 2)) * power;
       return { dx: (hash(gi, pi) - 0.5) * 110 * j, dy: (hash(pi, gi) - 0.5) * 72 * j };
     };
-  const slash = T.fit('//', H * 0.5, W * 0.42);
+  const slash = portrait ? T.fit('//', H * 0.28, W * 0.26) : T.fit('//', H * 0.5, W * 0.42);
   const drop = (settled ? 0 : -H * 0.55 * power * (1 - V.backOut(clamp((te - 0.18) / 0.36, 0, 1), 1.6))) + xe * H;
   const snap = settled || ex ? 0 : (b % 4 < 0.12 ? 6 : 0);
-  p.word('//', W * 0.98 + snap, H * 0.05 + drop, slash, { align: 'right', fill: SIGNAL });
+  p.word('//', W * 0.96 + snap, H * 0.06 + drop, slash, { align: 'right', fill: SIGNAL });
   p.word('NULL', W * 0.05, H * 0.07, size * 1.08, { fill: PAPER, part: asm });
   p.word('PULSE', W * 0.05, H * 0.07 + size * 1.08 + size * 0.12, size, { fill: PAPER, mode: 'stencil', gap: Math.max(2, size * 0.03), part: asm });
   const y = H * 0.07 + size * 2.4;
   p.group({ alpha: 1 - ex }, q => {
     // Rhythmic signal telemetry strip above the title rule
-    const barW = W * 0.5;
+    const barW = portrait ? W * 0.74 : W * 0.5;
     for (let i = 0; i < 16; i++) {
       const active = !settled && i === (Math.floor(b * 2) % 16);
       const h = active ? 8 : i % 4 === 0 ? 5 : 2;
-      q.rect(W * 0.05 + i * (barW / 16), y - h - 4, 2, h, { fill: active ? SIGNAL : PAPER, alpha: active ? 1 : 0.4 });
+      q.rect(W * 0.05 + i * (barW / 16), y - h - 4, 2, h, { fill: active ? SIGNAL : PAPER, alpha: active ? 1 : 0.45 });
     }
     q.rect(W * 0.05, y, barW, 4, { fill: PAPER });
     q.micro('RHYTHM ACTION  ·  SIGNAL + ECHO', W * 0.05, y + 18, { size: 9, fill: PAPER });
     // roster lines come from the registry (src/app/library-model.js rosterLines), never hard-coded names
     const roster = o.roster ?? { playable: 'TR.01 LOST SIGNAL 130  ·  PLAYABLE', production: '' };
-    if (roster.playable) q.micro(roster.playable, W * 0.05, y + 31, { size: 8.5, fill: PAPER, alpha: 0.72 });
-    if (roster.production) q.micro(roster.production, W * 0.05, y + 44, { size: 7, fill: PAPER, alpha: 0.45 });
+    if (roster.playable) q.micro(roster.playable, W * 0.05, y + 32, { size: 8.5, fill: PAPER, alpha: 0.86 });
+    if (roster.production) q.micro(roster.production, W * 0.05, y + 45, { size: 7.5, fill: PAPER, alpha: 0.68 });
   });
   // crop marks close in on exit (the frame becomes the album's frame)
   const inset = 10 + ex * Math.min(W, H) * 0.12;
   cropMarks(p, inset, inset, W - inset * 2, H - inset * 2, 16, { fill: PAPER, width: 1.5 });
-  p.micro('NULL//PULSE  RE:SYNC  CONCEPT ALBUM', W - 6, H * 0.4, { size: 7, fill: PAPER, rotate: PI / 2, alpha: 0.6 * (1 - ex) });
+  p.micro('NULL//PULSE  RE:SYNC  CONCEPT ALBUM', W - 6, H * 0.4, { size: 7.5, fill: PAPER, rotate: PI / 2, alpha: 0.76 * (1 - ex) });
 }
 
 // ------------------------------------------------------------------ result poster

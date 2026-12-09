@@ -47,6 +47,22 @@ export const sustains = new Map();
 /** Track active audio contexts/instances for global stopAll() teardown. */
 const trackedAudios = new Set();
 
+/** Deterministic anti-fatigue tracker for consecutive identical-pitch strikes per audio instance. */
+const repeatTracker = new WeakMap();
+
+function nextRepeatVariation(audio, midi, when) {
+  const prev = repeatTracker.get(audio);
+  const sameNote = Boolean(prev && prev.midi === midi && Math.abs(when - prev.when) <= 0.38);
+  const count = sameNote ? prev.count + 1 : 0;
+  repeatTracker.set(audio, { midi, when, count });
+  if (count === 0) return { filterMul: 1, transientMul: 1 };
+  // Alternate gentle brightness/transient color without ever shifting pitch.
+  const phase = count % 4;
+  const filterMul = phase === 1 ? 0.92 : phase === 2 ? 1.06 : phase === 3 ? 0.95 : 1.03;
+  const transientMul = phase % 2 === 1 ? 0.93 : 1.05;
+  return { filterMul, transientMul };
+}
+
 function nextRand(state) {
   return (state * 16807) % 2147483647;
 }
@@ -330,6 +346,24 @@ export const TRACK_SFX_PALETTES = Object.freeze({
     vocalCarveHz: 2000,
     vocalCarveQ: 1.0,
     vocalCarveDb: -9,
+  },
+  'gravity-well': {
+    name: 'SODIUM GRAVITY',
+    mode: 'minor',
+    pulseWave: 'triangle',
+    shimmerRatio: 1.5, // hollow fifth metallic harmonic rather than bright octave sparkle
+    fifthRatio: 2.0,
+    transientHz: 1850, // weighted industrial iron-felt strike
+    transientQ: 2.4,
+    transientGain: 0.044,
+    clickFreq: 2150,
+    clickGain: 0.024,
+    flowWave: 'sine',
+    traceWave: 'triangle',
+    filterHz: 4100, // dark sodium warmth without muddying mono sub
+    decayScale: 1.18,
+    bellEcho: false,
+    vocalCarve: false,
   },
 });
 
@@ -697,17 +731,22 @@ function spawnSustainHarmonic(audio, sustainId, { when, freq, gain, filterHz, pa
 }
 
 function updateSustain(audio, entry, { when, freq, gain, filterHz, pan, pal }) {
+  const prevFreq = Number.isFinite(entry.freq) && entry.freq > 0 ? entry.freq : freq;
+  const contourMul = freq > prevFreq * 1.02 ? 1.12 : freq < prevFreq * 0.98 ? 0.9 : 1.0;
+  const breathedFilterHz = entry.vocalCarve
+    ? Math.min(pal?.filterHz ?? 3400, filterHz * Math.min(1.04, contourMul))
+    : Math.min(9200, Math.max(900, filterHz * contourMul));
   entry.freq = freq;
   entry.pan = pan;
   entry.gain = gain;
-  entry.filterHz = filterHz;
+  entry.filterHz = breathedFilterHz;
   entry.updatedAt = when;
 
   entry.voices.forEach((v, idx) => {
     const targetFreq = idx === 0 ? freq : Math.min(4400, freq * (pal?.shimmerRatio ?? 2));
     const targetGain = idx === 0 ? gain : gain * 0.36;
     if (v.o?.frequency) glideParam(v.o.frequency, Math.max(30, targetFreq), when, 0.018);
-    if (v.f?.frequency) glideParam(v.f.frequency, filterHz, when, 0.024);
+    if (v.f?.frequency) glideParam(v.f.frequency, breathedFilterHz, when, 0.024);
     if (v.p?.pan) glideParam(v.p.pan, pan, when, 0.016);
     if (v.g?.gain) {
       cancelAndHold(v.g.gain, when);
@@ -948,9 +987,34 @@ export function playMusicalHit(audio, event, options = {}) {
     return true;
   }
 
+  const sfxMode = options.sfxMode ?? audio.settings?.sfxMode ?? 'musical';
   const gradeGain = rating === 'PERFECT' ? 1.0 : rating === 'GREAT' ? 0.8 : 0.62;
-  const brightness = 1 + 0.16 * phraseLift + (isAccent ? 0.12 : 0);
-  const cutHz = vocalCarve ? pal.filterHz : Math.min(9200, pal.filterHz * brightness);
+  const gradeFilter = rating === 'PERFECT' ? 1.0 : rating === 'GREAT' ? 0.90 : 0.72;
+
+  // Optional neutral A/B comparison mode (studio/preview verification vs full musical palette)
+  if (sfxMode === 'minimal') {
+    spawnVoice(audio, {
+      when: now,
+      type: 'sine',
+      freqStart: baseHz,
+      freqEnd: baseHz,
+      dur: 0.055,
+      gain: 0.040 * gradeGain * intensity,
+      attack: 0.003,
+      filterHz: 2600 * gradeFilter,
+      pan,
+      vocalCarve: false,
+      pal,
+      priority: 3,
+    });
+    return true;
+  }
+
+  const repeatVar = nextRepeatVariation(audio, baseMidi, now);
+  const brightness = (1 + 0.16 * phraseLift + (isAccent ? 0.12 : 0)) * gradeFilter * repeatVar.filterMul;
+  const cutHz = vocalCarve
+    ? Math.min(pal.filterHz, pal.filterHz * gradeFilter)
+    : Math.min(9200, Math.max(900, pal.filterHz * brightness));
   const dur = (action === 'trace' ? 0.145 : action === 'flow' ? 0.098 : 0.092) * pal.decayScale;
   // Dense passages retain the immediate musical attack; optional layers yield to the next input.
   const dense = audio.tones.size >= MAX_ACTIVE_VOICES - 5;
@@ -1266,7 +1330,7 @@ export function playMusicalHit(audio, event, options = {}) {
   // Tactile material transient attack + subtle harmonic click
   spawnTransient(audio, {
     when: now,
-    centerHz: isSnare ? pal.transientHz * 1.3 : pal.transientHz,
+    centerHz: (isSnare ? pal.transientHz * 1.3 : pal.transientHz) * repeatVar.transientMul,
     q: pal.transientQ,
     gain: pal.transientGain * (isSnare ? 1.25 : 0.95) * gradeGain * intensity,
     dur: isSnare ? 0.032 : 0.020,
