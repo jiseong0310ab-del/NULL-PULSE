@@ -51,6 +51,8 @@ export class TitleScene {
     this.lastCut = -1;
     this.coreScreen = { x: 0.5, y: 0.5, r: 0.1, visible: false };
     this.materialOverrides = null;
+    const m = this.sculpture.materials;
+    this.materialDefaults = Object.fromEntries(Object.entries(m).map(([k,v]) => [k, Object.fromEntries(['roughness','anisotropy','envMapIntensity','ior','thickness','dispersion'].filter(p => typeof v[p] === 'number').map(p => [p,v[p]]))]));
   }
 
   /** Compile shaders up front (avoids a hitch on the first cut). */
@@ -73,6 +75,7 @@ export class TitleScene {
   setMaterialOverrides(o) {
     this.materialOverrides = o;
     const m = this.sculpture.materials;
+    for (const [k, defaults] of Object.entries(this.materialDefaults)) Object.assign(m[k], defaults);
     if (!o) return;
     if (o.chromeRoughness != null) m.chrome.roughness = o.chromeRoughness;
     if (o.brushedRoughness != null) m.brushed.roughness = o.brushedRoughness;

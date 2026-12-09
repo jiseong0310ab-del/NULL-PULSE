@@ -14,6 +14,10 @@
     #stage { position: fixed; inset: 0; }
     #stage canvas { width: 100%; height: 100%; display: block; }
     #stage .title-gl-ui { pointer-events: none; }
+    #stage canvas[hidden], #panel[hidden] { display: none; }
+    #stage .title-gl-canvas, #stage .title-gl-ui { transition: none; }
+    .capture .tgl-ring-dash, .capture .tgl-ring-progress { animation: none; }
+    .capture .tgl-ring { transition: none; }
     #panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 46vh; overflow: auto; background: rgba(9,9,11,.92); border-top: 1px solid #333; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); transform: translateY(0); transition: transform .2s; }
     #panel.closed { transform: translateY(calc(100% - 38px)); }
     #panel header { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; position: sticky; top: -8px; background: #09090b; padding: 4px 0; }

@@ -93,7 +93,7 @@ export class TitleUI {
     }
     const interactive = ui.phase === 'standby';
     if (this.last.interactive !== interactive) {
-      this.button.disabled = !interactive && ui.phase === 'sync';
+      this.button.disabled = !interactive;
       this.button.tabIndex = interactive ? 0 : -1;
       this.skip.hidden = ui.phase !== 'opening';
       this.last.interactive = interactive;
