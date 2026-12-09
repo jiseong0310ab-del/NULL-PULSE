@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ART, album, result, signalFigure } from '../src/tracks/lost-signal/art.js';
 import { MELODY, stepOf } from '../src/tracks/lost-signal/score.js';
 import { SvgPen } from '../src/render/pen.js';
+import { RESULT_ART, resultPoster } from '../src/render/posters.js';
 
 const hook=MELODY.filter(n=>n.pos>=stepOf(17)&&n.pos<stepOf(21));
 const scheme=['#09090B','#FFFFFF','#FF1E56'];
@@ -80,4 +81,24 @@ test('result geometry stays in its editorial column, finite deterministic SVG at
       }
     }
   }
+});
+
+test('shared result poster uses installed track art without changing record and practice labels',()=>{
+  const previous=RESULT_ART['lost-signal'];
+  RESULT_ART['lost-signal']=ART.result;
+  try {
+    const render=options=>{
+      const p=new SvgPen();
+      resultPoster(p,1080,1350,1e9,{track:'lost-signal',title:'LOST SIGNAL',no:'01',rank:'A',
+        score:902150,difficulty:'HARD',level:7,syncRate:.9021,accuracy:.92,
+        counts:{PERFECT:101,GREAT:26,GOOD:5,MISS:3},early:40,late:31,maxCombo:88,hits:1,...options});
+      return p.svg(1080,1350);
+    };
+    const a=render({});
+    for(const label of ['SIGNAL 16/18','ACCURACY 92.0%','SYNC RATE 90.2%','PERFECT 101','GREAT 26','GOOD 5','MISS 3','MAX COMBO 88','TR.01 LOST SIGNAL / HARD LV7']) assert.ok(a.includes(label),label);
+    assert.ok(render({rank:'S'}).includes('SIGNAL RESTORED 18/18'));
+    const practice=render({practice:true});
+    assert.ok(practice.includes('PRACTICE RUN'));
+    assert.ok(!/SIGNAL (\d\d\/18|RESTORED)/.test(practice));
+  } finally { RESULT_ART['lost-signal']=previous; }
 });

@@ -253,8 +253,8 @@ export function result(p, W, H, t, o, [bg, fg, acc], rank, k, settle) {
   const connected = practice ? 0 : rank === 'S' ? segs :
     Math.max(rank === 'F' ? 2 : 4, Math.min(segs - 1, Math.round(segs * sync)));
   const grow = settle || o.reduced || o.low ? 1 : clamp(safeNum(k, 1), 0, 1);
-  const x = W * .57, w = W * .37, y = H * .35;
-  const h = Math.min(H * .17, W * .23);
+  const x = W * .57, w = W * .37, y = H * .30;
+  const h = Math.min(H * .12, W * .23);
   const accent = safeAccent(acc, bg, fg, 3);
   p.group({ clip: [W * .55, H * .10, W * .40, H * .40] }, q => {
     engravedCarrier(q, { x, y, w, h, fg, accent, connected, progress: grow,
