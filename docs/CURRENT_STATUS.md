@@ -1,5 +1,7 @@
 # NULL//PULSE — CURRENT STATUS & RE:FOUNDATION ROADMAP
 
+> Historical RF baseline below; for the latest consolidated 2026-12-10 development status, see [DEVELOPMENT_CHECKPOINT_2026-12-10.md](DEVELOPMENT_CHECKPOINT_2026-12-10.md) and [TITLE production contract](title/README.md). Do not use old SHAs or deployment statements as live status.
+
 > 기준선: `origin/main` = `6721608` (PR #21 병합 후) · 통합 작업 브랜치: `re-foundation/rf-02-04-integrated`
 > 작업 복구/인계 문서: [`docs/re-foundation/RF-02-04-HANDOFF.md`](re-foundation/RF-02-04-HANDOFF.md)
 > 원칙: 소스 구현 상태, 자동 검증(CI/로컬), 프리뷰 배포, 사람·실기기·권리 승인을 **절대 혼합하지 않고 분리 보고**한다.
