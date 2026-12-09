@@ -564,6 +564,10 @@ test('GameAudio integrates sustain teardown on silence/pause/suspend/stop/statec
 
     const audio = new GameAudio({ music: 90, sfx: 75, offset: 0, low: false });
     await audio.unlock();
+    assert.equal(mockCtx.created.buffers.length, TRANSIENT_MATERIALS.length, 'material samples prepared before first hit');
+    assert.equal(mockCtx.created.bufferSources.length, 0, 'preparation is silent');
+    await audio.unlock();
+    assert.equal(mockCtx.created.buffers.length, TRANSIENT_MATERIALS.length, 'repeated unlock does not rebuild');
 
     // Limiter active (RF-ADR-06)
     assert.ok(audio.sfxLimiter);
@@ -631,4 +635,17 @@ test('all 5 track palettes remain intact and backward compatible', () => {
     assert.equal(typeof pal.filterHz, 'number');
   }
   assert.equal(paletteFor('unknown-track'), TRACK_SFX_PALETTES['lost-signal']);
+});
+
+// RE:MASTER RM-01: pitched FLOW must settle on the authored note, not an uncharted bend.
+test('FLOW preserves authored pitch at both ends of the envelope across the album', () => {
+  for (const trackId of Object.keys(TRACK_SFX_PALETTES)) {
+    const audio = createMockAudio();
+    playMusicalHit(audio, { id: 'rm-flow', action: 'flow', role: 'flow', rating: 'PERFECT', midi: 72, intensity: 1.1 }, { trackId });
+    const voices = audio.ctx.created.oscillators;
+    assert.equal(voices[0].frequency.events[0].v, midiToHz(72));
+    assert.equal(voices[0].frequency.events[1].v, midiToHz(72));
+    assert.equal(voices[1].frequency.events[0].v, voices[1].frequency.events[1].v);
+    stopAll(audio);
+  }
 });
