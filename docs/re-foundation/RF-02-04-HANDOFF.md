@@ -55,7 +55,11 @@
   - `TR02 (synaptic-error)`: `src/tracks/synaptic-error/resync.js` (`se-resync-v1-acbd521a0be66c45`, `SYNAPTIC_ERROR_RESYNC`) 구축 및 `pathSafe4` 조기/지연 출발·체공 Lookahead 강화로 기존 14건 피격 **0 hits / 0 misses** 완전 해소(위험 0건 삭제), `src/tracks/synaptic-error/art.js` (`art: 'module'`, `SYNAPSE nn/28` 보존) 및 `presentation.onResonance` 연동.
   - `TR04 (zero-division)`: `src/tracks/zero-division/resync.js` (`zd-resync-v2-1`, `ZERO_DIVISION_RESYNC`) 연결 및 `art.js` `creative-lib.js` 고도화, `presentation.onResonance` 추가 (기존 5건 피격 **0 hits / 0 misses** 해소).
   - `TR05 (false-memory)`: `src/tracks/false-memory/resync.js` (`fm-resync-v2-2f800e4dfaee2bb7`, `FALSE_MEMORY_RESYNC`) 구축으로 수축 링 내부·체공 피격 16건 **0 hits / 0 misses** 해소(모든 RECALL 링/빔 보존), F minor 검출 음고/보컬 메타데이터 및 Abstract/PHANTOM 공통 `onResonance` 연동 (`source: 'external'`, `license: 'unverified'` 유지).
-- **WAVE 3–5**: `resync-release.js` 트랙 직접 의존 0 제거, 전곡 카탈로그/기록 무결성 테스트 확대, 문서 동기화, 전체 검증 + 라이브 브라우저 QA, 단일 통합 PR 제출 예정.
+- **WAVE 3 완료 (아키텍처 0-결합 · 카탈로그 검증 · 문서 동기화)**:
+  - `src/chart/resync-release.js` 내 트랙 직접 import·`LEGACY_VERSIONS`·Wave 1 폴백 완전 제거 (`../tracks/registry.js` 경계만 유지).
+  - `tools/validate-resync-catalog.mjs`, `tests/resync-catalog.test.mjs`, `tests/resync-record-identity.test.mjs`(15개 난이도 백업/복원), `tests/architecture-contracts.test.mjs`(5곡 역량/아트/0-결합 경계 검증), `tools/resync-browser-smoke.mjs`(5곡 V2 검증) 현행화.
+  - `CAPABILITY_REGISTRY.md`, `ARCHITECTURE.md`, `TRACK_QUALITY_AUDIT.md`, `CURRENT_STATUS.md` 동기화.
+- **WAVE 4–5**: 전체 회귀/문법/카탈로그 검증, 실브라우저 UI·프리뷰·포스터 QA, 최종 단일 통합 PR 제출 예정.
 
 ---
 

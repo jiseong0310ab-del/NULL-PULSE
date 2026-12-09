@@ -597,3 +597,26 @@ test('track-gate: RF-ADR-10 exports 4.5 MB warn and 12 MB mobile OOM hard ceilin
   assert.equal(AUDIO_HARD_CEILING_BYTES, 12 * 1024 * 1024);
   assert.ok(AUDIO_WARN_BYTES < AUDIO_HARD_CEILING_BYTES);
 });
+
+test('architecture boundary: resync-release.js has zero track-specific imports and all 5 playable tracks advertise valid capabilities', async () => {
+  const src = readFileSync(new URL('../src/chart/resync-release.js', import.meta.url), 'utf8');
+  const imports = [
+    ...src.matchAll(/\bfrom\s+['"]([^'"]*tracks\/[^'"]+)['"]/g),
+    ...src.matchAll(/\bimport\(\s*['"]([^'"]*tracks\/[^'"]+)['"]\s*\)/g),
+  ].map(m => m[1]);
+  assert.deepEqual(imports, ['../tracks/registry.js']);
+
+  const { TRACKS } = await import('../src/tracks/registry.js');
+  const { artProblems } = await import('../src/render/track-art.js');
+  const playable = TRACKS.filter(t => t.status === 'playable');
+  assert.equal(playable.length, 5);
+  for (const entry of playable) {
+    assert.equal(entry.art, 'module', `${entry.id} uses modular art`);
+    const { ART } = await import(`../src/tracks/${entry.id}/art.js`);
+    assert.deepEqual(artProblems(ART), [], `${entry.id} artProblems`);
+    const track = await entry.load();
+    assert.deepEqual(validateTrackCapability(track), [], `${entry.id} validateTrackCapability`);
+    assert.ok(track.resync && typeof track.resync.compile === 'function', `${entry.id} exposes track.resync`);
+    assert.equal(entry.resyncVersion, track.resync.version, `${entry.id} manifest.resyncVersion matches track.resync.version`);
+  }
+});

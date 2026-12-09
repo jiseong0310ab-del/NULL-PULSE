@@ -48,9 +48,15 @@ try{
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nullpulse.stage.v3.best.lost-signal.normal')).score),123456);
  await page.click('#index-open');await page.locator('#index-playable [data-track="synaptic-error"] button').click();
  await page.waitForFunction(()=>document.querySelector('#track-number').textContent==='TR.02'&&!document.querySelector('#start').disabled);
- assert.ok(!(await page.locator('#track-meta').textContent()).includes('RE:SYNC'));
+ assert.match(await page.locator('#track-meta').textContent(),/RE:SYNC/);
  await page.click('#index-open');await page.locator('#index-playable [data-track="afterlight"] button').click();
  await page.waitForFunction(()=>document.querySelector('#track-number').textContent==='TR.03'&&!document.querySelector('#start').disabled);
+ assert.match(await page.locator('#track-meta').textContent(),/RE:SYNC/);
+ await page.click('#index-open');await page.locator('#index-playable [data-track="zero-division"] button').click();
+ await page.waitForFunction(()=>document.querySelector('#track-number').textContent==='TR.04'&&!document.querySelector('#start').disabled);
+ assert.match(await page.locator('#track-meta').textContent(),/RE:SYNC/);
+ await page.click('#index-open');await page.locator('#index-playable [data-track="false-memory"] button').click();
+ await page.waitForFunction(()=>document.querySelector('#track-number').textContent==='TR.05'&&!document.querySelector('#start').disabled);
  assert.match(await page.locator('#track-meta').textContent(),/RE:SYNC/);
  await page.click('#start');await page.locator('#resync-dash').waitFor({state:'visible',timeout:25000});
  await page.waitForFunction(()=>Number(document.querySelector('#arena').dataset.songTime)>0,{},{timeout:10000});
