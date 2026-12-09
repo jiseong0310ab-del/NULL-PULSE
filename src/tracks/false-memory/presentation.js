@@ -38,6 +38,7 @@ import * as M from '../../render/motifs.js';
 import * as S from '../../render/shapes.js';
 import * as T from '../../render/lettering.js';
 import * as V from '../../render/motion.js';
+import { prismaticShards, safeBloomRing, boundedAlpha, safeAccent, safeNum } from '../../render/creative-lib.js';
 import { blockHalf } from '../../chart/geometry.js';
 import { buildScore, PHRASES, BAR_INFO } from './analysis.js';
 import { MANIFEST } from './manifest.js';
@@ -501,6 +502,52 @@ export const presentation = {
     ctx.strokeRect(x + 2.5, y + 2.5, s - 4, s - 4);
     ctx.restore();
     return true;
+  },
+  onResonance(ctx, rect, t, st, events = []) {
+    if (!ctx || !rect || !st || !events?.length) return false;
+    const fg = st.scheme?.fg ?? TH.ink;
+    const bg = st.scheme?.bg ?? TH.paper;
+    const calm = safeNum(st.calm, 1);
+    const motion = st.motion !== false;
+    const low = Boolean(st.low);
+    const peri = safeAccent(st.accent ?? TH.accent, bg, fg, 2.2);
+    const phantom = isPhantomMode();
+
+    for (const ev of events.slice(-6)) {
+      if (!ev || ev.isHit || !ev.isPositive) continue;
+      const age = Math.max(0, t - safeNum(ev.t, t));
+      const life = age / (ev.action === 'phase' ? 0.56 : 0.4);
+      if (life < 0 || life >= 1) continue;
+      const env = (1 - life) * (1 - life);
+      const px = safeNum(ev.px, rect.l + safeNum(ev.x, 0.5) * rect.w);
+      const py = safeNum(ev.py, rect.t + safeNum(ev.y, 0.5) * rect.h);
+      const r = (ev.action === 'phase' ? 28 : 15) + (motion ? 16 * life : 3);
+      const alpha = boundedAlpha(0.28 * env * calm, 0.34);
+
+      if (!low) {
+        prismaticShards(ctx, px, py, {
+          count: phantom ? 4 : 3,
+          radius: r * 0.9,
+          spread: motion ? life * 8 : 2,
+          color: fg,
+          accent: peri,
+          alpha: boundedAlpha(alpha * 0.72, 0.26),
+          seed: Math.round(safeNum(ev.x, 0.5) * 100 + safeNum(ev.y, 0.5) * 17),
+          reducedMotion: !motion,
+          low,
+        });
+      }
+      safeBloomRing(ctx, px, py, r * 0.78, {
+        color: LAVENDER, accent: fg, bg, alpha: boundedAlpha(alpha * 0.85, 0.28), maxAlpha: 0.28, rings: 1, reducedMotion: !motion, low,
+      });
+      // Misregistered film crop bracket
+      const slip = motion ? 2.5 * (1 - life) : 1.5;
+      const sz = r * 1.15;
+      M.brackets(ctx, px - sz / 2 + slip, py - sz / 2 - slip, sz, sz, Math.max(4, sz * 0.2), {
+        color: phantom ? peri : fg, width: 1.1, alpha: boundedAlpha(alpha * 0.8, 0.28),
+      });
+    }
+    return false;
   },
 };
 

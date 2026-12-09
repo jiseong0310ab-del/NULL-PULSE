@@ -50,8 +50,12 @@
   - `WS-B`: `RhythmV2` (`indexById`, `groups`, `settle()` O(1) 순차/O(N) 역순 폴백, `visible()` 풀), `pickPulse` `startIndex`, `TraceCoverage` `indexById`, `contact-router.js`/`input.js` iOS Safari 지터/캔슬/블러/캡처 복구, `tests/engine-perf-input.test.mjs` 구축.
   - `WS-C`: `musical-sfx.js` 5종 재질 트랜지언트·스테레오 패닝·`sustains` Map 수명주기(`releaseSustain`/`resetSustains`)·TR05 보컬 커브·클래식 액션 매핑·동시발음 `<= 14` 보이스 스틸링, `audio.js` 정지/블러 정리, `tests/musical-sfx.test.mjs` 구축.
   - `WS-E`: `src/render/creative-lib.js` 공용 창작 프리미티브 + `ResonanceField`, `arena-renderer.js` `resonate()` + `presentation.onResonance` 훅 연동, `resync-notes.js` FLOW 셰브론·HOLD/TRACE 록 헤일로·테이퍼드 워프 티어 업그레이드, `tests/creative-lib.test.mjs` 구축.
-- **WAVE 2**: TR01–05 병렬 RE:SYNC V2 안무 + 아트/공명 고도화 예정.
-- **WAVE 3–5**: 통합 검증, 실브라우저 QA, 문서 동기화, 최종 단일 PR 제출 예정.
+- **WAVE 2 완료 (`TR01`–`TR05` 수작업 RE:SYNC V2 · 모듈형 아트 · 공명 연동)**:
+  - `TR01 (lost-signal)` & `TR03 (afterlight)`: `LOST_SIGNAL_RESYNC` (`ls-resync-pilot-7`)·`AFTERLIGHT_RESYNC` (`al-resync-candidate-7-394d7579ddb8ec29`) 역량 연결, `midi`/`role`/`intensity`/`cadence` 메타데이터 추가, 모듈형 `art.js` (`art: 'module'`) 신설, `presentation.onResonance` 연동.
+  - `TR02 (synaptic-error)`: `src/tracks/synaptic-error/resync.js` (`se-resync-v1-acbd521a0be66c45`, `SYNAPTIC_ERROR_RESYNC`) 구축 및 `pathSafe4` 조기/지연 출발·체공 Lookahead 강화로 기존 14건 피격 **0 hits / 0 misses** 완전 해소(위험 0건 삭제), `src/tracks/synaptic-error/art.js` (`art: 'module'`, `SYNAPSE nn/28` 보존) 및 `presentation.onResonance` 연동.
+  - `TR04 (zero-division)`: `src/tracks/zero-division/resync.js` (`zd-resync-v2-1`, `ZERO_DIVISION_RESYNC`) 연결 및 `art.js` `creative-lib.js` 고도화, `presentation.onResonance` 추가 (기존 5건 피격 **0 hits / 0 misses** 해소).
+  - `TR05 (false-memory)`: `src/tracks/false-memory/resync.js` (`fm-resync-v2-2f800e4dfaee2bb7`, `FALSE_MEMORY_RESYNC`) 구축으로 수축 링 내부·체공 피격 16건 **0 hits / 0 misses** 해소(모든 RECALL 링/빔 보존), F minor 검출 음고/보컬 메타데이터 및 Abstract/PHANTOM 공통 `onResonance` 연동 (`source: 'external'`, `license: 'unverified'` 유지).
+- **WAVE 3–5**: `resync-release.js` 트랙 직접 의존 0 제거, 전곡 카탈로그/기록 무결성 테스트 확대, 문서 동기화, 전체 검증 + 라이브 브라우저 QA, 단일 통합 PR 제출 예정.
 
 ---
 
@@ -61,6 +65,7 @@
 - `src/app/session-controller.js` 신설 (`SessionController`, normalized feedback 파이프라인, `AssetLifecycleManager` 통합).
 - `src/render/creative-lib.js` 신설 (`ResonanceField` + 공용 그래픽/배경 합성 프리미티브); `ArenaRenderer.prototype.resonate()` + `presentation.onResonance` 추가.
 - `src/app/musical-sfx.js`: `sustains`, `releaseSustain`, `resetSustains`, `stopAll`, 5종 재질 버퍼, TR05 `vocalCarve` 추가.
+- `src/tracks/{01..05}/`: 전 5곡 `track.resync` 역량 연결, `manifest.art = 'module'`, `manifest.resyncVersion` 선언, `presentation.onResonance` 구현.
 
 ---
 
@@ -75,6 +80,10 @@
   - `node --test tests/architecture-contracts.test.mjs tests/engine-perf-input.test.mjs tests/musical-sfx.test.mjs tests/creative-lib.test.mjs tests/experiments-isolation.test.mjs tests/registry.test.mjs tests/track-gate.test.mjs tests/audio.test.mjs tests/resync-*.test.mjs`: `126` subtests — `123` pass, `0` fail, `3` skipped (`build/*.wav`).
   - `npm run tracks:status`: exit `0` (`playable 5`, `01`–`05` `done`).
   - `node tools/validate-resync-pilot.mjs`: `24/24` exit `0` (`0 hits, 0 misses`).
+- Wave 2 통합 게이트 (`task-873`) `[EXECUTED]`:
+  - `node --check` 5곡 × 5파일 (`resync/presentation/art/track/manifest`): 전부 exit `0`.
+  - 전 5곡(`lost-signal`, `synaptic-error`, `afterlight`, `zero-division`, `false-memory`) `artProblems(ART) === []`, `validateTrackCapability(track) === []`, 5곡 × 3난이도 × 4필드 × `hazards: false/true` = **`120` runs: `0 hits, 0 misses`**.
+  - `npm run tracks:status` exit `0` · `node tools/validate-resync-pilot.mjs` `24/24` exit `0` · Wave 2 회귀 7종 테스트 (`registry`, `track-gate`, `result-poster`, `phantom-art`, `experiments-isolation`, `resync-migration`, `creative-lib`): `39/39` pass, `0` fail.
 
 ---
 

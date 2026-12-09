@@ -23,6 +23,7 @@ import * as M from '../../render/motifs.js';
 import * as S from '../../render/shapes.js';
 import * as T from '../../render/lettering.js';
 import * as V from '../../render/motion.js';
+import { phaseGate, safeBloomRing, boundedAlpha, safeAccent, safeNum } from '../../render/creative-lib.js';
 import { buildScore } from './score.js';
 
 const { TAU, clamp, ease, lerp } = M;
@@ -399,5 +400,58 @@ export const presentation = {
       SCENES[sec.id]?.(k);
     }
     ctx.restore();
+  },
+  onResonance(ctx, rect, t, st, events = []) {
+    if (!ctx || !rect || !st || !events?.length) return false;
+    const fg = st.scheme?.fg ?? M.PAPER;
+    const bg = st.scheme?.bg ?? M.INK;
+    const acid = safeAccent(st.accent ?? '#B6FF2E', bg, fg, 3);
+    const calm = safeNum(st.calm, 1);
+    const motion = st.motion !== false;
+    const low = Boolean(st.low);
+    const slice = events.slice(-6);
+    for (let i = 0; i < slice.length; i++) {
+      const ev = slice[i];
+      if (!ev || ev.isHit || !ev.isPositive) continue;
+      const age = Math.max(0, t - safeNum(ev.t, t));
+      const life = age / (ev.action === 'phase' ? 0.54 : 0.34);
+      if (life < 0 || life >= 1) continue;
+      const env = (1 - life) * (1 - life);
+      const px = safeNum(ev.px, rect.l + safeNum(ev.x, 0.5) * rect.w);
+      const py = safeNum(ev.py, rect.t + safeNum(ev.y, 0.5) * rect.h);
+      const r = (ev.action === 'phase' ? 28 : 14) + (motion ? 16 * life : 3);
+      const alpha = boundedAlpha(0.32 * env * calm, 0.36);
+
+      safeBloomRing(ctx, px, py, r, {
+        color: acid, accent: fg, bg, alpha, maxAlpha: 0.36, rings: ev.action === 'phase' ? 2 : 1, reducedMotion: !motion, low,
+      });
+      if (!low) {
+        phaseGate(ctx, px, py, r * 0.72, {
+          sides: ev.action === 'trace' || ev.action === 'trace-point' ? 6 : 4,
+          progress: 1 - life * 0.15,
+          rot: motion ? life * 0.5 : 0,
+          color: fg,
+          accent: acid,
+          alpha: boundedAlpha(alpha * 0.85, 0.3),
+          ticks: false,
+          reducedMotion: !motion,
+        });
+      }
+      if (!low && i > 0 && slice[i - 1]?.isPositive) {
+        const prev = slice[i - 1];
+        const ppx = safeNum(prev.px, rect.l + safeNum(prev.x, 0.5) * rect.w);
+        const ppy = safeNum(prev.py, rect.t + safeNum(prev.y, 0.5) * rect.h);
+        if (Math.hypot(px - ppx, py - ppy) < Math.min(rect.w, rect.h) * 0.55) {
+          ctx.save();
+          ctx.strokeStyle = acid;
+          ctx.lineWidth = 1;
+          ctx.globalAlpha = boundedAlpha(alpha * 0.45, 0.22);
+          ctx.setLineDash([4, 5]);
+          ctx.beginPath(); ctx.moveTo(ppx, ppy); ctx.lineTo(px, py); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+    return false;
   },
 };

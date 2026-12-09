@@ -6,6 +6,7 @@ import { tempo, clearAt, endAt, sources } from './stage-source.js';
 import { RHYTHM_DATA } from './rhythm-data.js';
 import { applyRhythmData } from '../../chart/rhythm-data.js';
 import { THEMES } from '../../render/theme.js';
+import { SYNAPTIC_ERROR_RESYNC } from './resync.js';
 
 export { tempo };
 
@@ -36,6 +37,7 @@ export const TRACK = {
   audio: { ...AUDIO_META, url: new URL(`../../../${AUDIO_META.file}`, import.meta.url).href },
   tempo,
   presentation,
+  resync: SYNAPTIC_ERROR_RESYNC,
   theme: THEMES['synaptic-error'],
   // judgement tones follow the key: C# until the modulation, D after it
   sfxRoot: t => (t >= modulation ? 62 : 61),

@@ -11,7 +11,8 @@ export const MANIFEST = {
   mood: '고독, 잃어버린 신호, 몽환적인 긴장감',
   space: 'collapsing digital coordinate space — grid that tears, drifts and finally empties',
   engine: [],
-  art: 'builtin', // album art, backdrop, entry and result poster live in src/render (shipped before plug-ins)
+  art: 'module', // ships its own src/tracks/lost-signal/art.js (src/render/track-art.js)
+  resyncVersion: 'ls-resync-pilot-7',
   doc: 'docs/LOST_SIGNAL_COMPOSITION.md',
   theme: THEMES['lost-signal'],
 };

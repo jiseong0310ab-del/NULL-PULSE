@@ -11,7 +11,8 @@ export const MANIFEST = {
   mood: '과부하, 가속, 신경망 폭주, 그 안에서 다시 찾은 선율',
   space: 'NEURAL OVERLOAD — a neural mesh whose nodes fire on the melody and overload on the drop',
   engine: [],
-  art: 'builtin', // album art, backdrop, entry and result poster live in src/render (shipped before plug-ins)
+  art: 'module', // ships its own src/tracks/synaptic-error/art.js (src/render/track-art.js)
+  resyncVersion: 'se-resync-v1-acbd521a0be66c45',
   doc: 'docs/SYNAPTIC_ERROR_COMPOSITION.md',
   theme: THEMES['synaptic-error'],
 };
