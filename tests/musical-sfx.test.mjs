@@ -767,3 +767,107 @@ test('B05 final HOLD checkpoint releases existing sustain and never starts an or
     assert.equal(audio.sustains.size,0,'terminal checkpoint must never start a sustain');
   } finally { stopAll(audio); }
 });
+
+test('B06 audio-clock scheduling, repeat/grade envelopes and tracked voice budget', async t => {
+  stopAll();
+  const ctx=createMockAudioContext(), previousWindow=globalThis.window;
+  const audio=new GameAudio({music:90,sfx:70,offset:0,sfxMode:'musical'});
+  const near=(a,b,label)=>assert.ok(Math.abs(a-b)<1e-8,label+': '+a+' != '+b);
+  const measurements={repeat:[],grades:{},clock:[],burst:{hits:0,peakTracked:0}};
+  const feedback=(id,rating='PERFECT',midi=69,extra={})=>createPlayerFeedbackEvent(
+    {kind:'rhythm',id,action:'pulse',rating,errorMs:12},
+    {id,type:'pulse',midi,role:'piano',x:.5,intensity:1,...extra},
+    {trackId:'lost-signal',root:65,combo:0,t:123.456});
+  // Sample primary oscillator (not its ornament), its actual filter/gain automation and material transient.
+  function hit(event,options={}) {
+    const oi=ctx.created.oscillators.length, bi=ctx.created.bufferSources.length;
+    audio.musicalHit(event,options);
+    const osc=ctx.created.oscillators[oi], filter=osc.connections[0], gain=filter.connections[0];
+    const transient=ctx.created.bufferSources[bi];
+    assert.ok(osc && transient,'primary attack and material transient created');
+    return {start:osc.startedAt,frequency:osc.frequency.events[0].v,endFrequency:osc.frequency.events[1].v,
+      cutoff:filter.frequency.events[0].v,peak:gain.gain.events[1].v,
+      attack:gain.gain.events[1].t-osc.startedAt,transientStart:transient.startedAt,
+      transientCutoff:transient.connections[0].frequency.events[0].v};
+  }
+  function drain(){for(const n of [...audio.tones])n.o?.onended?.();}
+  try {
+    globalThis.window={AudioContext:function(){return ctx;}};
+    await audio.unlock();
+    assert.equal(ctx.created.bufferSources.length,0,'prewarm is silent');
+    assert.equal(ctx.created.buffers.length,5);
+    assert.equal(audio.sfxLimiter.threshold.value,-8);
+    assert.equal(audio.sfxLimiter.knee.value,6);
+    assert.equal(audio.sfxLimiter.ratio.value,10);
+    near(audio.sfxLimiter.attack.value,.002,'limiter attack');
+    near(audio.sfxLimiter.release.value,.06,'limiter release');
+    assert.ok(audio.sfx.connections.includes(audio.sfxLimiter));
+    assert.ok(audio.sfxLimiter.connections.includes(ctx.destination));
+    measurements.limiter={thresholdDb:audio.sfxLimiter.threshold.value,ratio:audio.sfxLimiter.ratio.value,
+      attackSec:audio.sfxLimiter.attack.value,releaseSec:audio.sfxLimiter.release.value};
+    // Controller forwards canonical feedback.t (song time), not an AudioContext timestamp.
+    // Current time, explicit past (clamped), explicit future (preserved).
+    for (const [current,when,expected] of [[2,undefined,2],[3,2.7,3],[4,4.12,4.12]]) {
+      ctx.currentTime=current;
+      const event=feedback('clock-'+current);
+      assert.equal(event.t,123.456);
+      const snapshot=hit(event,when===undefined?{}:{when});
+      near(snapshot.start,expected,'primary schedule');
+      near(snapshot.transientStart,expected,'transient schedule');
+      near(snapshot.attack,.0035,'attack ramp duration');
+      near(snapshot.frequency,440,'primary pitch');
+      near(snapshot.endFrequency,440,'pitch lock');
+      measurements.clock.push({current,when:when??null,start:snapshot.start});
+      drain(); // simulate completion callbacks in this non-real-time mock
+    }
+    // AFTERLIGHT's delayed bell layer must not delay its immediate primary attack.
+    ctx.currentTime=6;
+    const before=ctx.created.oscillators.length;
+    audio.musicalHit(feedback('bell','PERFECT',69,{role:'bell',cadence:true}),{trackId:'afterlight'});
+    const starts=ctx.created.oscillators.slice(before).map(o=>o.startedAt);
+    near(starts[0],6,'bell primary');assert.ok(starts.some(v=>Math.abs(v-6.055)<1e-8),'55ms ornament');
+    measurements.bellEchoMs=55;
+    drain();
+    // Five repeat phases, then gap beyond 380ms resets to the base color.
+    const colors=[1,.92,1.06,.95,1.03,1], materials=[1,.93,1.05,.93,1.05,1];
+    for (const [i,current] of [10,10.12,10.24,10.36,10.48,10.88].entries()) {
+      ctx.currentTime=current;
+      const s=hit(feedback('repeat-'+i));
+      near(s.cutoff,5600*colors[i],'repeat cutoff');
+      near(s.transientCutoff,2900*materials[i],'repeat material cutoff');
+      near(s.frequency,440,'repeat pitch');near(s.endFrequency,440,'repeat pitch end');
+      near(s.peak,.048,'repeat main gain');
+      measurements.repeat.push({time:current,cutoff:s.cutoff,transientCutoff:s.transientCutoff,pitch:s.frequency});
+      drain();
+    }
+    // Isolate grade from repeat history, role, combo and cadence.
+    for (const [i,rating,gain,color] of [[0,'PERFECT',1,1],[1,'GREAT',.8,.9],[2,'GOOD',.62,.72]]) {
+      ctx.currentTime=20+i;
+      const s=hit(feedback('grade-'+rating,rating));
+      near(s.peak,.048*gain,'grade gain');near(s.cutoff,5600*color,'grade cutoff');
+      near(s.frequency,440,'grade pitch');near(s.endFrequency,440,'grade pitch end');
+      measurements.grades[rating]={peak:s.peak,cutoff:s.cutoff};
+      drain();
+    }
+    // Dense 32-hit burst through GameAudio. Budget is the managed Set, not a physical
+    // count of releasing Web Audio nodes; mock callbacks deliberately withheld.
+    for(let i=0;i<32;i++){
+      ctx.currentTime=30+i*.008;
+      const oi=ctx.created.oscillators.length;
+      audio.musicalHit(feedback('dense-'+i,'PERFECT',69,{role:'bell',cadence:true}),{trackId:'afterlight'});
+      assert.ok(ctx.created.oscillators.length>oi,'new primary not dropped');
+      near(ctx.created.oscillators[oi].startedAt,ctx.currentTime,'dense attack schedule');
+      assert.ok(audio.tones.size<=MAX_ACTIVE_VOICES);
+      measurements.burst.hits++;
+      measurements.burst.peakTracked=Math.max(measurements.burst.peakTracked,audio.tones.size);
+    }
+    assert.equal(measurements.burst.peakTracked,14);
+    audio.stop();
+    assert.equal(audio.tones.size,0);
+    assert.equal(audio.sustains.size,0);
+    t.diagnostic(JSON.stringify(measurements));
+  } finally {
+    stopAll(audio);
+    if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
+  }
+});
