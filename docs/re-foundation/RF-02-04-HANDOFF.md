@@ -59,7 +59,11 @@
   - `src/chart/resync-release.js` 내 트랙 직접 import·`LEGACY_VERSIONS`·Wave 1 폴백 완전 제거 (`../tracks/registry.js` 경계만 유지).
   - `tools/validate-resync-catalog.mjs`, `tests/resync-catalog.test.mjs`, `tests/resync-record-identity.test.mjs`(15개 난이도 백업/복원), `tests/architecture-contracts.test.mjs`(5곡 역량/아트/0-결합 경계 검증), `tools/resync-browser-smoke.mjs`(5곡 V2 검증) 현행화.
   - `CAPABILITY_REGISTRY.md`, `ARCHITECTURE.md`, `TRACK_QUALITY_AUDIT.md`, `CURRENT_STATUS.md` 동기화.
-- **WAVE 4–5**: 전체 회귀/문법/카탈로그 검증, 실브라우저 UI·프리뷰·포스터 QA, 최종 단일 통합 PR 제출 예정.
+- **WAVE 4 완료 (전체 회귀 검증 · 120런 카탈로그 검증 · 라이브 브라우저 QA)**:
+  - 전 파일(`src/`, `tools/`, `tests/` `.js`/`.mjs`) 문법 검사, `npm run tracks:status`, `validate-resync-pilot` (24/24), `validate-resync-catalog` (120/120 `0 hits, 0 misses`), 전체 `npm test` (`398` tests — `395` pass, `0` fail, `3` pre-existing WAV skip) 모두 exit `0` 통과.
+  - 로컬 정적 서버(`http://127.0.0.1:3000`)에서 Title/Library 5곡(모듈 커버·배경·`RE:SYNC` 배지·TR02 A/B·TR05 PHANTOM 토글·라이브 스테이지), `preview.html?track=zero-division&difficulty=hard&engine=resync` (V2↔Classic 토글·DASH·오디오 로드), `tools/posters.html` 31캔버스 실브라우저 QA 수행 (`[BROWSER_HOST_FACTS]`: `visited_origins: http://127.0.0.1:3000`, `blocked_origins: none`, `latest_screenshot: final_step_75.png`).
+- **WAVE 5 완료 (단일 통합 PR 제출 및 인계)**:
+  - 자동 머지/배포 없이 `re-foundation/rf-02-04-integrated` -> `main` 단일 통합 PR 제출.
 
 ---
 
@@ -75,22 +79,22 @@
 
 ## 4. 실제 실행한 테스트 및 진단 (`[EXECUTED]`)
 - Baseline `origin/main` (`6721608`): PR #21 GitHub Actions 10/10 CI 성공 `[REPORTED]`.
-- `node tools/validate-resync-catalog.mjs` 진단 스크립트 실행 `[EXECUTED]`:
-  - `afterlight`: `24/24` `0 hits, 0 misses`
-  - `synaptic-error`: `normal` 0 hits · `hard` 9 hits (id 304/305/310/311/316/317) · `expert` 5 hits (ring 298, orb 324)
-  - `zero-division`: `normal`/`hard` 0 hits · `expert` 5 hits (laser 35 @42.47s, sliding laser 107 @75.80s)
-  - `false-memory`: `normal` 4 hits (ring 17, 39) · `hard` 9 hits (ring 10, 71, 72, 77) · `expert` 3 hits (ring 118)
-- Wave 1 통합 게이트 (`task-696`) `[EXECUTED]`:
-  - `node --test tests/architecture-contracts.test.mjs tests/engine-perf-input.test.mjs tests/musical-sfx.test.mjs tests/creative-lib.test.mjs tests/experiments-isolation.test.mjs tests/registry.test.mjs tests/track-gate.test.mjs tests/audio.test.mjs tests/resync-*.test.mjs`: `126` subtests — `123` pass, `0` fail, `3` skipped (`build/*.wav`).
-  - `npm run tracks:status`: exit `0` (`playable 5`, `01`–`05` `done`).
-  - `node tools/validate-resync-pilot.mjs`: `24/24` exit `0` (`0 hits, 0 misses`).
-- Wave 2 통합 게이트 (`task-873`) `[EXECUTED]`:
-  - `node --check` 5곡 × 5파일 (`resync/presentation/art/track/manifest`): 전부 exit `0`.
-  - 전 5곡(`lost-signal`, `synaptic-error`, `afterlight`, `zero-division`, `false-memory`) `artProblems(ART) === []`, `validateTrackCapability(track) === []`, 5곡 × 3난이도 × 4필드 × `hazards: false/true` = **`120` runs: `0 hits, 0 misses`**.
-  - `npm run tracks:status` exit `0` · `node tools/validate-resync-pilot.mjs` `24/24` exit `0` · Wave 2 회귀 7종 테스트 (`registry`, `track-gate`, `result-poster`, `phantom-art`, `experiments-isolation`, `resync-migration`, `creative-lib`): `39/39` pass, `0` fail.
+- 초기 `node tools/validate-resync-catalog.mjs` 진단 `[EXECUTED]`: TR02 `14 hits`, TR04 `5 hits`, TR05 `16 hits` (해결 전).
+- Wave 1 게이트 (`task-696`) `[EXECUTED]`: 9개 스위트 `126` subtests — `123` pass, `0` fail, `3` skipped; `tracks:status` exit `0`; `validate-resync-pilot` `24/24` exit `0`.
+- Wave 2 게이트 (`task-873`) `[EXECUTED]`: 5곡 × 5파일 `node --check` exit `0`, 120런 `0 hits, 0 misses`, 7종 회귀 테스트 `39/39` pass.
+- Wave 3 게이트 (`task-908`) `[EXECUTED]`: `architecture-contracts` + `resync-catalog` + `resync-record-identity` **`18/18` pass, `0` fail** (5곡 × 15난이도 `recordIdentity` 및 백업/복원 검증 포함).
+- **Wave 4 최종 전체 검증 (`task-934`, `task-951`) `[EXECUTED]`**:
+  - `for f in $(find src tools tests -name '*.js' -o -name '*.mjs'); do node --check "$f"; done`: `SYNTAX_ALL_OK` (exit `0`).
+  - `npm run tracks:status`: exit `0` (`01`–`05` `playable` `P0–P4 ✓ done`; `06`–`13` `concept`).
+  - `node tools/validate-resync-pilot.mjs`: exit `0` (`PILOT_24_OK`, 24/24 runs `0 hits, 0 misses`).
+  - `node tools/validate-resync-catalog.mjs`: exit `0` (`validate-resync-catalog OK: runs=120, totalHits=0, totalMisses=0`).
+  - `npm test`: exit `0` — **`398` tests: `395` pass, `0` fail, `3` skipped** (기존 `tests/audio.test.mjs` 미렌더 WAV 3건 스킵: `build/lost-signal.wav`, `build/synaptic-error.wav`, `build/afterlight.wav` not rendered).
+  - 라이브 브라우저 QA (`browser` subagent, `http://127.0.0.1:3000`): `[BROWSER_HOST_FACTS]` `visited_origins: http://127.0.0.1:3000`, `blocked_origins: none`, `latest_screenshot: final_step_75.png` 확인; 0 `console.error`/0 `pageerror` 보고(Playwright `tools/resync-browser-smoke.mjs`는 로컬 Playwright 패키지 미설치로 CI에서 실행 예정 `[REPORTED]`).
 
 ---
 
-## 5. 발견된 문제 & 미해결 의존 관계
-- **TR05 권리 미확인**: `assets/audio/false-memory.mp3` (Google GenAI C2PA) 및 PHANTOM 이미지 12종의 상업 권리는 `[HUMAN-ONLY]` 미확인 상태 유지.
-- **물리 iPhone 실기기 및 음원 청취 미수행**: 자동화·헤드리스 Chromium 검증과 구분하여 최종 인계에 명시 예정.
+## 5. 발견된 문제 & 사람/실기기/권리 게이트 (`[HUMAN-ONLY]` — 출시 차단 유지)
+1. **TR05 상업적 권리 미확인 (`RELEASE_READY` 차단)**: `assets/audio/false-memory.mp3` (Google GenAI C2PA / SynthID) 및 `assets/art/phantom-*` AI 이미지 12종의 상업 이용 권리는 미확인(`source: 'external'`, `license: 'unverified'`).
+2. **음원 청취 및 A/B 선택 미수행 (`[HUMAN-ONLY]`)**: TR01–05 원곡 믹스, `musical-sfx` 5종 재질/보컬 커브 청감, TR02 `ORIGINAL` vs `NEURO V2` 선택은 소유자 청취 검수 필수.
+3. **물리 iPhone Safari 실기기 플레이테스트 미수행 (`[HUMAN-ONLY]`)**: 5곡 멀티터치 HOLD/TRACE/FLOW/PULSE/DASH 손맛, iOS 사파리 지터 필터 감도, PHANTOM 12종 실기기 GPU/메모리 안정성 실측 필수.
+4. **보조 참고 (`[SOURCE]`)**: `tools/posters.html`은 현재 `TITLE` + `TR.01`–`TR.03` 중심 카드를 렌더링하며 TR04/TR05 앨범 커버는 메인 앱 라이브러리에서 검증됨. 구형 PR `#14`, `#18`은 소유자 확인 후 종료 권고.

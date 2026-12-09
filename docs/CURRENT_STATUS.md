@@ -20,7 +20,7 @@
 | 검증 항목 | 상태 | 근거 |
 |---|---|---|
 | **PR #21 CI (`6721608` 병합)** | **10/10 CI 체크 GREEN** | `[REPORTED]` Fast checks, Full suite, Chromium smoke, 5곡 Reachability `SUCCESS` |
-| **로컬 통합 테스트 (`npm test`, `tracks:status`, 브라우저 QA)** | **Wave 3 완료 후 Wave 4 전체 실행 기록 예정** | [`RF-02-04-HANDOFF.md`](re-foundation/RF-02-04-HANDOFF.md)에 실시간 기록 |
+| **로컬 통합 테스트 (Wave 4 `re-foundation/rf-02-04-integrated`)** | **전 검증 GREEN (0 fail)** | `[EXECUTED]` `npm test` `398` (`395` pass, `0` fail, `3` skipped `build/*.wav`) · `validate-resync-catalog` `120/120` `0 hits/0 misses` · `validate-resync-pilot` `24/24` · `tracks:status` exit `0` · [`RF-02-04-HANDOFF.md`](re-foundation/RF-02-04-HANDOFF.md) |
 
 ### C. 프리뷰 / 운영 배포 상태
 - **Production (`main` / Vercel)**: PR #21 병합 기준 `6721608`. 통합 브랜치 `re-foundation/rf-02-04-integrated`는 승인 전 **자동 병합/운영 배포 금지**.
