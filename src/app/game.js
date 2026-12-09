@@ -94,7 +94,7 @@ function motion() { return settings.reduced || reducedMotion.matches; }
 // The title assembles from far away on a first visit and settles quickly on a return; a tap skips
 // it, PLAY breaks it apart before the library assembles.
 const visitedKey = 'nullpulse.v4.visited';
-const firstVisit = !read(visitedKey, false);
+let firstVisit = !read(visitedKey, false);
 let resultState = {}, titleExit = null;
 const posters = {
   title: new PosterStage($('title-poster'), (p, W, H, t) => titlePoster(p, W, H, t, {
@@ -107,7 +107,10 @@ const posters = {
 function show(next) {
   const previous = scene;
   scene = next;
-  if (next === 'title') applyTheme(null); // the title is the brand poster: hot pink
+  if (next === 'title') {
+    if (previous !== 'title') firstVisit = false; // return within this page also uses the shorter entrance
+    applyTheme(null); // the title is the brand poster: hot pink
+  }
   if (previous === 'library' && next !== 'library') { stopPreview(); library.leave(); }
   for (const name of ['title', 'library', 'game', 'result']) $(name).hidden = name !== next;
   for (const [name, stage] of Object.entries(posters)) if (name !== next) stage.stop();
@@ -953,7 +956,11 @@ $('enter').onclick = () => {
 };
 // skip the entrance: a tap on the poster or any key
 $('title-poster').addEventListener('pointerdown', () => posters.title.skip(3));
-window.addEventListener('keydown', e => { if (scene === 'title' && e.target === document.body) posters.title.skip(3); });
+window.addEventListener('keydown', e => {
+  if (scene !== 'title' || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+  // The returned title focuses its heading, not body. Never swallow a focused control's key.
+  if (e.target === document.body || e.target === $('title-name') || e.target === $('title-poster')) posters.title.skip(3);
+});
 $('title-back').onclick = () => {
   ++revision;
   controller.stopSession();
