@@ -602,9 +602,33 @@ export function drawWarpTear(c, p, t, st, fg, accStroke, bg = M.INK) {
   c.restore();
 }
 
+// Keep the feedback arc anchored to the hit, rotating it inward rather than moving
+// the apparent hit position. Try the original sweep first; corners may need a shorter sweep.
+function clearanceArc(rect, x, y, r, lineWidth) {
+  const pad = lineWidth / 2 + 1;
+  const directions = [-0.5, -0.25, -0.75, 0.5, 0.25, 0.75, 0, 1];
+  for (const half of [0.28 * Math.PI, 0.20 * Math.PI]) {
+    for (const direction of directions) {
+      const a = direction * Math.PI - half, b = direction * Math.PI + half;
+      // Endpoints and cardinal extrema give exact arc bounds.
+      const angles = [a, b];
+      for (let k = -3; k <= 3; k++) {
+        const angle = k * Math.PI / 2;
+        if (angle > a && angle < b) angles.push(angle);
+      }
+      if (angles.every(angle => {
+        const px = x + Math.cos(angle) * r, py = y + Math.sin(angle) * r;
+        return px >= rect.l + pad && px <= rect.r - pad && py >= rect.t + pad && py <= rect.b - pad;
+      })) return [a, b];
+    }
+  }
+  return null; // on a degenerate field, the ordinary resolution ring remains
+}
+
 function drawResolved(c, rect, t, s, st, fg, bg, accStroke) {
   const dur = 0.36;
   const p = s.player;
+  const labels = [];
   for (const { n, event, t: when } of (s.resolved ?? []).slice(-4)) {
     const age = t - when;
     if (age < 0 || age >= dur) continue;
@@ -644,9 +668,12 @@ function drawResolved(c, rect, t, s, st, fg, bg, accStroke) {
         c.globalAlpha = (isPerfect ? 0.66 : 0.44) * fade;
         c.strokeStyle = isPerfect ? accStroke : fg;
         c.lineWidth = isPerfect ? 1.8 : 1.25;
-        c.beginPath();
-        c.arc(x, y, clearR, -Math.PI * 0.78, -Math.PI * 0.22);
-        c.stroke();
+        const arc = clearanceArc(rect, x, y, clearR, c.lineWidth);
+        if (arc) {
+          c.beginPath();
+          c.arc(x, y, clearR, ...arc);
+          c.stroke();
+        }
       }
     }
     c.restore();
@@ -655,10 +682,24 @@ function drawResolved(c, rect, t, s, st, fg, bg, accStroke) {
     const size = isPerfect ? 13 : isMiss ? 10 : 11.5;
     const rise = st.motion ? V.expoOut(u) * (isMiss ? -6 : 11) : 4;
     const w = T.measure(rating, size, { aspect: 0.74 });
-    let ty = y - 34 - size - rise;
-    if (p && Math.abs(p.x - x) < w / 2 + 24 && p.y < y && p.y > ty - 22) ty = y + 28 + rise;
-    ty = clamp(ty, rect.t + 6, rect.b - size - 16);
-    const tx = clamp(x, rect.l + w / 2 + 8, rect.r - w / 2 - 8);
+    const above = y - 34 - size - rise, below = y + 28 + rise;
+    const minY = rect.t + 8, maxY = rect.b - size - 18;
+    // Leave room for the animated glyph/shadow and the timing tag as well as the word.
+    const halfW = Math.max(w / 2 + 12, 25);
+    const tx = clamp(x, rect.l + halfW, rect.r - halfW);
+    const playerAbove = p && Math.abs(p.x - x) < w / 2 + 24 && p.y < y && p.y > above - 22;
+    const preferBelow = above < minY || playerAbove;
+    const preferred = preferBelow ? below : above;
+    // A shared lane step accommodates different rating sizes and their timing tags.
+    const lane = 48;
+    const candidates = preferBelow
+      ? [below, above, below + lane, above - lane, below + 2 * lane, above - 2 * lane, below + 3 * lane, above - 3 * lane]
+      : [above, below, above - lane, below + lane, above - 2 * lane, below + 2 * lane, above - 3 * lane, below + 3 * lane];
+    const bounds = yy => ({ l: tx - halfW, r: tx + halfW, t: yy - 7, b: yy + size + 15 });
+    const overlaps = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+    const ty = candidates.find(yy => yy >= minY && yy <= maxY &&
+      !labels.some(box => overlaps(bounds(yy), box))) ?? clamp(preferred, minY, maxY);
+    labels.push(bounds(ty));
 
     // Subtle ground halo behind kinetic type
     c.save();
@@ -695,9 +736,10 @@ function drawResolved(c, rect, t, s, st, fg, bg, accStroke) {
 
 const noteIndexCache = new WeakMap();
 
-function getNoteIndex(allNotes) {
+// Full chart arrays are stable for a session; visible() reuses a mutable frame array.
+function getNoteIndex(allNotes, cacheable) {
   if (!Array.isArray(allNotes)) return { ordered: [], byGroup: new Map() };
-  const cached = noteIndexCache.get(allNotes);
+  const cached = cacheable ? noteIndexCache.get(allNotes) : null;
   if (cached && cached.len === allNotes.length) return cached;
   const ordered = [...allNotes].sort((a, b) => a.at - b.at);
   const byGroup = new Map();
@@ -708,14 +750,15 @@ function getNoteIndex(allNotes) {
     list.push(n);
   }
   const entry = { len: allNotes.length, ordered, byGroup };
-  noteIndexCache.set(allNotes, entry);
+  if (cacheable) noteIndexCache.set(allNotes, entry);
   return entry;
 }
 
 export function drawResyncNotes(c, rect, t, s, st) {
   const notes = s.notes ?? [];
-  const allNotes = (s.track?.rhythm?.length ? s.track.rhythm : notes);
-  const { ordered: orderedFlowNotes, byGroup } = getNoteIndex(allNotes);
+  const chartNotes = s.track?.rhythm;
+  const hasChart = Array.isArray(chartNotes) && chartNotes.length > 0 && chartNotes !== notes;
+  const { ordered: orderedFlowNotes, byGroup } = getNoteIndex(hasChart ? chartNotes : notes, hasChart);
   const fg = st.scheme.fg, bg = st.scheme.bg;
   const acc = st.accent ?? M.SIGNAL;
   const accStroke = contrast(acc, bg) < 3 ? fg : acc;

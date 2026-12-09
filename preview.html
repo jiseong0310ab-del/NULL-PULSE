@@ -225,7 +225,8 @@ function settingsUI() {
   $('engineBtn').disabled = !hasResync;
   $('sfxBtn').textContent = `SFX / ${sfxMode.toUpperCase()}`;
   $('sfxBtn').setAttribute('aria-pressed', String(sfxMode === 'musical'));
-  transport.settings.sfxMode = sfxMode;
+  transport.setSfxMode(sfxMode);
+  $('sfxBtn').title = 'Rhythm judgements only: MINIMAL = short sine, no sustained voice; other cues retain their normal sound.';
   $('flashBtn').textContent = `FLASH / ${flash ? 'ON' : 'OFF'}`;
   $('flashBtn').setAttribute('aria-pressed', String(flash));
   $('metroBtn').textContent = `METRO / ${metro ? 'ON' : 'OFF'}`;
@@ -360,7 +361,8 @@ async function play(from) {
                 const sustainKey = fb.id ?? fb.group;
                 if (sustainKey != null) mfx.releaseSustain?.(transport, sustainKey);
               }
-              const tracePts = run?.rhythm?.trace?.group === fb.group ? run.rhythm.trace.points : null;
+              // The engine clears active trace before dispatching its last checkpoint.
+              const tracePts = run?.rhythm?.groups?.get(fb.group);
               const isTraceEnd = fb.action === 'trace-point' && Boolean(tracePts && tracePts.at(-1)?.id === fb.id);
               const hitPayload = isTraceEnd ? Object.freeze({ ...fb, sustainEnd: true }) : fb;
               transport.musicalHit(hitPayload, { trackId: TRACK.id, root, combo, sfxPalette: TRACK.sfxPalette });

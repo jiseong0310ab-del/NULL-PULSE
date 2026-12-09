@@ -72,7 +72,8 @@ function draw(t){
 const reset=bindResync(canvas,{snapshot:stamp=>playing?eventAudioTime(stamp,performance.now(),time(),performance.timeOrigin):null,down:input=>{
  if(!playing||!engine)return null;const e=engine.down(input,rect,Math.max(input.audioTime,time()));if(e){
  hit={at:time(),rating:e.rating};const n=notes.get(e.id);
- playMusicalHit(audio,{...n,...e},{trackId:'afterlight',root:60});return e;
+ // Preserve the composed bell MIDI/role/intensity/cadence, not a generic hit fallback.
+ if(n)playMusicalHit(audio,{...n,...e},{trackId:'gravity-well',root:60,mode:'minor'});return e;
  }return null;
 },traceMove:()=>false,drag:()=>{},release:()=>{},releasePointer:()=>{},resetTrace:()=>{}});
 function finish(){
