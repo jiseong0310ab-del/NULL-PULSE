@@ -7,6 +7,7 @@ import {
   resetSustains as resetMusicalSustains,
   stopAll as stopAllMusicalSfx,
   computeStereoPan,
+  getTransientBank,
 } from './musical-sfx.js';
 
 export class GameAudio {
@@ -56,6 +57,9 @@ export class GameAudio {
       };
       this.ctx.addEventListener?.('statechange', this._onCtxStateChange);
       this.volume();
+      // Prepare the shared per-context material bank during the intentional audio unlock,
+      // not on the first judged input. No sounds are scheduled by this operation.
+      getTransientBank(this.ctx);
     }
     if (this.ctx.state !== 'running') await this.ctx.resume();
   }

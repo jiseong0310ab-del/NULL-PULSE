@@ -638,21 +638,31 @@ function drawResolved(c, rect, t, s, st, fg, bg, accStroke) {
         const br = baseR + 4 + expand * 0.65;
         M.brackets(c, x - br, y - br, br * 2, br * 2, 5, { color: fg, width: 1.4, alpha: 0.75 * fade });
       }
+      // Mobile finger-clearance confirmation arc outside thumb contact radius
+      if (!st.low && (isPerfect || rating === 'GREAT')) {
+        const clearR = baseR + 22 + (st.motion ? expand * 0.45 : 6);
+        c.globalAlpha = (isPerfect ? 0.66 : 0.44) * fade;
+        c.strokeStyle = isPerfect ? accStroke : fg;
+        c.lineWidth = isPerfect ? 1.8 : 1.25;
+        c.beginPath();
+        c.arc(x, y, clearR, -Math.PI * 0.78, -Math.PI * 0.22);
+        c.stroke();
+      }
     }
     c.restore();
 
-    // 2) Kinetic NP GRID judgement word (auto-flips below note if player core overlaps above)
+    // 2) Kinetic NP GRID judgement word (elevated above fingertip; flips below if player core overlaps above)
     const size = isPerfect ? 13 : isMiss ? 10 : 11.5;
-    const rise = st.motion ? V.expoOut(u) * (isMiss ? -6 : 10) : 4;
+    const rise = st.motion ? V.expoOut(u) * (isMiss ? -6 : 11) : 4;
     const w = T.measure(rating, size, { aspect: 0.74 });
-    let ty = y - 28 - size - rise;
-    if (p && Math.abs(p.x - x) < w / 2 + 24 && p.y < y && p.y > ty - 22) ty = y + 24 + rise;
+    let ty = y - 34 - size - rise;
+    if (p && Math.abs(p.x - x) < w / 2 + 24 && p.y < y && p.y > ty - 22) ty = y + 28 + rise;
     ty = clamp(ty, rect.t + 6, rect.b - size - 16);
     const tx = clamp(x, rect.l + w / 2 + 8, rect.r - w / 2 - 8);
 
     // Subtle ground halo behind kinetic type
     c.save();
-    c.globalAlpha = 0.72 * fade;
+    c.globalAlpha = 0.78 * fade;
     c.fillStyle = bg;
     c.fillRect(tx - w / 2 - 4, ty - 2, w + 8, size + 4);
     c.restore();
@@ -673,18 +683,39 @@ function drawResolved(c, rect, t, s, st, fg, bg, accStroke) {
 
     // Precision timing micro-tag (EARLY / LATE NNms) on non-low mode
     if (!st.low && event.errorMs != null && Math.abs(event.errorMs) >= 1) {
-      const dir = event.errorMs < 0 ? 'E' : 'L';
-      M.micro(c, `${dir}${Math.round(Math.abs(event.errorMs))}`, tx, ty + size + 8, {
-        size: 7.5, align: 'center', color: isPerfect ? accStroke : fg, alpha: 0.78 * fade, weight: 800,
+      const isEarly = event.errorMs < 0;
+      const ms = Math.round(Math.abs(event.errorMs));
+      const tag = isEarly ? `‹ E${ms}` : `L${ms} ›`;
+      M.micro(c, tag, tx, ty + size + 8, {
+        size: 7.5, align: 'center', color: isPerfect ? accStroke : fg, alpha: 0.82 * fade, weight: 800,
       });
     }
   }
 }
 
+const noteIndexCache = new WeakMap();
+
+function getNoteIndex(allNotes) {
+  if (!Array.isArray(allNotes)) return { ordered: [], byGroup: new Map() };
+  const cached = noteIndexCache.get(allNotes);
+  if (cached && cached.len === allNotes.length) return cached;
+  const ordered = [...allNotes].sort((a, b) => a.at - b.at);
+  const byGroup = new Map();
+  for (const n of ordered) {
+    if (!n?.group) continue;
+    let list = byGroup.get(n.group);
+    if (!list) { list = []; byGroup.set(n.group, list); }
+    list.push(n);
+  }
+  const entry = { len: allNotes.length, ordered, byGroup };
+  noteIndexCache.set(allNotes, entry);
+  return entry;
+}
+
 export function drawResyncNotes(c, rect, t, s, st) {
   const notes = s.notes ?? [];
   const allNotes = (s.track?.rhythm?.length ? s.track.rhythm : notes);
-  const orderedFlowNotes = [...allNotes].sort((a, b) => a.at - b.at);
+  const { ordered: orderedFlowNotes, byGroup } = getNoteIndex(allNotes);
   const fg = st.scheme.fg, bg = st.scheme.bg;
   const acc = st.accent ?? M.SIGNAL;
   const accStroke = contrast(acc, bg) < 3 ? fg : acc;
@@ -704,8 +735,8 @@ export function drawResyncNotes(c, rect, t, s, st) {
   for (const n of notes) if (n.type === 'trace' && n.group) traceGroups.add(n.group);
   const activeGroup = s.trace?.group ?? notes.find(n => n.type === 'trace')?.group;
   for (const groupId of traceGroups) {
-    const g = allNotes.filter(n => n.group === groupId);
-    if (g.length >= 2) drawTraceGroup(c, rect, t, s, st, g, fg, bg, acc, accStroke);
+    const g = byGroup.get(groupId);
+    if (g && g.length >= 2) drawTraceGroup(c, rect, t, s, st, g, fg, bg, acc, accStroke);
   }
 
   // 3) Individual note reticles (oldest/soonest painted last so imminent note sits on top)
@@ -829,7 +860,7 @@ export function drawResyncNotes(c, rect, t, s, st) {
     // Exact hit-center glyph: oriented playhead triangle for TRACE head, crisp core dot/diamond otherwise
     c.globalAlpha = 1;
     if (n.type === 'trace') {
-      const grp = allNotes.filter(p => p.group === n.group);
+      const grp = byGroup.get(n.group) ?? [];
       let ang = 0;
       if (grp.length >= 2 && !grp.at(-1).sustain) {
         const [nx, ny] = toPx(rect, safeNum(grp[1].x, 0.5), safeNum(grp[1].y, 0.5));

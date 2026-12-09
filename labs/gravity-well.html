@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GRAVITY WELL | RE:MASTER LAB</title>
+<style>
+:root{color-scheme:dark;background:#07080b;color:#f1f1ec;font-family:system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));max-width:560px;margin-inline:auto}
+header{display:flex;justify-content:space-between;align-items:center;font:11px monospace;letter-spacing:.09em;color:#a6a6a0}
+h1{font-size:clamp(32px,9vw,60px);line-height:.9;letter-spacing:-.08em;margin:18px 0 8px}h1 span{color:#ffd000}
+p{font:12px/1.5 monospace;color:#bcbcb5;margin:8px 0}
+canvas{display:block;width:100%;height:clamp(260px,60dvh,560px);border:1px solid #383a41;touch-action:none;background:#07080b}
+nav{display:flex;gap:8px;margin:12px 0}button{min-height:48px;padding:0 20px;font:700 13px monospace;border:1px solid #5a5f6b;background:transparent;color:inherit}button:first-child{background:#ffd000;color:#07080b;flex:1}button:disabled{opacity:.5}button:focus-visible{outline:2px solid white;outline-offset:3px}a{color:inherit}#status{font:700 14px monospace;min-height:25px;color:#ffd000}
+</style></head><body>
+<header><a href="../index.html">NULL//PULSE</a><span>06 / EXPERIMENT</span></header>
+<h1>GRAVITY<span> WELL</span></h1>
+<p>165 BPM · C MINOR · 16 BARS · PULSE ONLY<br>Tap the white targets as their rings close. No record is saved.</p>
+<canvas id="field" aria-label="Experimental touch rhythm arena"></canvas>
+<nav><button id="start">PLAY SKETCH</button><button id="stop" disabled>STOP</button></nav>
+<div id="status" role="status">STANDBY</div>
+<p>Original procedural audio / existing RE:SYNC V2 timing. No gravity physics, TRACE, FLOW or hazards in this experiment. Headphones recommended.</p>
+<script type="module">
+import { buildGravitySketch, SPB } from '../src/tracks/gravity-well/sketch-score.js';
+import { scheduleGravitySketch } from '../src/tracks/gravity-well/sketch-audio.js';
+import { RhythmV2 } from '../src/engine/rhythm/engine.js';
+import { bindResync, eventAudioTime } from '../src/engine/rhythm/input.js';
+import { arenaRect, toPx } from '../src/chart/geometry.js';
+import { radius } from '../src/engine/rhythm/timing.js';
+import { playMusicalHit, getTransientBank, stopAll } from '../src/app/musical-sfx.js';
+const $=id=>document.getElementById(id), canvas=$('field'), c=canvas.getContext('2d');
+const sketch=buildGravitySketch(), notes=new Map(sketch.notes.map(n=>[n.id,n]));
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let rect,ctx,audio,engine,origin=0,stopScore,raf=0,seq=0,previous=0,hit=null,playing=false,starting=false,generation=0;
+function resize(){const b=canvas.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);canvas.width=Math.round(b.width*dpr);canvas.height=Math.round(b.height*dpr);c.setTransform(dpr,0,0,dpr,0,0);rect=arenaRect(b.width,b.height);draw(0);}
+new ResizeObserver(resize).observe(canvas);
+function time(){return ctx?ctx.currentTime-origin:0;}
+function draw(t){
+ if(!rect)return;
+ const {W,H,l,r,top=rect.t,b}=rect, cx=W*.52,cy=H*.55;
+ c.fillStyle='#07080b';c.fillRect(0,0,W,H);
+ // Gravitational lens: fixed endpoints, continuously compressed paper-like contours.
+ // No coordinate distortion affects the input layer.
+ const q=Math.max(0,Math.min(1,(t/SPB-16)/16));
+ const p=Math.max(0,Math.min(1,(t/SPB-32)/32));
+ const pull=.13+.5*q-.35*p;
+ c.save();c.beginPath();c.rect(l,top,r-l,b-top);c.clip();
+ const spacing=Math.max(15,W/17);
+ for(let j=-12;j<=12;j++){
+  const yy=cy+j*spacing;
+  c.beginPath();c.strokeStyle=j%4===0?'#a4a8ab':'#5a5f6b';c.lineWidth=j%4===0?1.1:.65;c.globalAlpha=j%4===0?.46:.30;
+  for(let x=-spacing;x<W+spacing;x+=5){
+   const dx=(x-cx)/W,dy=(yy-cy)/H,dist=dx*dx+dy*dy;
+   const y=yy+(cy-yy)*pull*Math.exp(-dist*16);
+   if(x===-spacing)c.moveTo(x,y);else c.lineTo(x,y);
+  }c.stroke();
+ }
+ c.globalAlpha=.8;c.strokeStyle='#ffd000';c.lineWidth=1.5;c.beginPath();
+ c.moveTo(cx-5,cy);c.lineTo(cx+5,cy);c.moveTo(cx,cy-5);c.lineTo(cx,cy+5);c.stroke();
+ c.restore();
+ c.fillStyle='#f1f1ec';c.font='700 10px monospace';c.fillText(t/SPB<32?'PULL / COMPRESSION':'DESCENT / RELEASE',l,22);
+ c.fillStyle='#ffd000';c.fillRect(l,32,rect.w*Math.min(1,Math.max(0,t/sketch.duration)),2);
+ if(engine&&playing){
+  for(const n of engine.visible(t)){
+   const [x,y]=toPx(rect,n.x,n.y),r=radius(n.type,rect);
+   c.strokeStyle='#f1f1ec';c.lineWidth=1.4;c.globalAlpha=.92;
+   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
+   c.globalAlpha=.95;c.lineWidth=2;c.strokeStyle='#ffd000';
+   c.beginPath();c.arc(x,y,r+(1-n.progress)*(reduced.matches?12:42),0,Math.PI*2);c.stroke();
+   c.fillStyle='#f1f1ec';c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill();
+  }
+  c.globalAlpha=1;
+  if(hit&&t-hit.at<.35){c.fillStyle='#f1f1ec';c.font='bold 20px monospace';c.textAlign='center';c.fillText(hit.rating,W*.5,H-24);c.textAlign='left';}
+ }
+}
+const reset=bindResync(canvas,{snapshot:stamp=>playing?eventAudioTime(stamp,performance.now(),time(),performance.timeOrigin):null,down:input=>{
+ if(!playing||!engine)return null;const e=engine.down(input,rect,Math.max(input.audioTime,time()));if(e){
+ hit={at:time(),rating:e.rating};const n=notes.get(e.id);
+ playMusicalHit(audio,{...n,...e},{trackId:'afterlight',root:60});return e;
+ }return null;
+},traceMove:()=>false,drag:()=>{},release:()=>{},releasePointer:()=>{},resetTrace:()=>{}});
+function finish(){
+ if(!engine)return;engine.finish();$('status').textContent='ACCURACY '+(engine.accuracy*100).toFixed(1)+'% · MAX COMBO '+engine.maxCombo;
+ stop(false);
+}
+function frame(){if(!playing)return;const t=time();
+ const [x,y]=toPx(rect,.5,.5);engine.step(t,Math.max(0,Math.min(.05,t-previous)),x,y,{x,y,dashAt:Infinity,dashUntil:-Infinity},rect);previous=t;
+ draw(t);if(t>sketch.duration+.3){finish();return;}raf=requestAnimationFrame(frame);}
+function stop(clear=true){generation++;starting=false;playing=false;cancelAnimationFrame(raf);reset();if(audio)stopAll(audio);stopScore?.();stopScore=null;ctx?.close().catch(()=>{});ctx=null;audio=null;$('start').disabled=false;$('stop').disabled=true;if(clear)$('status').textContent='STANDBY';}
+$('start').onclick=async()=>{if(playing||starting)return;starting=true;const ticket=++generation;$('start').disabled=true;$('stop').disabled=false;
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio unavailable');
+ ctx=new AC();await ctx.resume();if(ticket!==generation)return;
+ const master=ctx.createDynamicsCompressor();master.threshold.value=-8;master.connect(ctx.destination);
+ const sfx=ctx.createGain();sfx.gain.value=.5;sfx.connect(master);
+ audio={ctx,sfx,tones:new Set(),sustains:new Map(),settings:{sfx:75}};getTransientBank(ctx);
+ engine=new RhythmV2(sketch.notes);hit=null;origin=ctx.currentTime+.85;previous=-.85;stopScore=scheduleGravitySketch(ctx,master,origin,sketch.events);playing=true;starting=false;$('status').textContent='LISTEN / PLAY';frame();
+ }catch(e){if(ticket===generation){stop();$('status').textContent='AUDIO ERROR: '+e.message;}}};
+$('stop').onclick=()=>stop();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(playing||starting))stop();});
+</script></body></html>

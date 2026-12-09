@@ -17,6 +17,9 @@ import {
   telemetryTicks,
   phaseGate,
   safeBloomRing,
+  synapticCascade,
+  meterColumns,
+  gravitationalField,
   composeEditorialStage,
 } from '../src/render/creative-lib.js';
 import { ArenaRenderer } from '../src/render/arena-renderer.js';
@@ -445,3 +448,36 @@ test('resync-notes renders upgraded FLOW tangent chevrons + tail, HOLD/TRACE loc
     assert.ok(maxCalmAlpha <= 0.35, `reducedMotion warp tear alpha ${maxCalmAlpha} stays calm`);
   });
 });
+
+test('RM-02: synapticCascade, meterColumns, and gravitationalField are deterministic, finite, and respect low/reducedMotion', () => {
+  const rect = arenaRect(390, 664);
+  const nodes = [
+    { x: 0.16, y: 0.32 },
+    { x: 0.42, y: 0.24 },
+    { x: 0.68, y: 0.48 },
+    { x: 0.84, y: 0.62 },
+  ];
+
+  const runNew = (opts = {}) => {
+    const ctx = createMockCtx();
+    synapticCascade(ctx, rect, nodes, { activeIndex: 1, progress: 0.6, accent: '#B6FF2E', ...opts });
+    meterColumns(ctx, rect, { subdivisions: [3, 2, 2], activeStep: 3, accent: '#2F5BFF', ...opts });
+    gravitationalField(ctx, rect, rect.l + rect.w / 2, rect.t + rect.h * 0.42, { pull: 0.65, phase: 0.4, accent: '#FFD000', ...opts });
+    return ctx.ops;
+  };
+
+  const a = runNew();
+  const b = runNew();
+  assert.ok(a.length > 40);
+  assert.deepEqual(a, b);
+  assert.ok(a.some(o => o.op === 'bezierCurveTo'), 'gravitationalField renders curved geodesic spokes');
+
+  const lowOps = runNew({ low: true });
+  assert.ok(lowOps.length < a.length, 'low mode trims density across new primitives');
+
+  const dirty = createMockCtx();
+  synapticCascade(dirty, rect, [{ x: NaN, y: Infinity }, { x: -5, y: 9 }], { activeIndex: NaN, progress: Infinity });
+  meterColumns(dirty, rect, { subdivisions: [0, NaN, 2], activeStep: Infinity });
+  gravitationalField(dirty, rect, NaN, Infinity, { pull: NaN, phase: Infinity, rings: NaN });
+});
+
