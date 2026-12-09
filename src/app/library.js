@@ -208,6 +208,7 @@ export class Library {
   select(i, { instant = false, focusCard = false } = {}) {
     if (!this.visible || !this.cards.length) return;
     cancelAnimationFrame(this.entryFrame); this.entryFrame = 0;
+    clearTimeout(this.settle); // never let a previous swipe settle a new smooth selection
     i = (i + this.cards.length) % this.cards.length;
     this.mark(i);
     const moved = this.centre(i, instant || this.reduced());

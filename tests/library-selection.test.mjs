@@ -92,6 +92,11 @@ test('actual shelf: focus round trip, instant selection, retry and leave cancel 
  shelf.track.scrollLeft=100;shelf.scrolled();shelf.track.scrollLeft=0;shelf.scrolled();shelf.commit();
  assert.deepEqual(focus,[0,1,0]);assert.deepEqual(commits,[0,0]);
  shelf.select(2);shelf.commit();assert.deepEqual(commits,[0,0,2]);shelf.allowRetry(2);shelf.select(2);assert.deepEqual(commits,[0,0,2,2]);
+ // A previous swipe's debounce must not commit midway through a new smooth selection.
+ shelf.track.scrollLeft=100;shelf.scrolled();assert.equal(timers.size,1);
+ shelf.reduced=()=>false;shelf.select(0);assert.equal(timers.size,0);assert.equal(shelf.steering,0);
+ shelf.scrolled();shelf.commit();assert.equal(commits.at(-1),0);
+ shelf.reduced=()=>true;
  shelf.enter(1);shelf.select(0);assert.equal(frames.size,0);assert.equal(commits.at(-1),0);
  shelf.enter(1);shelf.root.hidden=true;shelf.leave();shelf.commit();shelf.scrolled();
  assert.equal(frames.size,0);assert.equal(timers.size,0);assert.equal(commits.at(-1),0);
