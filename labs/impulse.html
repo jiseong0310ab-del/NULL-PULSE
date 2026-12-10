@@ -2,14 +2,14 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101115"><title>NULL//PULSE — IMPULSE 001</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101115;color:#e7e5e8;font-family:Arial,Helvetica,sans-serif;overscroll-behavior:none}button,select{font:inherit;color:inherit;background:#202127;border:1px solid #66636b;border-radius:0;padding:12px;cursor:pointer}button:active{background:#a9194d}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #f02a6a}#stage{position:absolute;inset:0;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}canvas{width:100%;height:100%;object-fit:contain;touch-action:none;display:block}.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#101115e8;overflow:auto;padding:12px;touch-action:pan-y}.panel{width:min(680px,96%);padding:20px;border:1px solid #77727b;background:#15161b;position:relative;max-height:100%;overflow:auto}.panel:before{content:"";position:absolute;top:0;left:0;width:54px;height:4px;background:#f02a6a}h1{font-size:clamp(32px,7vw,62px);line-height:.86;letter-spacing:-.065em;margin:8px 0 15px}p{font-size:13px;line-height:1.5;margin:8px 0}.micro{font:10px monospace;letter-spacing:.16em;color:#b8b4bf}.pink{color:#ff397c}.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}.controls label{font-size:12px}.action{background:#e7e5e8;color:#14151a;border:0;font-weight:900;min-width:120px}.hint{font-size:11px;color:#b8b4bf}.hidden{display:none!important}#quit{position:absolute;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));padding:8px;background:#15161bdc;font:10px monospace;z-index:2}#portrait{display:none}@media(orientation:portrait){#portrait{display:block}}@media(max-height:420px) and (orientation:landscape){.panel{padding:12px;max-width:700px}h1{font-size:32px;margin:4px 0 7px}p{margin:4px 0;font-size:12px}.controls{margin:7px 0}button,select{padding:8px}.hint{font-size:10px}}
-</style></head><body><div id="stage"><canvas id="art" width="1280" height="720" aria-label="IMPULSE rhythm playfield"></canvas></div><button id="quit" class="hidden">EXIT / PAUSE</button>
+</style></head><body><div id="stage"><canvas id="art" width="1280" height="720" aria-label="IMPULSE rhythm playfield"></canvas></div><button id="quit" class="hidden">EXIT</button>
 <div id="menu" class="overlay"><div class="panel"><div class="micro">NULL//PULSE / RE:BIRTH / STUDY 001</div><h1>PLAY THE<br><span class="pink">FORCE.</span></h1><p>30초의 음악을 타격하고, 던지고, 붙잡아 해방하세요.</p><p><b>STRIKE</b> 탭 · <b>THROW</b> 화살표 방향으로 짧게 튕기기 · <b>CHARGE</b> 시작점에서 누르고 끝점에서 떼기. 화면 안 어디서든 입력할 수 있습니다. 아래 악보가 기준선을 통과할 때 연주하세요.</p><p id="portrait" class="pink">가로로 돌리면 그래픽을 더 크게 볼 수 있습니다.</p><div class="controls"><label>난이도 <select id="difficulty"><option value="easy">EASY</option><option value="normal" selected>NORMAL</option><option value="master">MASTER</option></select></label><label>반응 <select id="mode"><option value="physics">A · IMPULSE</option><option value="fixed">B · FIXED</option></select></label><label><input id="reduce" type="checkbox" checked> 저자극</label></div><div class="controls"><button id="start" class="action">PLAY / 30 SEC</button><button id="watch">WATCH</button><button id="practice">FREE LAB</button></div><p class="hint">A: 방향·속도가 다음 운동에 전달됨 / B: 성공 시 일정한 반응만 실행. 두 모드를 비교하세요. 원곡 대신 독립 합성 음악 사용. 헤드폰 권장. 웹에서는 네이티브 햅틱 미지원. 고속 점멸에 민감하면 플레이를 피하세요.</p><p id="error" role="alert"></p></div></div>
 <div id="result" class="overlay hidden"><div class="panel"><div class="micro">END OF STUDY / 001</div><h1 id="rank">RESULT</h1><p id="stats"></p><p id="detail" class="hint"></p><div class="controls"><button id="retry" class="action">REPLAY</button><button id="compare">SWITCH A/B</button><button id="back">MENU</button></div><p class="hint">이 실험의 핵심: 영상만 보는 것보다 직접 움직임을 이어가는 쪽이 재미있는지 확인하세요.</p></div></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('art'),ctx=canvas.getContext('2d'),W=1280,H=720,BPM=144,B=60/BPM,D=72*B,TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t, smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)},ink='#17181c',paper='#e2e2e5',pink='#d51d58',accent='#f23c79';
 const vec={L:[-1,0],R:[1,0],U:[0,-1],D:[0,1]},sym={L:'←',R:'→',U:'↑',D:'↓'};
-let audio=null,bus=null,origin=0,run='menu',notes=[],contacts=new Map(),score=0,combo=0,best=0,perfect=0,good=0,miss=0,extra=0,errors=[],gestures=[],feedback=null,last=performance.now(),phys={x:0,y:0,vx:0,vy:0,r:0,vr:0,energy:0},bursts=[],activeMode='physics',difficulty='normal',reduced=true,watch=false,labStart=0,lastPulse=0;
+let audio=null,bus=null,limiter=null,scheduled=[],origin=0,run='menu',notes=[],contacts=new Map(),score=0,combo=0,best=0,perfect=0,good=0,miss=0,extra=0,errors=[],gestures=[],feedback=null,last=performance.now(),phys={x:0,y:0,vx:0,vy:0,r:0,vr:0,energy:0},bursts=[],activeMode='physics',difficulty='normal',reduced=true,watch=false,labStart=0,lastPulse=0;
 function chart(level){
  const out=[];const add=(b,k='tap',dir='R',len=0)=>out.push({t:b*B,k,dir,end:(b+len)*B,status:0});
  const easy=level==='easy',hard=level==='master';
@@ -23,16 +23,16 @@ function chart(level){
 }
 function audioTime(){return audio?audio.currentTime-origin:0}
 function now(){return run==='lab'?(performance.now()-labStart)/1000:audioTime()}
-function stopAudio(){if(bus&&audio){try{bus.gain.cancelScheduledValues(audio.currentTime);bus.gain.setTargetAtTime(0,audio.currentTime,.008);bus.disconnect()}catch(e){}bus=null}}
+function stopAudio(){for(const n of scheduled){try{n.stop()}catch(e){}}scheduled=[];if(bus){try{bus.disconnect()}catch(e){}bus=null}if(limiter){try{limiter.disconnect()}catch(e){}limiter=null}}
 async function initAudio(){
  if(!audio){const A=window.AudioContext||window.webkitAudioContext;if(!A)throw Error('Web Audio unavailable');audio=new A()}
- await audio.resume();stopAudio();bus=audio.createGain();bus.gain.value=.7;const limiter=audio.createDynamicsCompressor();limiter.threshold.value=-13;limiter.ratio.value=6;bus.connect(limiter);limiter.connect(audio.destination);
+ await audio.resume();stopAudio();bus=audio.createGain();bus.gain.value=.7;limiter=audio.createDynamicsCompressor();limiter.threshold.value=-13;limiter.ratio.value=6;bus.connect(limiter);limiter.connect(audio.destination);
 }
 function tone(t,f,d,g,type='sine',endF=f){
- const o=audio.createOscillator(),a=audio.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,endF),t+d);a.gain.setValueAtTime(.0001,t);a.gain.exponentialRampToValueAtTime(Math.max(.0002,g),t+.008);a.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(a);a.connect(bus);o.start(t);o.stop(t+d+.012);
+ const o=audio.createOscillator(),a=audio.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,endF),t+d);a.gain.setValueAtTime(.0001,t);a.gain.exponentialRampToValueAtTime(Math.max(.0002,g),t+.008);a.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(a);a.connect(bus);o.start(t);o.stop(t+d+.012);scheduled.push(o);
 }
 let noiseBuf;
-function noise(t,d,g,hz){if(!noiseBuf){noiseBuf=audio.createBuffer(1,audio.sampleRate*.25,audio.sampleRate);const a=noiseBuf.getChannelData(0);let s=391;for(let i=0;i<a.length;i++){s=(1664525*s+1013904223)>>>0;a[i]=s/2147483648-1}}const src=audio.createBufferSource(),f=audio.createBiquadFilter(),a=audio.createGain();src.buffer=noiseBuf;f.type='highpass';f.frequency.value=hz;a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.0001,t+d);src.connect(f);f.connect(a);a.connect(bus);src.start(t);src.stop(t+d)}
+function noise(t,d,g,hz){if(!noiseBuf){noiseBuf=audio.createBuffer(1,audio.sampleRate*.25,audio.sampleRate);const a=noiseBuf.getChannelData(0);let s=391;for(let i=0;i<a.length;i++){s=(1664525*s+1013904223)>>>0;a[i]=s/2147483648-1}}const src=audio.createBufferSource(),f=audio.createBiquadFilter(),a=audio.createGain();src.buffer=noiseBuf;f.type='highpass';f.frequency.value=hz;a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.0001,t+d);src.connect(f);f.connect(a);a.connect(bus);src.start(t);src.stop(t+d);scheduled.push(src)}
 function music(){
  const base=[65.406,51.913,77.782,58.27],motif=[261.626,311.127,391.995,349.228,523.251,391.995,311.127,233.082];
  for(let b=-4;b<72;b++){const t=origin+b*B;if(b<0){tone(t,660,.055,.08,'triangle');continue}
@@ -64,7 +64,7 @@ function impulse(k,dx=0,dy=0,speed=1,ok=true){
  if(k==='flick'){phys.vx=clamp(phys.vx+dx*820*speed*strength,-1500,1500);phys.vy=clamp(phys.vy+dy*540*speed*strength,-1000,1000);phys.vr+=dx*1.8*speed*strength}
  else if(k==='release'){phys.vx+=220*strength;phys.vr+=1.6*strength;phys.energy=1.5*strength}
  else {phys.vr+=.55*strength;phys.vy-=90*strength}
- if(fixed){phys.x=phys.y=phys.r=0;phys.vx=k==='flick'?dx*820:0;phys.vy=k==='flick'?dy*540:-90;phys.vr=.55}
+ if(fixed){phys.x=phys.y=phys.r=0;phys.vx=k==='flick'?dx*820*strength:k==='release'?220*strength:0;phys.vy=k==='flick'?dy*540*strength:k==='release'?0:-90*strength;phys.vr=(k==='release'?1.6:.55)*strength}
  phys.energy=clamp(phys.energy+.55*strength,0,1.5);
  bursts.push({t,x:640+phys.x,y:345+phys.y,k,dx,dy,ok});if(bursts.length>18)bursts.shift();
  hitSound(k,ok);
@@ -108,12 +108,12 @@ function ring(x,y,r,phase,c,a){ctx.save();ctx.translate(x,y);ctx.rotate(phase);a
 function pixels(x,y,n,t,c){for(let i=0;i<n;i++){const a=Math.sin(i*12.9898)*43758.5453,b=a-Math.floor(a),j=i%12,k=Math.floor(i/12);if(b<.18)continue;rect(x+j*17,y+k*17,12+5*Math.sin(t+i),12,c)}}
 function cube(t,x,y,scale,rot){const v=[];for(const z of [-1,1])for(const Y of [-1,1])for(const X of [-1,1]){const a=X*Math.cos(rot)+z*Math.sin(rot),b=-X*Math.sin(rot)+z*Math.cos(rot),c=Y*Math.cos(rot*.68)-b*Math.sin(rot*.68),d=Y*Math.sin(rot*.68)+b*Math.cos(rot*.68);const p=3.8/(3.8+d);v.push([x+a*scale*p,y+c*scale*p,d])}const faces=[[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]].sort((a,b)=>b.reduce((s,i)=>s+v[i][2],0)-a.reduce((s,i)=>s+v[i][2],0));for(const [j,f] of faces.entries()){ctx.beginPath();f.forEach((i,k)=>k?ctx.lineTo(v[i][0],v[i][1]):ctx.moveTo(v[i][0],v[i][1]));ctx.closePath();ctx.fillStyle=['#35343b','#74717c','#dfdce1','#a6a3aa','#292930','#a21c4a'][j];ctx.fill();ctx.strokeStyle='#e2dfe5';ctx.lineWidth=1.2;ctx.stroke();ctx.save();ctx.clip();for(let k=0;k<20;k++)line(x-scale*2,y-scale*1.5+k*17,x+scale*2,y-scale*1.5+k*17+60,'#17181c',k%5===0?5:1);ctx.restore()}}
 function art(t,dt){
- const beat=Math.max(0,t/B),p=beat%1,ph=beat<16?0:beat<32?1:beat<58?2:3, dark=ph===2||ph===3,fg=dark?paper:ink,bg=dark?ink:paper,ac=dark?accent:pink;
+ const beat=Math.max(0,(run==='lab'?t%D:t)/B),p=beat%1,ph=beat<16?0:beat<32?1:beat<58?2:3, dark=ph===2||ph===3,fg=dark?paper:ink,bg=dark?ink:paper,ac=dark?accent:pink;
  const e=phys.energy,slow=reduced?.55:1;
  // No audio clock is stopped by visual impacts. Bounded damped state carries across inputs.
  phys.vx+=(-phys.x*20-phys.vx*6)*dt;phys.vy+=(-phys.y*23-phys.vy*7)*dt;phys.vr+=(-phys.r*26-phys.vr*7)*dt;
  phys.x=clamp(phys.x+phys.vx*dt,-260,260);phys.y=clamp(phys.y+phys.vy*dt,-100,100);phys.r=clamp(phys.r+phys.vr*dt,-.5,.5);phys.energy*=Math.exp(-dt*4.3);
- const holding=[...contacts.values()].some(c=>c.hold&&c.hold.status===1)||(run==='lab'&&[...contacts.values()].some(c=>t-c.t>.35&&!c.done));
+ const holding=(watch&&run==='play'&&notes.some(n=>n.k==='hold'&&n.status===1))||[...contacts.values()].some(c=>c.hold&&c.hold.status===1)||(run==='lab'&&[...contacts.values()].some(c=>t-c.t>.35&&!c.done));
  rect(0,0,W,H,bg);grid(36,45,1208,550,fg,40);
  text('NULL//PULSE',43,38,16,fg,900);text('RE:BIRTH   /   IMPULSE 001',W-45,38,13,fg,400,'right','monospace');
  line(40,56,1240,56,fg,.8);line(40,595,1240,595,fg,.8);
